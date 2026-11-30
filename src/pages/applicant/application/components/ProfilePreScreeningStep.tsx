@@ -8,6 +8,7 @@ import { updateUserProfile } from "@/utils/auth/store/authSlice";
 import type { AppDispatch } from "@/store/redux/store";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ import { format, differenceInYears, subYears } from "date-fns";
 import { uploadResume, submitPreScreening, getPreScreening, updatePreScreening, type PreScreeningData } from "@/lib/api/job-application";
 import { updateProfileInfo } from "@/lib/api/profile";
 import { useGooglePlacesAutocomplete } from "@/hooks/useGooglePlacesAutocomplete";
+import { applicantCheckTone } from "@/pages/applicant/applicantStyles";
 
 const DEFAULT_DOB = new Date();
 
@@ -307,23 +309,28 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
   if (isLoadingData) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-        <Loader className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm text-[#808081]">Loading your application data...</p>
+        <Loader className="h-8 w-8 animate-spin text-[#007679] dark:text-[#7fe0e2]" />
+        <p className="text-sm text-[#5d6b73] dark:text-[#9aa4a8]">Loading your application data...</p>
       </div>
     );
   }
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-[33px]">
-        <div className="flex flex-wrap gap-[50px]">
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="flex max-w-[960px] flex-col gap-8">
+        <section aria-labelledby="prescreen-personal" className="flex flex-col gap-4 border-b border-[#edf1f2] pb-8 dark:border-white/10">
+          <div>
+            <h3 id="prescreen-personal" className="text-[15px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Personal details</h3>
+            <p className="mt-0.5 text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">Tell us who you are and where you live.</p>
+          </div>
+        <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
           <FormField
             control={form.control}
             name="fullName"
             render={({ field }) => (
-              <div className="w-[353px]">
+              <div className="min-w-0">
                 <FormItem className="space-y-2">
-                  <FormLabel className="text-xs font-normal text-[#10141a]">Full Name</FormLabel>
+                  <FormLabel className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Full Name</FormLabel>
                   <FormControl className="mb-0">
                     <Input placeholder="Enter full name" {...field} />
                   </FormControl>
@@ -337,9 +344,9 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
             control={form.control}
             name="email"
             render={({ field }) => (
-              <div className="w-[353px]">
+              <div className="min-w-0">
                 <FormItem className="space-y-2">
-                  <FormLabel className="text-xs font-normal text-[#10141a]">Email</FormLabel>
+                  <FormLabel className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Email</FormLabel>
                   <FormControl className="mb-0">
                     <Input placeholder="Enter your email" type="email" {...field} />
                   </FormControl>
@@ -356,9 +363,9 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
               const formattedDob = field.value ? format(field.value, "MMMM d, yyyy") : "";
 
               return (
-                <div className="w-[353px]">
+                <div className="min-w-0">
                   <FormItem className="space-y-2">
-                    <FormLabel className="text-xs font-normal text-[#10141a]">Date of birth</FormLabel>
+                    <FormLabel className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Date of birth</FormLabel>
                     <Popover open={isDobOpen} onOpenChange={setIsDobOpen}>
                       <PopoverTrigger asChild>
                         <FormControl className="mb-0">
@@ -368,19 +375,19 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                                 value={formattedDob}
                                 placeholder="November 14, 2025"
                                 readOnly
-                                className="text-[#10141a] cursor-pointer"
+                                className="text-[#10141a] cursor-pointer dark:text-[#f4f6f7]"
                               />
                               <InputGroupAddon align="inline-end">
-                                <CalendarDaysIcon className="h-5 w-5 text-[#808081]" />
+                                <CalendarDaysIcon className="h-5 w-5 text-[#5d6b73] dark:text-[#9aa4a8]" />
                               </InputGroupAddon>
                             </InputGroup>
                           </button>
                         </FormControl>
                       </PopoverTrigger>
-                      <PopoverContent align="start" className="mt-3 w-[353px] border-none bg-white p-0 shadow-none">
+                      <PopoverContent align="start" className="mt-3 w-[353px] rounded-[12px] border border-[#e3e8ea] bg-white p-0 shadow-lg dark:border-white/10 dark:bg-[#1b232b]">
                         <Calendar
                           mode="single"
-                          className="bg-white"
+                          className="bg-white dark:bg-[#1b232b]"
                           captionLayout="dropdown"
                           startMonth={new Date(1924, 0)}
                           endMonth={subYears(new Date(), 18)}
@@ -416,9 +423,9 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
             control={form.control}
             name="address.address"
             render={({ field }) => (
-              <div className="w-[353px]">
+              <div className="min-w-0">
                 <FormItem className="space-y-2">
-                  <FormLabel className="text-xs font-normal text-[#10141a]">Address</FormLabel>
+                  <FormLabel className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Address</FormLabel>
                   <FormControl className="mb-0">
                     <div className="relative" ref={addressInputRef}>
                       <Input
@@ -437,10 +444,10 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                         }}
                       />
                       {addressAutocomplete.showSuggestions && addressAutocomplete.suggestions.length > 0 && (
-                        <div className="absolute z-50 w-full mt-1 bg-white border border-[#e5e5e6] rounded-md shadow-lg max-h-[200px] overflow-y-auto">
+                        <div className="absolute z-50 w-full mt-1 bg-white border border-[#e3e8ea] rounded-[8px] shadow-lg max-h-[200px] overflow-y-auto dark:border-white/10 dark:bg-[#1b232b]">
                           {addressAutocomplete.isSearching && (
-                            <div className="px-4 py-3 text-sm text-[#808081] flex items-center gap-2">
-                              <div className="h-4 w-4 animate-spin rounded-full border-2 border-solid border-[#00b4b8] border-r-transparent" />
+                            <div className="px-4 py-3 text-sm text-[#5d6b73] flex items-center gap-2 dark:text-[#9aa4a8]">
+                              <div className="h-4 w-4 animate-spin rounded-full border-2 border-solid border-[#007679] border-r-transparent" />
                               Searching...
                             </div>
                           )}
@@ -449,7 +456,7 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                               <div
                                 key={suggestion.placeId}
                                 onClick={() => handleSelectAddressSuggestion(suggestion.placeId)}
-                                className="px-4 py-3 text-sm text-[#10141a] hover:bg-[#f8f9fa] cursor-pointer border-b border-[#e5e5e6] last:border-b-0 transition-colors"
+                                className="px-4 py-3 text-sm text-[#10141a] hover:bg-[#f3f5f6] cursor-pointer border-b border-[#edf1f2] last:border-b-0 transition-colors dark:border-white/10 dark:text-[#f4f6f7] dark:hover:bg-white/5"
                               >
                                 <span className="line-clamp-2">
                                   {suggestion.description}
@@ -465,15 +472,14 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
               </div>
             )}
           />
-        </div>
 
         <FormField
           control={form.control}
           name="gender"
           render={({ field }) => (
-            <FormItem className="w-[450px] space-y-2">
-              <FormLabel className="text-xs font-normal text-[#10141a]">Gender</FormLabel>
-              <div className="flex gap-[9px]">
+            <FormItem className="min-w-0 space-y-2">
+              <FormLabel className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Gender</FormLabel>
+              <div className="flex h-10 items-center gap-4">
                 <Radio
                   id="gender-male"
                   name={field.name}
@@ -484,6 +490,7 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                     field.onChange("Male");
                   }}
                   onBlur={field.onBlur}
+                  className={applicantCheckTone}
                 />
                 <Radio
                   id="gender-female"
@@ -495,14 +502,22 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                     field.onChange("Female");
                   }}
                   onBlur={field.onBlur}
+                  className={applicantCheckTone}
                 />
               </div>
               <FormMessage className="text-xs" />
             </FormItem>
           )}
         />
+        </div>
+        </section>
 
-        <div className="space-y-[30px]">
+        <section aria-labelledby="prescreen-questions" className="flex flex-col gap-4 border-b border-[#edf1f2] pb-8 dark:border-white/10">
+          <div>
+            <h3 id="prescreen-questions" className="text-[15px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Pre-screening questions</h3>
+            <p className="mt-0.5 text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">Answer each question with Yes or No.</p>
+          </div>
+        <div className="divide-y divide-[#edf1f2] rounded-[12px] border border-[#e8edef] dark:divide-white/10 dark:border-white/10">
           {BOOLEAN_QUESTIONS.map((question) => {
             // Lock the isAdult question based on date of birth
             const isAdultQuestion = question.name === "isAdult";
@@ -514,10 +529,10 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                 control={form.control}
                 name={`booleanQuestions.${question.name}`}
                 render={({ field, fieldState }) => (
-                  <div className="w-[450px]">
+                  <div className="px-4 py-4">
                     <fieldset className="border-0 p-0">
-                      <legend className="mb-1 text-xs font-normal text-[#10141a]">{question.label}{question.name === "hasTransportation" ? " (Optional)" : ""}</legend>
-                      <div className="flex gap-[9px]">
+                      <legend className="mb-1.5 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">{question.label}{question.name === "hasTransportation" ? " (Optional)" : ""}</legend>
+                      <div className="flex gap-4">
                         <Radio
                           id={`${question.name}-yes`}
                           name={field.name}
@@ -525,6 +540,7 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                           label="Yes"
                           checked={field.value === "Yes"}
                           disabled={isDisabled}
+                          className={applicantCheckTone}
                           onChange={() => {
                             field.onChange("Yes");
                             field.onBlur();
@@ -537,6 +553,7 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                           label="No"
                           checked={field.value === "No"}
                           disabled={isDisabled}
+                          className={applicantCheckTone}
                           onChange={() => {
                             field.onChange("No");
                             field.onBlur();
@@ -553,7 +570,10 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
             );
           })}
         </div>
+        </section>
 
+        <section aria-labelledby="prescreen-resume" className="flex flex-col gap-4 border-b border-[#edf1f2] pb-8 dark:border-white/10">
+          <h3 id="prescreen-resume" className="text-[15px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Resume</h3>
         <FormField
           control={form.control}
           name="resume"
@@ -562,8 +582,8 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
             const selectedFileName = value && value.length > 0 ? value[0]?.name : undefined;
 
             return (
-              <FormItem className="w-6xl space-y-3">
-                <FormLabel className="block text-xs font-normal text-[#10141a]">Upload Resume in PDF format (Optional)</FormLabel>
+              <FormItem className="space-y-3">
+                <FormLabel className="block text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Upload Resume in PDF format (Optional)</FormLabel>
                 <FormControl className="mb-0">
                   <FileUpload
                     ref={ref}
@@ -586,7 +606,7 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                     href={existingResumeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="backdrop-blur-[8px] bg-[rgba(0,216,65,0.08)] border-[rgba(255,255,255,0.3)] border-b border-solid flex gap-2 items-center p-2 rounded-lg hover:bg-[rgba(0,216,65,0.12)] transition-colors"
+                    className="w-fit backdrop-blur-[8px] bg-[rgba(0,216,65,0.08)] border-[rgba(255,255,255,0.3)] border-b border-solid flex gap-2 items-center px-3 py-2 rounded-lg hover:bg-[rgba(0,216,65,0.12)] transition-colors"
                   >
                     <svg className="w-5 h-5 shrink-0" viewBox="0 0 20 20" fill="none">
                       <path
@@ -597,7 +617,7 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <span className="font-['Urbanist',sans-serif] font-medium text-sm text-[#10141a]">View Uploaded Resume</span>
+                    <span className="font-['Urbanist',sans-serif] font-medium text-sm text-[#10141a] dark:text-[#f4f6f7]">View Uploaded Resume</span>
                   </a>
                 )}
 
@@ -606,7 +626,9 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
             );
           }}
         />
+        </section>
 
+        <div className="flex flex-col gap-5">
         <FormField
           control={form.control}
           name="declaration"
@@ -622,6 +644,8 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
                     checked={value}
                     onChange={(event) => onChange(event.target.checked)}
                     label="I hereby declared that all the information are correct"
+                    className={applicantCheckTone}
+                    labelClassName="dark:text-[#f4f6f7]"
                   />
                 </FormControl>
                 <FormMessage className="text-xs" />
@@ -630,17 +654,17 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
           }}
         />
 
-        <div className="pb-12">
+        <div className="pb-2">
           {dateOfBirth && !isAtLeast18 && (
-            <div className="mb-4 rounded-md bg-[#fef2f2] border border-[#fecaca] px-4 py-3">
-              <p className="text-sm text-[#dc2626]">
+            <div className="mb-4 rounded-[8px] bg-[#fdecec] border border-[#f6c9c6] px-4 py-3 dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10">
+              <p className="text-sm text-[#a62b20] dark:text-[#f3a08c]">
                 You must be at least 18 years old to submit an application. Based on your date of birth, you are currently under 18 years old.
               </p>
             </div>
           )}
           {ellibility && !isEligible && (
-            <div className="mb-4 rounded-md bg-[#fef2f2] border border-[#fecaca] px-4 py-3">
-              <p className="text-sm text-[#dc2626]">
+            <div className="mb-4 rounded-[8px] bg-[#fdecec] border border-[#f6c9c6] px-4 py-3 dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10">
+              <p className="text-sm text-[#a62b20] dark:text-[#f3a08c]">
                 You are not eligible to work in the U.S.
               </p>
             </div>
@@ -648,7 +672,7 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
           <Button
             type="submit"
             disabled={!form.formState.isValid || form.formState.isSubmitting || isUploading || isSubmitting || !isAtLeast18}
-            className={(!form.formState.isValid || !isAtLeast18 || !isEligible) ? 'bg-[#b2b2b3] backdrop-blur-[22px] hover:bg-[#b2b2b3] active:bg-[#b2b2b3]' : ''}
+            className={cn('h-10 rounded-[6px] px-5', (!form.formState.isValid || !isAtLeast18 || !isEligible) ? 'bg-[#b2b2b3] backdrop-blur-[22px] hover:bg-[#b2b2b3] active:bg-[#b2b2b3] dark:bg-white/15 dark:hover:bg-white/15' : 'dark:bg-[#00a3a7] dark:text-[#06292a] dark:hover:bg-[#19b5b8]')}
           >
             {(isUploading || isSubmitting) && (
               <Loader className="h-5 w-5 animate-spin" />
@@ -668,6 +692,7 @@ export default function ProfilePreScreeningStep({ onSuccess }: ProfilePreScreeni
               </svg>
             )}
           </Button>
+        </div>
         </div>
       </form>
     </Form>

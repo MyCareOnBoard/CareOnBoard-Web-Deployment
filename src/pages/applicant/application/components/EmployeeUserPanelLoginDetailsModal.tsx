@@ -6,6 +6,8 @@ import {useNavigate} from "react-router";
 import {Routes} from "@/routes/constants";
 import {useAuth} from "@/utils/auth";
 import {useToast} from "@/hooks/use-toast";
+import {cn} from "@/lib/utils";
+import {applicantModalClose, applicantModalPanel, applicantPrimaryButton, applicantSecondaryButton} from "@/pages/applicant/applicantStyles";
 
 const EmployeeUserPanelLoginDetailsModal = (
   {isOpen, setIsOpen}: { isOpen: boolean; setIsOpen: (value: boolean) => void }
@@ -26,18 +28,18 @@ const EmployeeUserPanelLoginDetailsModal = (
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-transparent bg-opacity-40 backdrop-blur"
+        className="fixed inset-0 z-40 bg-[#10141a]/30 backdrop-blur-sm"
         onClick={() => setIsOpen(false)}
       />
       {/* Modal */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="relative w-full max-w-2xl p-6 bg-white rounded-lg shadow-2xl animate-fadeIn">
+        <div className={cn("relative w-full max-w-2xl p-6 animate-fadeIn text-[#10141a] dark:text-[#f4f6f7]", applicantModalPanel)}>
           {/* Header */}
-          <div className="flex justify-between mb-3">
-            <div><h2 className="mb-2 text-xl font-semibold text-gray-900">Congratulations, you have been officially hired.</h2></div>
+          <div className="flex justify-between gap-3 mb-3">
+            <div><h2 className="mb-2 text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">Congratulations, you have been officially hired.</h2></div>
             <button
               onClick={handleCancel}
-              className="text-gray-400 transition-colors cursor-pointer hover:text-gray-600"
+              className={applicantModalClose}
               aria-label="Close modal"
             >
               <X className="w-5 h-5"/>
@@ -45,11 +47,11 @@ const EmployeeUserPanelLoginDetailsModal = (
           </div>
           <div className={"mb-4"}>
               <p className={"text-sm"}>Continue with the same login details you used to start the application process to access your staff portal.</p>
-              <p className={"text-sm"}>Click on the <span className="text-[#00b4b8]">"Login to user panel button below"</span> to access your portal.</p>
+              <p className={"text-sm"}>Click on the <span className="font-semibold text-[#007679] dark:text-[#7fe0e2]">"Login to user panel button below"</span> to access your portal.</p>
           </div>
           <div className={"mb-6"}>
             <div className={"mb-6"}>
-              <p className={"text-sm mb-1"}>Email Address</p>
+              <p className={"text-[14px] font-semibold mb-1.5"}>Email Address</p>
               <div className="relative">
                 <Input
                   type="text"
@@ -75,7 +77,7 @@ const EmployeeUserPanelLoginDetailsModal = (
               </div>
             </div>
             <div className={"mb-6"}>
-              <p className={"text-sm mb-1"}>Password</p>
+              <p className={"text-[14px] font-semibold mb-1.5"}>Password</p>
               <div className="relative">
                 <Input
                   type="text"
@@ -104,10 +106,10 @@ const EmployeeUserPanelLoginDetailsModal = (
           </div>
 
           {/* Footer */}
-          <div className="flex items-center p-3 space-x-3">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
             <Button
               onClick={handleCancel}
-              className="px-6 text-white font-medium bg-[#B2B2B3] hover:bg-gray-300 rounded-full transition-colors"
+              className={applicantSecondaryButton}
             >
               Back to dashboard
             </Button>
@@ -122,7 +124,7 @@ const EmployeeUserPanelLoginDetailsModal = (
                   toast({title: "Error", description: "Unable to open the user panel. Please try again.", variant: "destructive"});
                 }
               }}
-              className="px-6 font-medium text-white transition-colors bg-teal-500 rounded-full hover:bg-teal-600"
+              className={applicantPrimaryButton}
             >
               Login to  user panel
             </Button>

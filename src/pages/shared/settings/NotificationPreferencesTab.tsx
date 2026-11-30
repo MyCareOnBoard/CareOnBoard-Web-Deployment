@@ -12,7 +12,7 @@ import SettingsSectionCard from "./SettingsSectionCard";
 import SettingsFormFieldRow from "./SettingsFormFieldRow";
 import SettingsTabSkeleton from "./SettingsTabSkeleton";
 import { useToast } from "@/hooks/use-toast";
-import { settingsAlertErrorClass } from "./settingsCardStyles";
+import { settingsAlertErrorClass, settingsSwitchClass } from "./settingsCardStyles";
 import { NOTIFICATION_TOGGLE_ROWS } from "./notificationPreferences.config";
 
 type LoadState = "loading" | "error" | "ready";
@@ -155,6 +155,7 @@ export default function NotificationPreferencesTab() {
                 checked={settings[row.key]}
                 onCheckedChange={() => handleToggle(row.key)}
                 disabled={saving}
+                className={settingsSwitchClass}
               />
             </SettingsFormFieldRow>
           ))}

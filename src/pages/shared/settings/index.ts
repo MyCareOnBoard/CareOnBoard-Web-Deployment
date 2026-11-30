@@ -11,6 +11,10 @@ export {
   settingsTabPillActiveClass,
   settingsTabPillInactiveClass,
   settingsActionBtnClass,
+  settingsTabListClass,
+  settingsPrimaryBtnClass,
+  settingsSecondaryBtnClass,
+  settingsSwitchClass,
 } from "./settingsCardStyles";
 
 export { default as SettingsTabNav, SettingsTabNav as SettingsTabNavComponent } from "./SettingsTabNav";

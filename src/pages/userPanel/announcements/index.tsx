@@ -21,6 +21,7 @@ const LONG_BODY = 160;
 
 // Read by the sidebar badge to count announcements posted since the last visit.
 const SEEN_AT_KEY = 'employee_ann_seen_at';
+const ENDPOINT = '/employeePortal/announcements';
 
 function AnnouncementCard({announcement, expanded, onToggle}: {announcement: Announcement; expanded: boolean; onToggle: () => void}) {
     const type = TYPES[typeOf(announcement)];
@@ -68,6 +69,11 @@ function ListSkeleton() {
 }
 
 export default function EmployeeAnnouncementsPage() {
+    return <AnnouncementsBoard endpoint={ENDPOINT} seenAtKey={SEEN_AT_KEY}/>;
+}
+
+/** The announcements page body; the applicant panel shows the same board with its own endpoint. */
+export function AnnouncementsBoard({endpoint, seenAtKey}: {endpoint: string; seenAtKey: string}) {
     const [announcements, setAnnouncements] = useState<Announcement[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
@@ -79,16 +85,16 @@ export default function EmployeeAnnouncementsPage() {
         let cancelled = false;
         setLoading(true);
         setError(false);
-        axiosClient.get<{success: boolean; data: Announcement[]}>('/employeePortal/announcements')
+        axiosClient.get<{success: boolean; data: Announcement[]}>(endpoint)
             .then(response => {
                 if (cancelled) return;
                 setAnnouncements(response.data.data || []);
-                try { localStorage.setItem(SEEN_AT_KEY, Date.now().toString()); } catch { /* storage blocked: the badge just stays */ }
+                try { localStorage.setItem(seenAtKey, Date.now().toString()); } catch { /* storage blocked: the badge just stays */ }
             })
             .catch(() => { if (!cancelled) setError(true); })
             .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
-    }, []);
+    }, [endpoint, seenAtKey]);
     useEffect(() => load(), [load]);
 
     const shown = useMemo(() => filterAnnouncements(announcements, filter, search), [announcements, filter, search]);

@@ -42,19 +42,19 @@ function Slider({
       <SliderPrimitive.Track
         data-slot="slider-track"
         className={cn(
-          "relative h-[8px] w-full overflow-hidden rounded-[200px] bg-[#f3f6f7]"
+          "relative h-[8px] w-full overflow-hidden rounded-[200px] bg-[#e3e8ea] dark:bg-white/10"
         )}
       >
         <SliderPrimitive.Range
           data-slot="slider-range"
-          className="absolute h-full rounded-[200px] bg-[#00b4b8]"
+          className="absolute h-full rounded-[200px] bg-[#007679] dark:bg-[#00a3a7]"
         />
       </SliderPrimitive.Track>
       {Array.from({ length: _values.length }, (_, index) => (
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
-          className="relative z-10 flex size-[32px] shrink-0 items-center justify-center rounded-[200px] border border-[#00b4b8] bg-[rgba(239,242,243,0.3)] backdrop-blur-sm transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b4b8]/25 disabled:pointer-events-none disabled:opacity-50"
+          className="relative z-10 flex size-[32px] shrink-0 items-center justify-center rounded-[200px] border border-[#007679] bg-white dark:border-[#00a3a7] dark:bg-[#1b232b] transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]/25 disabled:pointer-events-none disabled:opacity-50"
         >
           {icon && <span className="flex items-center justify-center">{icon}</span>}
         </SliderPrimitive.Thumb>

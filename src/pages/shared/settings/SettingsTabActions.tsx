@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { settingsActionBtnClass } from "./settingsCardStyles";
+import { settingsActionBtnClass, settingsPrimaryBtnClass, settingsSecondaryBtnClass } from "./settingsCardStyles";
+import { useSettingsFlat } from "./settingsLayout";
 
 interface SettingsTabActionsProps {
   hasChanges: boolean;
@@ -18,11 +19,14 @@ export default function SettingsTabActions({
   saveLabel = "Save Changes",
   className,
 }: SettingsTabActionsProps) {
+  // Flat pages (user panel look): buttons sit left under the last section, Save first.
+  const flat = useSettingsFlat();
   return (
     <div
       className={cn(
-        "mt-6 flex flex-col justify-end gap-2 border-t border-[#eef0f2] pt-5 sm:flex-row",
+        "mt-6 flex flex-col justify-end gap-2 border-t border-[#edf1f2] pt-5 sm:flex-row dark:border-white/10",
         className,
+        flat && "mt-0 border-t-0 pt-0 sm:flex-row-reverse",
       )}
     >
       <Button
@@ -30,7 +34,7 @@ export default function SettingsTabActions({
         variant="ghost"
         className={cn(
           settingsActionBtnClass,
-          "border border-[#e8eaed] bg-white/90 text-[#525253] hover:border-[#d8dadd] hover:bg-white hover:text-[#10141a]",
+          settingsSecondaryBtnClass,
         )}
         onClick={onCancel}
         disabled={saving || !hasChanges}
@@ -42,7 +46,8 @@ export default function SettingsTabActions({
         type="submit"
         className={cn(
           settingsActionBtnClass,
-          "gap-1.5 border border-[#00b4b8] bg-[#00b4b8] text-white hover:bg-[#00a0a4] hover:text-white",
+          "gap-1.5",
+          settingsPrimaryBtnClass,
         )}
         disabled={saving || !hasChanges}
       >

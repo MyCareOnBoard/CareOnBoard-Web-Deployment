@@ -23,13 +23,13 @@ const STATUS_STYLES: Record<
 > = {
   confirmed: {
     label: "Confirmed",
-    badgeClassName: "bg-[#f0faf4] border-[0.5px] border-[#0eaf52] text-[#0eaf52]",
-    connectorColor: "#2b82ff",
-    haloShadow: "shadow-[0_0_0_6px_rgba(43,130,255,0.18)]",
+    badgeClassName: "bg-[#e6f6ed] border-[0.5px] border-[#16924f] text-[#16924f] dark:bg-[#20a35c]/15 dark:border-[#7fd6a3] dark:text-[#7fd6a3]",
+    connectorColor: "#007679",
+    haloShadow: "shadow-[0_0_0_6px_rgba(0,118,121,0.18)]",
   },
   pending: {
     label: "Pending",
-    badgeClassName: "bg-[#f0faf4] border-[0.5px] border-[#b2b2b3] text-[#b2b2b3]",
+    badgeClassName: "bg-[#eef1f2] border-[0.5px] border-[#b2b2b3] text-[#5d6b73] dark:bg-white/10 dark:border-white/20 dark:text-[#c9d3d6]",
     connectorColor: "#d9d9d9",
     haloShadow: "shadow-[0_0_0_6px_rgba(217,217,217,0.2)]",
   },
@@ -67,7 +67,7 @@ function TimelineIndicator({ status, isFirst, isLast }: TimelineIndicatorProps) 
         <span
           className={cn(
             "block size-[12px] rounded-full",
-            status === "confirmed" ? "bg-[#00b4b8]" : "bg-[#d9d9d9]",
+            status === "confirmed" ? "bg-[#007679] dark:bg-[#00a3a7]" : "bg-[#d9d9d9] dark:bg-white/20",
             isFirst ? currentStyle.haloShadow : null
 
           )}
@@ -79,7 +79,7 @@ function TimelineIndicator({ status, isFirst, isLast }: TimelineIndicatorProps) 
         <div
           className={cn(
             "absolute h-[85px] w-[3px]",
-            status === "confirmed" ? "bg-[#00b4b8]" : "bg-[#d9d9d9]"
+            status === "confirmed" ? "bg-[#007679] dark:bg-[#00a3a7]" : "bg-[#d9d9d9] dark:bg-white/20"
           )}
         />
       ) : null}
@@ -154,15 +154,15 @@ export default function FinalReviewStep({ onSuccess }: FinalReviewStepProps) {
     return (
       <section className="flex flex-col gap-6">
         <header className="space-y-2">
-          <h4 className="max-w-[620px] text-xl font-semibold leading-[1.4] text-[#10141a]">
+          <h4 className="max-w-[620px] text-lg font-semibold leading-[1.4] text-[#10141a] dark:text-[#f4f6f7]">
             Wait while all your documents and background checks are being reviewed. You will receive notifications as each checks are Confirmed or Rejected.
           </h4>
         </header>
-        <div className="rounded-[24px] border border-[#00b4b8]/20 bg-white/70 p-6 shadow-[0_6px_40px_-12px_rgba(16,20,26,0.16)] backdrop-blur">
+        <div className="rounded-[12px] border border-[#e8edef] bg-white p-6 dark:border-white/10 dark:bg-[#1b232b]">
           <div className="flex items-center justify-center py-12">
             <div className="space-y-3 text-center">
-              <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-[#00b4b8] border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]" />
-              <p className="text-[14px] font-medium text-[#808081]">Loading checklist...</p>
+              <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-[#007679] border-r-transparent dark:border-[#7fe0e2] dark:border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]" />
+              <p className="text-[14px] font-medium text-[#5d6b73] dark:text-[#9aa4a8]">Loading checklist...</p>
             </div>
           </div>
         </div>
@@ -174,16 +174,16 @@ export default function FinalReviewStep({ onSuccess }: FinalReviewStepProps) {
     return (
       <section className="flex flex-col gap-6">
         <header className="space-y-2">
-          <h4 className="max-w-[620px] text-xl font-semibold leading-[1.4] text-[#10141a]">
+          <h4 className="max-w-[620px] text-lg font-semibold leading-[1.4] text-[#10141a] dark:text-[#f4f6f7]">
             Wait while all your documents and background checks are being reviewed. You will receive notifications as each checks are Confirmed or Rejected.
           </h4>
         </header>
-        <div className="rounded-[24px] border border-red-200 bg-red-50 p-6 shadow-[0_6px_40px_-12px_rgba(16,20,26,0.16)]">
+        <div className="rounded-[12px] border border-red-200 bg-red-50 p-6 dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10">
           <div className="flex items-center gap-3">
             <svg className="w-5 h-5 text-red-500" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z" clipRule="evenodd" />
             </svg>
-            <p className="text-[14px] font-medium text-red-800">{error}</p>
+            <p className="text-[14px] font-medium text-red-800 dark:text-[#f3a08c]">{error}</p>
           </div>
         </div>
       </section>
@@ -193,12 +193,12 @@ export default function FinalReviewStep({ onSuccess }: FinalReviewStepProps) {
   return (
     <section className="flex flex-col gap-6">
       <header className="space-y-2">
-        <h4 className="max-w-[620px] text-xl font-semibold leading-[1.4] text-[#10141a]">
+        <h4 className="max-w-[620px] text-lg font-semibold leading-[1.4] text-[#10141a] dark:text-[#f4f6f7]">
           Wait while all your documents and background checks are being reviewed. You will receive notifications as each checks are Confirmed or Rejected.
         </h4>
       </header>
 
-      <div className="rounded-[24px] border border-[#00b4b8]/20 bg-white/70 p-6 shadow-[0_6px_40px_-12px_rgba(16,20,26,0.16)] backdrop-blur">
+      <div className="rounded-[12px] border border-[#e8edef] bg-white p-6 dark:border-white/10 dark:bg-[#1b232b]">
         <ol className="space-y-0">
           {checklist.map((item, index) => {
             const isFirst = index === 0;
@@ -220,15 +220,15 @@ export default function FinalReviewStep({ onSuccess }: FinalReviewStepProps) {
                 />
 
                 <div className="space-y-2">
-                  <p className="text-[14px] font-semibold leading-[1.4] text-[#10141a]">{item.title}</p>
+                  <p className="text-[14px] font-semibold leading-[1.4] text-[#10141a] dark:text-[#f4f6f7]">{item.title}</p>
                   {item.date !== "Pending" ? (
-                    <div className="flex items-center gap-[6px] text-[12px] font-medium leading-[1.4] text-[#808081]">
+                    <div className="flex items-center gap-[6px] text-[12px] font-medium leading-[1.4] text-[#5d6b73] dark:text-[#9aa4a8]">
                       <span>{item.date}</span>
                       <span className="inline-block size-[4px] rounded-full bg-[#cccccd]" />
                       <span>{item.time}</span>
                     </div>
                   ) : (
-                    <p className="text-[12px] font-medium leading-[1.4] text-[#808081]">Pending confirmation</p>
+                    <p className="text-[12px] font-medium leading-[1.4] text-[#5d6b73] dark:text-[#9aa4a8]">Pending confirmation</p>
                   )}
                 </div>
               </li>
@@ -238,16 +238,16 @@ export default function FinalReviewStep({ onSuccess }: FinalReviewStepProps) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
-        <p className="text-[14px] font-medium leading-[1.4] text-[#808081]">{helperMessage}</p>
+        <p className="text-[14px] font-medium leading-[1.4] text-[#5d6b73] dark:text-[#9aa4a8]">{helperMessage}</p>
         <Button
           type="button"
           variant={allConfirmed ? "default" : "secondary"}
           disabled={!allConfirmed}
           className={cn(
-            "gap-[10px] text-[14px]",
+            "h-10 gap-[10px] rounded-[6px] px-5 text-[14px]",
             allConfirmed
-              ? "shadow-[0_12px_32px_-10px_rgba(0,180,184,0.6)]"
-              : "!bg-[#b2b2b3] text-white opacity-100"
+              ? "dark:bg-[#00a3a7] dark:text-[#06292a] dark:hover:bg-[#19b5b8]"
+              : "!bg-[#b2b2b3] text-white opacity-100 dark:!bg-white/15"
           )}
           onClick={onSuccess}
         >

@@ -18,6 +18,8 @@ import { SuccessDialog, SuccessDialogContent } from "@/components/ui/success-dia
 import { getApplicationStatus } from "@/lib/api/job-application";
 import { useAuth } from "@/utils/auth";
 import { getApplicantDocs, type ApplicantType } from "@/pages/applicant/application/documentConfig";
+import { cn } from "@/lib/utils";
+import { applicantCheckTone, applicantPrimaryButton } from "@/pages/applicant/applicantStyles";
 
 interface DocumentUploadStepProps {
   onBack?: () => void;
@@ -282,17 +284,17 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
 
   return (
     <>
-     <h2 className="mb-2 text-xl font-bold text-gray-900">
+     <h2 className="mb-6 text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">
         Upload all required documents and add expiry date by picking a date on sections with an Expiry Date attached. 
         Once you have uploaded the documents, click the submit button to complete this stage.
       </h2>
-    <form className={"w-full"} onSubmit={handleSubmit}>
+    <form className={"w-full text-[#10141a] dark:text-[#f4f6f7]"} onSubmit={handleSubmit}>
       {uploadDocs.map((file, index) => {
         const fileUpload = fileUploads.find((item) => item.fileType === file.id);
         return (
           <div className={"mb-6"} key={file.id}>
             <div className={"flex justify-between items-center"}>
-              <p className={"text-sm mb-2"}>{file.label}</p>
+              <p className={"mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]"}>{file.label}</p>
               {file.requiresExpiry && (
                 <div className="flex items-center justify-center px-4 py-3">
                   <Popover
@@ -305,7 +307,7 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
                         className="flex items-center justify-center w-full h-full cursor-pointer focus:outline-none"
                       >
                         <span
-                          className="flex items-center gap-2 text-[14px] font-normal leading-[1.4] text-[#10141a] font-['Urbanist',sans-serif]"
+                          className="flex items-center gap-2 text-[14px] font-medium leading-[1.4] text-[#007679] font-['Urbanist',sans-serif] dark:text-[#7fe0e2]"
                         >
                           {fileUpload?.expiryDate
                             ? `Expiry Date (${fileUpload?.expiryDate})`
@@ -315,10 +317,10 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
                         </span>
                       </button>
                     </PopoverTrigger>
-                    <PopoverContent align="start" className="w-auto p-0 mt-3 bg-white border-none shadow-lg">
+                    <PopoverContent align="start" className="w-auto p-0 mt-3 rounded-[12px] border border-[#e3e8ea] bg-white shadow-lg dark:border-white/10 dark:bg-[#1b232b]">
                       <Calendar
                         mode="single"
-                        className="bg-white"
+                        className="bg-white dark:bg-[#1b232b]"
                         captionLayout="dropdown"
                         startMonth={new Date()}
                         endMonth={tenYearsFromNow}
@@ -373,16 +375,16 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
         const meta = FORM_DOWNLOADS[formDoc.id];
         return (
           <div className={"mb-6"} key={formDoc.id}>
-            <p className={"text-sm mb-2 flex items-center"}>
-              <span className={"ml-1 flex items-center"}>
-                <a href={meta.downloadUrl} className={"text-[#5993FF] font-extrabold"}>{meta.linkText}</a>
+            <p className={"text-sm mb-2 flex flex-wrap items-center"}>
+              <span className={"ml-1 flex items-center text-[#007679] dark:text-[#7fe0e2]"}>
+                <a href={meta.downloadUrl} className={"font-semibold text-[#007679] underline-offset-2 hover:underline dark:text-[#7fe0e2]"}>{meta.linkText}</a>
                 <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path fill-rule="evenodd" clip-rule="evenodd"
                     d="M15.4168 5.76152L5.34501 15.8334L4.1665 14.6549L14.2383 4.58301L15.4168 5.76152Z"
-                    fill="#5993FF" />
+                    fill="currentColor" />
                   <path fill-rule="evenodd" clip-rule="evenodd"
                     d="M5.8335 4.16699H15.8335V14.167H14.1668V5.83366H5.8335V4.16699Z"
-                    fill="#5993FF" />
+                    fill="currentColor" />
                 </svg>
               </span>
               <span>{meta.uploadHint}</span>
@@ -402,14 +404,14 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
       })}
 
       <div>
-        <h3 className={"font-semibold mb-3"}>Provide Two Professional References: <p className={"text-sm text-[#00B4B8] text-bold"}>Note: Please provide valid email address for your references.</p></h3>
+        <h3 className={"text-lg font-semibold mb-3"}>Provide Two Professional References: <p className={"text-sm font-medium text-[#007679] dark:text-[#7fe0e2]"}>Note: Please provide valid email address for your references.</p></h3>
         
         {references.map((reference, index) => (
           <div key={index}>
-            <p className={"font-semibold mb-2"}>Reference {index + 1}</p>
+            <p className={"text-[15px] font-semibold mb-2"}>Reference {index + 1}</p>
             <div className={"mb-5 grid lg:grid-cols-4 md:grid-cols-3 grid-cols-2 gap-2"}>
               <div>
-                <label className={"text-sm mb-2"}>Name</label>
+                <label className={"mb-1.5 block text-[14px] font-semibold"}>Name</label>
                 <Input
                   type="text"
                   placeholder={"Enter name"}
@@ -427,7 +429,7 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
                 />
               </div>
               <div>
-                <label className={"text-sm mb-2"}>Relationship</label>
+                <label className={"mb-1.5 block text-[14px] font-semibold"}>Relationship</label>
                 <Select
                   required
                   value={reference.relationship}
@@ -451,7 +453,7 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
                 </Select>
               </div>
               <div>
-                <label className={"text-sm mb-2"}>Phone Number</label>
+                <label className={"mb-1.5 block text-[14px] font-semibold"}>Phone Number</label>
                 <Input
                   required
                   type="text"
@@ -469,7 +471,7 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
                 />
               </div>
               <div>
-                <label className={"text-sm mb-2"}>Email</label>
+                <label className={"mb-1.5 block text-[14px] font-semibold"}>Email</label>
                 <Input
                   type="email"
                   placeholder={"Enter email"}
@@ -491,12 +493,12 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
       </div>
       <div className={"mt-6"}>
         <Checkbox
-          className={"border-[#808081] bg-transparent w-4 h-4 mr-2"}
+          className={cn("border-[#808081] bg-transparent w-4 h-4 mr-2", applicantCheckTone)}
           ref={ref}
           name={"declare"}
           checked={value}
           onChange={(event) => setValue(event.target.checked)}
-          labelClassName={"text-[#808081] font-normal"}
+          labelClassName={"text-[#5d6b73] font-normal dark:text-[#9aa4a8]"}
           label="I hereby declared that all the information are correct"
           required={true}
         />
@@ -506,7 +508,7 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
           <Button
             type="button"
             onClick={() => onNext?.()}
-            className={'bg-[#00B4B8] backdrop-blur-[22px] hover:bg-[#00B4B8] active:bg-[#b2b2b3]'}
+            className={applicantPrimaryButton}
           >
             <span>Next</span>
             <svg className="w-5 h-5" viewBox="0 0 20 20" fill="none">
@@ -523,7 +525,7 @@ export default function DocumentUploadStep({ onSuccess, onNext }: DocumentUpload
           <Button
             type="submit"
             disabled={isSubmitting}
-            className={'bg-[#00B4B8] backdrop-blur-[22px] hover:bg-[#00B4B8] active:bg-[#b2b2b3]'}
+            className={applicantPrimaryButton}
           >
             <span>
               {isSubmitting ? 'Saving...' : 'Save Documents & References'}
@@ -563,7 +565,7 @@ export const FileNameCard = (
   const fileUploaded = fileUploads.find((item) => item.fileType === documentType);
   if (!fileUploaded) return null;
   return (
-    <div className={"flex space-x-2 my-3 bg-[#00D84114] p-3 rounded"}>
+    <div className={"flex space-x-2 my-3 rounded-[8px] bg-[#e9f7ef] p-3 text-[14px] text-[#1d6b42] dark:bg-[#20a35c]/10 dark:text-[#7fd6a3]"}>
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path opacity="0.4" d="M6.66675 5.83301H13.3334" stroke="#00944A" stroke-width="1.5"
           stroke-linecap="round"

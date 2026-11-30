@@ -21,6 +21,7 @@ import { useAuth } from "@/utils/auth";
 import { APPLICATION_STEP_NAMES, APPLICATION_STEP_TITLES, getApplicationStepIndex } from "@/lib/api/job-application";
 import { useToast } from "@/hooks/use-toast";
 import { Routes } from "@/routes/constants";
+import { applicantCard, applicantMuted, applicantSpinner, applicantTitle } from "@/pages/applicant/applicantStyles";
 
 const STEP_COUNT = 5;
 const getProgressPercentage = (step: number) => {
@@ -31,8 +32,8 @@ function ApplicationLoading() {
   return (
     <div className="flex min-h-[400px] items-center justify-center">
       <div className="text-center">
-        <div className="mb-4 inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-[#00b4b8] border-r-transparent"></div>
-        <p className="text-sm text-[#808081]">Loading application status...</p>
+        <div className={cn("mb-4 h-12 w-12 border-4", applicantSpinner)}></div>
+        <p className={cn("text-sm", applicantMuted)}>Loading application status...</p>
       </div>
     </div>
   );
@@ -204,12 +205,12 @@ function ApplicationContent() {
 
   return (
     <>
-      <div className="mb-[24px] flex items-center justify-between">
-        <h1 className="text-[40px] font-bold leading-[1.4] text-[#10141a]">Application</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className={applicantTitle}>Application</h1>
         <Button
           type="button"
           variant="destructive"
-          className="gap-[13px] px-4"
+          className="h-10 gap-2 rounded-[6px] px-4"
           onClick={handleCancelClick}
           disabled={!applicationStatus?.hasStarted}
         >
@@ -217,16 +218,16 @@ function ApplicationContent() {
           <span>Cancel Application Form</span>
         </Button>
       </div>
-      <div>
-        <div className="pe-4">
-          <div className="mb-[44px] pb-3 scrollbar-hide overflow-x-auto">
-            <div className="min-w-[100vw] mb-5 flex items-center text-sm leading-[1.4] justify-between">
+      <div className={cn("text-[#10141a] dark:text-[#f4f6f7]", applicantCard)}>
+        <div>
+          <div className="mb-8 border-b border-[#edf1f2] pb-6 scrollbar-hide overflow-x-auto dark:border-white/10">
+            <div className="min-w-[720px] mb-4 flex items-center text-sm leading-[1.4] justify-between">
               {steps.map((step) => (
                 <span
                   key={step.title}
                   className={cn(
                     "text-center whitespace-nowrap flex-1 min-w-fit px-2",
-                    step.status === "complete" ? "font-medium text-[#10141a]" : "font-normal text-[#808081]"
+                    step.status === "complete" ? "font-semibold text-[#10141a] dark:text-[#f4f6f7]" : "font-normal text-[#5d6b73] dark:text-[#9aa4a8]"
                   )}
                 >
                   {step.title}
@@ -236,8 +237,8 @@ function ApplicationContent() {
             <Slider
               value={[progressValue]}
               max={100}
-              icon={<UserIcon className="h-4 w-4 text-[#00b4b8] fill-[#00b4b8] stroke-[#00b4b8]" />}
-              className={"min-w-[100vw]"}
+              icon={<UserIcon className="h-4 w-4 text-[#007679] fill-[#007679] stroke-[#007679] dark:text-[#7fe0e2] dark:fill-[#7fe0e2] dark:stroke-[#7fe0e2]" />}
+              className={"min-w-[720px]"}
             />
           </div>
           {stepComponents[activeStep] ?? stepComponents[0]}

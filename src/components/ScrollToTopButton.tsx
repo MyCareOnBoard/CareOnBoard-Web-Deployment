@@ -29,8 +29,8 @@ export function ScrollToTopButton({ className }: { className?: string }) {
       aria-label="Scroll to top"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       className={cn(
-        "fixed bottom-6 right-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#00b4b8] bg-white cursor-pointer text-[#596065] shadow-[0_10px_30px_rgba(0,0,0,0.12)] transition-all duration-200 hover:scale-105 hover:text-[#00b4b8] hover:shadow-[0_16px_40px_rgba(0,0,0,0.16)] md:bottom-8 md:right-8",
-        " dark:bg-[#1b232b] dark:text-[#9aa4a8] dark:hover:text-[#00b4b8] dark:hover:border-2 border-[#00b4b8]",
+        "fixed bottom-6 right-6 z-40 flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#007679] bg-white cursor-pointer text-[#596065] shadow-[0_10px_30px_rgba(0,0,0,0.12)] transition-all duration-200 hover:scale-105 hover:text-[#007679] hover:shadow-[0_16px_40px_rgba(0,0,0,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] md:bottom-8 md:right-8",
+        "dark:border-[#00a3a7] dark:bg-[#1b232b] dark:text-[#9aa4a8] dark:hover:text-[#7fe0e2]",
         className
       )}
     >
