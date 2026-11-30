@@ -25,14 +25,14 @@ export default function ShiftCategoryFilter({ value, onChange }: ShiftCategoryFi
         <button
           type="button"
           aria-label={`Filter shifts, ${shiftCategoryLabel(value)}`}
-          className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#cfdada] bg-white px-3.5 text-xs font-semibold text-[#355758] transition-colors hover:bg-[#edf5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92]"
+          className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-3.5 text-xs font-semibold text-[#10141a] dark:text-[#f4f6f7] transition-colors hover:bg-[#f4f6f7] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]"
         >
           <Filter aria-hidden="true" className="h-4 w-4" />
           <span className="max-w-36 truncate">{shiftCategoryLabel(value)}</span>
           <ChevronDown aria-hidden="true" className="h-4 w-4" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 rounded-xl border-[#dce5e5] bg-white p-1.5">
+      <DropdownMenuContent align="end" className="w-56 rounded-xl border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-1.5">
         <DropdownMenuRadioGroup
           value={selectedValue}
           onValueChange={(next) => onChange(next === "all" ? null : next as ShiftCategory)}

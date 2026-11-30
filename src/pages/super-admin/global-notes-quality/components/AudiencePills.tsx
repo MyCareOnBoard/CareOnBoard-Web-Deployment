@@ -9,7 +9,7 @@ export function AudiencePills({
   onChange: (next: Audience) => void;
 }) {
   return (
-    <div className="inline-flex items-center gap-2 rounded-full bg-white/60 p-1">
+    <div className="inline-flex items-center gap-2 rounded-full bg-white dark:bg-[#1b232b] p-1">
       <Button
         type="button"
         size="sm"

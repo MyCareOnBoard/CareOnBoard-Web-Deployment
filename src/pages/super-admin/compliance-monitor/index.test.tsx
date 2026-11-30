@@ -167,7 +167,6 @@ describe("ComplianceMonitor", () => {
   it("matches the dashboard hierarchy and keeps only one category request active", () => {
     renderPage("?agencyId=agency-1&agencyName=Bright+Care");
 
-    expect(screen.getByText("Compliance operations")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Compliance monitor" }),
     ).toBeInTheDocument();

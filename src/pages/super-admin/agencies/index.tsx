@@ -1,10 +1,22 @@
-import React, {useState, useMemo} from "react";
-import {Plus, Building2, Search, ArrowUpRight} from "lucide-react";
+import {useState, useMemo} from "react";
+import {Plus, Building2, ArrowUpRight} from "lucide-react";
 import {useNavigate} from "react-router";
 import {Routes} from "@/routes/constants";
+import {
+  AgencyPill, AgencySearchField, AgencySegmented, agencyPrimaryButton, agencyRowLink, type AgencyTone,
+} from "@/components/agency/AgencyListKit";
+import {AgencyPageHeader} from "@/components/agency/AgencyShell";
+import {Skeleton} from "@/components/ui/skeleton";
+import {cn} from "@/lib/utils";
 import {useListAllAgenciesQuery} from "./api";
 
 type FilterStatus = "all" | "active" | "inactive" | "pending";
+
+function statusTone(status: string): AgencyTone {
+  if (status === "active") return "green";
+  if (status === "inactive") return "red";
+  return "amber";
+}
 
 export default function AgenciesPage() {
   const navigate = useNavigate();
@@ -41,165 +53,95 @@ export default function AgenciesPage() {
       navigate(Routes.superAdmin.agencyView.replace(":id", agencyId))
   }
 
+  const counts = useMemo(() => {
+    const list = agencies?.agencies ?? [];
+    const of = (status: string) => list.filter((agency) => agency.status === status).length;
+    return { all: list.length, active: of("active"), inactive: of("inactive"), pending: of("pending") };
+  }, [agencies]);
+
   return (
-    <div className="min-h-[calc(100vh-200px)]">
-      {/* Header */}
-      <div className="mb-6 flex justify-between items-center">
-        <h1 className="text-[40px] font-bold leading-[1.4] text-[#10141a]">
-          Agencies
-        </h1>
-        <button
-          onClick={() => navigate(Routes.superAdmin.addAgency)}
-          className="cursor-pointer backdrop-blur-[22px] bg-[#00b4b8] flex items-center gap-[13px] justify-center px-4 py-3 rounded-[60px] text-white font-semibold text-[14px] leading-[1.4] hover:bg-[#009da1] transition-colors"
-        >
-          <Plus className="w-5 h-5"/>
-          Add Agency
-        </button>
+    <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
+      <AgencyPageHeader
+        icon={Building2}
+        title="Agency directory"
+        description="Every agency on the CareOnboard network."
+        actions={
+          <button type="button" onClick={() => navigate(Routes.superAdmin.addAgency)} className={agencyPrimaryButton}>
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            Add agency
+          </button>
+        }
+      />
+
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <AgencySegmented<FilterStatus>
+          label="Agency status"
+          value={filterStatus}
+          onChange={setFilterStatus}
+          options={[
+            { value: "all", label: "All", count: loadingAgencies ? undefined : counts.all },
+            { value: "active", label: "Active", count: loadingAgencies ? undefined : counts.active },
+            { value: "inactive", label: "Inactive", count: loadingAgencies ? undefined : counts.inactive },
+            { value: "pending", label: "Pending", count: loadingAgencies ? undefined : counts.pending },
+          ]}
+        />
+        <AgencySearchField label="Search agencies" value={searchQuery} onChange={setSearchQuery} placeholder="Search agency" className="w-full md:w-[320px]" />
       </div>
 
-      {/* Filters and Search */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setFilterStatus("all")}
-            className={`backdrop-blur-[22px] flex items-center justify-center px-4 py-[9px] rounded-[60px] font-semibold text-[14px] leading-[1.4] transition-colors ${
-              filterStatus === "all"
-                ? "bg-[#00b4b8] text-white"
-                : "border border-[#808081] text-[#808081] font-medium"
-            }`}
-          >
-            All
-          </button>
-          <button
-            onClick={() => setFilterStatus("active")}
-            className={`backdrop-blur-[22px] flex items-center justify-center px-4 py-[9px] rounded-[60px] font-semibold text-[14px] leading-[1.4] transition-colors ${
-              filterStatus === "active"
-                ? "bg-[#00b4b8] text-white"
-                : "border border-[#808081] text-[#808081] font-medium"
-            }`}
-          >
-            Active
-          </button>
-          <button
-            onClick={() => setFilterStatus("inactive")}
-            className={`backdrop-blur-[22px] flex items-center justify-center px-4 py-[9px] rounded-[60px] font-semibold text-[14px] leading-[1.4] transition-colors ${
-              filterStatus === "inactive"
-                ? "bg-[#00b4b8] text-white"
-                : "border border-[#808081] text-[#808081] font-medium"
-            }`}
-          >
-            Inactive
-          </button>
-          <button
-            onClick={() => setFilterStatus("pending")}
-            className={`backdrop-blur-[22px] flex items-center justify-center px-4 py-[9px] rounded-[60px] font-semibold text-[14px] leading-[1.4] transition-colors ${
-              filterStatus === "pending"
-                ? "bg-[#00b4b8] text-white"
-                : "border border-[#808081] text-[#808081] font-medium"
-            }`}
-          >
-            Pending
-          </button>
-        </div>
-
-        {/* Search Input */}
-        <div className="backdrop-blur bg-[rgba(255,255,255,0.5)] border border-[rgba(255,255,255,0.3)] flex items-center gap-[10px] h-[38px] pl-3 pr-4 py-[10px] rounded-[60px] w-[320px]">
-          <Search className="w-6 h-6 text-[#808081]" />
-          <input
-            type="text"
-            placeholder="Search Agency..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 bg-transparent border-none outline-none text-[14px] font-medium text-[#10141a] placeholder:text-[#808081]"
-          />
-        </div>
-      </div>
-
-      {/* Agency Cards Grid */}
-      <div className="flex flex-wrap gap-3">
-        {loadingAgencies ? (
-          <div className="py-12 w-full text-center">
-            <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-[#00b4b8] border-r-transparent"></div>
-            <p className="mt-4 text-sm text-[#808081]">Loading super admin users...</p>
-          </div>
-        ) : filteredAgencies.length > 0 ? (
-          filteredAgencies.map((agency) => (
-            <div
-              key={agency.id}
-              className="backdrop-blur bg-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.3)] flex flex-col items-start p-5 rounded-[20px] w-[379px]"
-            >
-              <div className="flex items-center gap-4 w-full">
-                {/* Agency Image/Logo */}
-                <div className="relative h-[110px] w-[96px] shrink-0">
-                  <div 
-                    className="absolute h-[110px] w-[96px] rounded-[12px] flex items-center justify-center overflow-hidden"
-                    style={{ backgroundColor: agency.logo ? 'transparent' : (agency.primaryColor || '#D9D9D9') }}
-                  >
-                    {agency.logo ? (
-                      <img 
-                        src={agency.logo} 
-                        alt={agency.name}
-                        className="w-full h-full object-cover rounded-[12px]"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 bg-black/20 rounded-[8px]"/>
-                    )}
-                  </div>
-                  {/* Status Badge */}
-                  <div
-                    className={`absolute left-1/2 -translate-x-1/2 bottom-[-8px] flex items-center justify-center px-3 py-1 rounded-[200px] text-[12px] font-medium ${
-                      agency.status === "active"
-                        ? "bg-[#f0faf4] border-[0.5px] border-[#0eaf52] text-[#0eaf52]"
-                        : agency.status === "inactive"
-                        ? "bg-[#fef3f2] border-[0.5px] border-[#f04438] text-[#f04438]"
-                        : "bg-[#fffaeb] border-[0.5px] border-[#f79009] text-[#f79009]"
-                    }`}
-                  >
-                    {agency.status.charAt(0).toUpperCase() + agency.status.slice(1)}
-                  </div>
-                </div>
-
-                {/* Agency Info */}
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-[20px] leading-[1.6] text-[#10141a] truncate">
-                    {agency.name}
-                  </h3>
-                  <p className="font-medium text-[12px] text-[#808081] truncate mt-1">
-                    {agency.primaryColor}
-                  </p>
-                </div>
+      {loadingAgencies ? (
+        <div aria-label="Loading agencies" aria-busy="true" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div key={index} className="rounded-[16px] border border-[#e4e7ea] bg-white p-4 dark:border-white/10 dark:bg-[#1b232b]">
+              <div className="flex items-center gap-4">
+                <Skeleton className="h-16 w-16 shrink-0 rounded-[12px]" />
+                <div className="min-w-0 flex-1 space-y-2"><Skeleton className="h-5 w-40 max-w-full rounded" /><Skeleton className="h-5 w-16 rounded-[6px]" /></div>
               </div>
-
-              {/* Admin Info */}
-              <div className="w-full mt-4 pt-4 border-t border-[rgba(255,255,255,0.3)]">
-                <div className="flex items-center justify-between">
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-[14px] text-[#10141a] truncate">
-                      {agency.owner?.fullName || "Admin User"}
-                    </p>
-                    <p className="font-medium text-[12px] text-[#808081] truncate">
-                      Admin
-                    </p>
-                  </div>
-                  <button 
-                    onClick={() => viewAgency(agency.id)}
-                    className="cursor-pointer backdrop-blur-sm bg-[rgba(255,255,255,0.5)] border border-[rgba(255,255,255,0.3)] flex items-center justify-center p-3 rounded-[200px] shrink-0 hover:bg-[rgba(255,255,255,0.7)] transition-colors"
-                  >
-                    <ArrowUpRight className="w-4 h-4 text-[#10141a]" />
-                  </button>
-                </div>
-              </div>
+              <Skeleton className="mt-5 h-9 w-full rounded" />
             </div>
-          ))
-        ) : (
-          <div className="w-full text-center py-12">
-            <Building2 className="w-16 h-16 text-[#808081] mx-auto mb-4"/>
-            <p className="text-[#808081]">
-              {searchQuery ? "No agencies found matching your search" : "No agencies found"}
-            </p>
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+      ) : filteredAgencies.length > 0 ? (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {filteredAgencies.map((agency) => (
+            <li key={agency.id} className="flex min-w-0 flex-col rounded-[16px] border border-[#e4e7ea] bg-white p-4 dark:border-white/10 dark:bg-[#1b232b]">
+              <div className="flex min-w-0 items-center gap-4">
+                <div
+                  className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-[12px] bg-[#f4f5f6] dark:bg-white/5"
+                  style={agency.logo || !agency.primaryColor ? undefined : { backgroundColor: agency.primaryColor }}
+                >
+                  {agency.logo ? (
+                    <img src={agency.logo} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <Building2 aria-hidden="true" className={cn("h-6 w-6", agency.primaryColor ? "text-white/90" : "text-[#6b737a]")} />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-[18px] font-semibold leading-snug text-[#10141a] dark:text-[#f4f6f7]">{agency.name}</h2>
+                  {agency.email ? <p className="truncate text-[12px] text-[#6b737a] dark:text-[#9aa4a8]">{agency.email}</p> : null}
+                  <AgencyPill tone={statusTone(agency.status)} className="mt-1.5">{agency.status.charAt(0).toUpperCase() + agency.status.slice(1)}</AgencyPill>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#eceef0] pt-3.5 dark:border-white/10">
+                <div className="min-w-0">
+                  <p className="truncate text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">{agency.owner?.fullName || "Admin user"}</p>
+                  <p className="text-[12px] text-[#6b737a] dark:text-[#9aa4a8]">Admin</p>
+                </div>
+                <button type="button" onClick={() => viewAgency(agency.id)} className={cn(agencyRowLink, "shrink-0")} aria-label={`View ${agency.name}`}>
+                  View agency
+                  <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="rounded-[16px] border border-[#e4e7ea] px-6 py-14 text-center dark:border-white/10">
+          <Building2 aria-hidden="true" className="mx-auto h-10 w-10 text-[#9aa1a7]" />
+          <p className="mt-3 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">No agencies found</p>
+          <p className="mt-1 text-[13px] text-[#4b535b] dark:text-[#9aa4a8]">{searchQuery ? "Try another search or status." : "Add the first agency to get started."}</p>
+        </div>
+      )}
     </div>
   );
 }

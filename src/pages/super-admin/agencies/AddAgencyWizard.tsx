@@ -1,9 +1,12 @@
 import React, {useState, useEffect, useRef} from "react";
-import {Button} from "@/components/ui/button";
+import {agencyOutlineButton, agencyPrimaryButton} from "@/components/agency/AgencyListKit";
+import {cn} from "@/lib/utils";
+import {AdminBackHeader} from "@/pages/super-admin/components/AdminBackHeader";
+import { adminDangerOutlineButton } from "@/pages/super-admin/components/adminStyles";
 import {useToast} from "@/hooks/use-toast";
 import {useNavigate, useLocation} from "react-router";
 import {Routes} from "@/routes/constants";
-import {ArrowRight, ArrowLeft} from "lucide-react";
+import {ArrowRight, ArrowLeft, Bookmark} from "lucide-react";
 import {
     useCreateAgencyWithUserMutation, useLazyGetAgencyQuery,
     useLazyGetDraftAgencyQuery,
@@ -926,158 +929,124 @@ export default function AddAgencyWizard() {
         }
     }
 
+    const isLastStep = currentStep >= STEPS.length;
+
     return (
-        <div className="min-h-screen flex flex-col">
-            <div className="flex-1 flex flex-col">
-                {/* Header */}
-                <div className="sticky top-0 px-8 pb-6 z-10">
-                    <div className="flex items-center justify-between max-w-7xl mx-auto w-full">
-                        <div className="flex items-center gap-4">
-                            <button
-                                onClick={() => navigate(agencyId ? Routes.superAdmin.agencyView.replace(":id", agencyId) : Routes.superAdmin.agencies)}
-                                className="cursor-pointer flex items-center justify-center w-10 h-10 rounded-full bg-[rgba(255,255,255,0.5)] backdrop-blur-sm border border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.7)] transition-colors"
-                            >
-                                <ArrowLeft className="w-5 h-5 text-[#10141a]" />
+        <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
+            <AdminBackHeader
+                title={agencyId ? "Edit agency" : "Add new agency"}
+                description={currentStepData ? `Step ${currentStepData.number} of ${STEPS.length}` : undefined}
+                backLabel={agencyId ? "Back to agency" : "Back to agency directory"}
+                onBack={() => navigate(agencyId ? Routes.superAdmin.agencyView.replace(":id", agencyId) : Routes.superAdmin.agencies)}
+                actions={
+                    <button type="button" className={agencyOutlineButton} onClick={() => navigate(Routes.superAdmin.savedAgencies)}>
+                        <Bookmark aria-hidden="true" className="h-4 w-4"/>
+                        Saved agencies
+                    </button>
+                }
+            />
+
+            <ol aria-label="Steps" className="grid gap-1.5" style={{gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))`}}>
+                {STEPS.map((step) => (
+                    <li
+                        key={step.id}
+                        aria-current={step.id === currentStep ? "step" : undefined}
+                        title={step.title}
+                        className={cn(
+                            "h-1.5 rounded-full",
+                            step.id < currentStep ? "bg-[#007679] dark:bg-[#0f7e7d]" : step.id === currentStep ? "bg-[#003839] dark:bg-[#7fd3d3]" : "bg-[#e4e7ea] dark:bg-white/10",
+                        )}
+                    >
+                        <span className="sr-only">{step.number}. {step.title}</span>
+                    </li>
+                ))}
+            </ol>
+
+            <section className="rounded-[16px] border border-[#e4e7ea] bg-white dark:border-white/10 dark:bg-[#1b232b]">
+                {currentStepData && (
+                    <div className="border-b border-[#eceef0] px-5 py-4 dark:border-white/10">
+                        <h2 className="text-[18px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+                            {currentStepData.number}. {currentStepData.title}
+                        </h2>
+                        <p className="mt-0.5 text-[14px] text-[#5b636b] dark:text-[#9aa4a8]">{currentStepData.description}</p>
+                    </div>
+                )}
+                <div className="px-5 py-5">
+                    {currentStep === 1 && <Step1AgencyIdentity
+                        formData={formData}
+                        onChange={handleInputChange}
+                        fieldsWithErrors={fieldsWithErrors}
+                    />}
+                    {currentStep === 2 && <Step3Leadership
+                        formData={formData} onChange={handleInputChange}
+                        fieldsWithErrors={fieldsWithErrors}
+                        services={services?.services || []}
+                    />}
+                    {currentStep === 3 && <Step5Operational
+                        formData={formData} onChange={handleInputChange}
+                        fieldsWithErrors={fieldsWithErrors}
+                    />}
+                    {currentStep === 4 && <Step6AISettings
+                        formData={formData} onChange={handleInputChange}
+                        fieldsWithErrors={fieldsWithErrors}
+                    />}
+                    {currentStep === 5 && <Step8Branding
+                        formData={formData} onChange={handleInputChange}
+                        fieldsWithErrors={fieldsWithErrors}
+                        imagesPreview={imagesPreview}
+                    />}
+                    {currentStep === 6 && <Step9Billing
+                        formData={formData}
+                        onChange={handleInputChange}
+                        fieldsWithErrors={fieldsWithErrors}
+                    />}
+                    {currentStep === 7 && <Step10Subscription
+                        formData={formData}
+                        onChange={handleInputChange}
+                        fieldsWithErrors={fieldsWithErrors}
+                    />}
+                </div>
+
+                <div className="flex flex-col gap-4 border-t border-[#eceef0] px-5 py-4 dark:border-white/10 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex items-center gap-2.5">
+                        <input
+                            type="checkbox"
+                            id="terms"
+                            checked={agreedToTerms}
+                            onChange={(e) => setAgreedToTerms(e.target.checked)}
+                            className="h-4 w-4 cursor-pointer rounded border-[#dcdfe2] accent-[#007679] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679]"
+                        />
+                        <label htmlFor="terms" className="cursor-pointer text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
+                            I hereby declared that all the information are correct
+                        </label>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <button type="button" onClick={handleCancel} disabled={isSaving} className={adminDangerOutlineButton}>
+                            Cancel
+                        </button>
+                        <button type="button" onClick={() => (agencyId ? handleSaveEdit() : setShowSaveModal(true))} disabled={isSaving} className={agencyOutlineButton}>
+                            {isSaving ? "Saving..." : agencyId ? "Save Changes" : "Save"}
+                        </button>
+                        {currentStep > 1 && (
+                            <button type="button" onClick={handleBack} disabled={isSaving} className={agencyOutlineButton}>
+                                <ArrowLeft aria-hidden="true" className="h-4 w-4"/>
+                                Back
                             </button>
-                            <div>
-                                <h2 className="text-[28px] font-bold text-[#10141a]">Add new agency</h2>
-                                {currentStepData && (
-                                    <div className="mt-2">
-                                        <p className="text-[16px] font-semibold text-[#10141a]">
-                                            {currentStepData.number}. {currentStepData.title}
-                                        </p>
-                                        <p className="text-[14px] text-[#808081] mt-1">{currentStepData.description}</p>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                        <div className="flex flex-col items-center gap-3">
-                            <div className="flex items-center gap-2 text-[#00b4b8] cursor-pointer"
-                                 onClick={() => navigate(Routes.superAdmin.savedAgencies)}>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-                                     fill="none">
-                                    <path
-                                        d="M4 17.9808V9.70753C4 6.07416 4 4.25748 5.17157 3.12874C6.34315 2 8.22876 2 12 2C15.7712 2 17.6569 2 18.8284 3.12874C20 4.25748 20 6.07416 20 9.70753V17.9808C20 20.2867 20 21.4396 19.2272 21.8523C17.7305 22.6514 14.9232 19.9852 13.59 19.1824C12.8168 18.7168 12.4302 18.484 12 18.484C11.5698 18.484 11.1832 18.7168 10.41 19.1824C9.0768 19.9852 6.26947 22.6514 4.77285 21.8523C4 21.4396 4 20.2867 4 17.9808Z"
-                                        stroke="#808081" strokeWidth="1.5" strokeLinecap="round"
-                                        strokeLinejoin="round"/>
-                                    <path opacity="0.4" d="M4 7H20" stroke="#808081" strokeWidth="1.5"/>
-                                </svg>
-                                <span className="text-[16px] text-[#808081] font-semibold">Saved Agencies</span>
-                            </div>
-                            {/*<span className="text-[14px] text-black">Agency ID - {agencyId}</span>*/}
-                        </div>
+                        )}
+                        {!isLastStep ? (
+                            <button type="button" onClick={handleNext} disabled={isSaving} className={agencyPrimaryButton}>
+                                Next
+                                <ArrowRight aria-hidden="true" className="h-4 w-4"/>
+                            </button>
+                        ) : (
+                            <button type="button" onClick={handleSubmit} disabled={isSaving || !agreedToTerms} className={agencyPrimaryButton}>
+                                {submitButtonText()}
+                            </button>
+                        )}
                     </div>
                 </div>
-
-                {/* Content */}
-                <div className="flex-1 px-8 py-2">
-                    <div className="max-w-7xl mx-auto">
-                        {currentStep === 1 && <Step1AgencyIdentity
-                            formData={formData}
-                            onChange={handleInputChange}
-                            fieldsWithErrors={fieldsWithErrors}
-                        />}
-                        {currentStep === 2 && <Step3Leadership
-                            formData={formData} onChange={handleInputChange}
-                            fieldsWithErrors={fieldsWithErrors}
-                            services={services?.services || []}
-                        />}
-                        {currentStep === 3 && <Step5Operational
-                            formData={formData} onChange={handleInputChange}
-                            fieldsWithErrors={fieldsWithErrors}
-                        />}
-                        {currentStep === 4 && <Step6AISettings
-                            formData={formData} onChange={handleInputChange}
-                            fieldsWithErrors={fieldsWithErrors}
-                        />}
-                        {currentStep === 5 && <Step8Branding
-                            formData={formData} onChange={handleInputChange}
-                            fieldsWithErrors={fieldsWithErrors}
-                            imagesPreview={imagesPreview}
-                        />}
-                        {currentStep === 6 && <Step9Billing
-                            formData={formData}
-                            onChange={handleInputChange}
-                            fieldsWithErrors={fieldsWithErrors}
-                        />}
-                        {currentStep === 7 && <Step10Subscription
-                            formData={formData}
-                            onChange={handleInputChange}
-                            fieldsWithErrors={fieldsWithErrors}
-                        />}
-                    </div>
-                </div>
-
-                {/* Footer */}
-                <div className="sticky bottom-0 px-8 py-6">
-                    <div className="flex flex-col max-w-7xl mx-auto w-full space-y-6">
-                        <div className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                id="terms"
-                                checked={agreedToTerms}
-                                onChange={(e) => setAgreedToTerms(e.target.checked)}
-                                className="w-4 h-4 text-[#00b4b8] border-[#e5e5e6] rounded focus:ring-[#00b4b8]"
-                            />
-                            <label htmlFor="terms" className="text-[14px] text-[#10141a]">
-                                I hereby declared that all the information are correct
-                            </label>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                            <Button
-                                type="button"
-                                onClick={handleCancel}
-                                variant="outline"
-                                className="bg-[#f04438] hover:bg-[#d63b2f] text-white border-none px-6 py-2 rounded-[60px] font-semibold text-[14px]"
-                                disabled={isSaving}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="button"
-                                onClick={() => (agencyId ? handleSaveEdit() : setShowSaveModal(true))}
-                                variant="outline"
-                                className="bg-[#B2B2B3] hover:bg-[#d0d0d0] text-[#10141a] border-none px-6 py-2 rounded-[60px] font-semibold text-[14px] flex items-center gap-2"
-                                disabled={isSaving}
-                            >
-                                {isSaving ? "Saving..." : agencyId ? "Save Changes" : "Save"}
-                            </Button>
-                            {currentStep > 1 && (
-                                <Button
-                                    type="button"
-                                    onClick={handleBack}
-                                    className="bg-[#808081] hover:bg-[#6a6a6b] text-white px-6 py-2 rounded-[60px] font-semibold text-[14px] flex items-center gap-2"
-                                    disabled={isSaving}
-                                >
-                                    <ArrowLeft className="w-4 h-4"/>
-                                    Back
-                                </Button>
-                            )}
-                            {currentStep < STEPS.length ? (
-                                <Button
-                                    type="button"
-                                    onClick={handleNext}
-                                    className="bg-[#00b4b8] hover:bg-[#009da1] text-white px-6 py-2 rounded-[60px] font-semibold text-[14px] flex items-center gap-2"
-                                    disabled={isSaving}
-                                >
-                                    Next
-                                    <ArrowRight className="w-4 h-4"/>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    onClick={handleSubmit}
-                                    className="bg-[#00b4b8] hover:bg-[#009da1] text-white px-6 py-2 rounded-[60px] font-semibold text-[14px]"
-                                    disabled={isSaving || !agreedToTerms}
-                                >
-                                    {submitButtonText()}
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </div>
+            </section>
 
             <SaveDraftModal
                 open={showSaveModal}

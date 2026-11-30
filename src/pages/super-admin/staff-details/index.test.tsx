@@ -26,14 +26,14 @@ describe("super-admin staff details", () => {
 
   it("shows employee-only tabs and switches their content", () => {
     renderPage("/super-admin/employee%3Ae-1");
-    expect(screen.getByText("JL")).toHaveClass("bg-gradient-to-br", "text-white");
+    expect(screen.getByText("JL")).toHaveClass("bg-[#003839]", "text-white");
     expect(screen.getByText("Employee")).toBeVisible();
     expect(screen.getByText("ddd")).toBeVisible();
     expect(screen.queryByText("DSP")).not.toBeInTheDocument();
     expect(screen.queryByText("Able Care")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Back to staff directory" })).toHaveClass("cursor-pointer", "rounded-full", "backdrop-blur-sm");
+    expect(screen.getByRole("button", { name: "Back to staff directory" })).toHaveClass("cursor-pointer", "rounded-full");
     expect(screen.getByRole("tab", { name: /shifts/i })).toBeVisible();
-    expect(screen.getByRole("tab", { name: /shifts/i })).toHaveClass("cursor-pointer", "h-[36px]", "backdrop-blur-[22px]");
+    expect(screen.getByRole("tab", { name: /shifts/i })).toHaveClass("cursor-pointer", "h-9");
     fireEvent.click(screen.getByRole("tab", { name: /documents/i }));
     expect(screen.getByText("Documents content")).toBeVisible();
   });

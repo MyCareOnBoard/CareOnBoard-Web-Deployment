@@ -87,21 +87,21 @@ export function StaffDocumentsTab({ staffId }: { staffId: string }) {
     }
   };
 
-  if (documents.isLoading) return <div className="mt-8 space-y-3" aria-label="Loading staff documents"><Skeleton className="h-20 w-full rounded-xl" /><Skeleton className="h-20 w-full rounded-xl" /></div>;
-  if (documents.isError) return <p role="alert" className="mt-8 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">We couldn’t load this employee’s documents.</p>;
+  if (documents.isLoading) return <div className="space-y-3" aria-label="Loading staff documents"><Skeleton className="h-20 w-full rounded-[16px]" /><Skeleton className="h-20 w-full rounded-[16px]" /></div>;
+  if (documents.isError) return <p role="alert" className="rounded-[16px] border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 p-5 text-sm text-[#b42318] dark:text-[#f8a1a1]">We couldn’t load this employee’s documents.</p>;
   const rows = [...(documents.data?.documents ?? []), ...additionalRows];
 
   return (
-    <section className="mt-8 space-y-3" aria-label="Staff documents">
-      {listError ? <p role="alert" className="text-sm text-red-600">{listError}</p> : null}
-      {rows.length === 0 ? <div className="rounded-xl border border-[#e2e6e6] bg-white p-10 text-center text-sm text-[#808081]">No documents are available for this employee.</div> : rows.map((document) => (
-        <div key={document.id} className="flex flex-col gap-4 rounded-xl border border-[#e2e6e6] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="space-y-3" aria-label="Staff documents">
+      {listError ? <p role="alert" className="text-sm text-[#b42318] dark:text-[#f8a1a1]">{listError}</p> : null}
+      {rows.length === 0 ? <div className="rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-10 text-center text-sm text-[#5b636b] dark:text-[#9aa4a8]">No documents are available for this employee.</div> : rows.map((document) => (
+        <div key={document.id} className="flex flex-col gap-4 rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#e8f7f7]"><FileText className="h-5 w-5 text-[#008f92]" aria-hidden="true" /></span>
-            <div className="min-w-0"><p className="truncate text-sm font-semibold text-[#10141a]">{documentTypeLabel(document.documentName)}</p><p className="mt-1 text-xs text-[#808081]">{document.expiryDate ? `Expires ${new Date(document.expiryDate).toLocaleDateString()}` : document.documentType ? documentTypeLabel(document.documentType) : "Document"}</p></div>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#e0f3f3] dark:bg-[#0f7e7d]/20"><FileText className="h-5 w-5 text-[#007679] dark:text-[#7fd3d3]" aria-hidden="true" /></span>
+            <div className="min-w-0"><p className="truncate text-sm font-semibold text-[#10141a] dark:text-[#f4f6f7]">{documentTypeLabel(document.documentName)}</p><p className="mt-1 text-xs text-[#5b636b] dark:text-[#9aa4a8]">{document.expiryDate ? `Expires ${new Date(document.expiryDate).toLocaleDateString()}` : document.documentType ? documentTypeLabel(document.documentType) : "Document"}</p></div>
           </div>
           <div className="flex items-center justify-between gap-3 sm:justify-end">
-            {isExpired(document.expiryDate) ? <Badge variant="outline" className="border-red-200 bg-red-50 text-red-700">Expired</Badge> : null}
+            {isExpired(document.expiryDate) ? <Badge variant="outline" className="border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 text-[#b42318] dark:text-[#f8a1a1]">Expired</Badge> : null}
             {document.canView ? <Button type="button" variant="outline" size="sm" disabled={openingId === document.id} onClick={() => void openDocument(document)}>{openingId === document.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "View"}</Button> : null}
           </div>
         </div>

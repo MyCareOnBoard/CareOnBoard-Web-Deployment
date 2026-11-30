@@ -10,7 +10,7 @@ export function ComplianceMonitorSkeleton({ count = 5 }: { count?: number }) {
         <div
           key={index}
           data-testid="compliance-issue-skeleton"
-          className="grid w-full min-w-0 gap-4 overflow-hidden rounded-2xl border border-[#E6EAEC] bg-white p-4 shadow-sm lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,auto)] lg:items-center"
+          className="grid w-full min-w-0 gap-4 overflow-hidden rounded-2xl border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,auto)] lg:items-center"
         >
           <div className="flex min-w-0 items-center gap-3">
             <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
@@ -55,21 +55,21 @@ export function ComplianceMonitorError({
   return (
     <div
       role="alert"
-      className="flex flex-col gap-4 rounded-2xl border border-[#FECACA] bg-[#FFF7F5] p-5 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-4 rounded-2xl border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 p-5 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex items-start gap-3">
         <AlertTriangle
           aria-hidden="true"
-          className="mt-0.5 h-5 w-5 shrink-0 text-[#D53411]"
+          className="mt-0.5 h-5 w-5 shrink-0 text-[#b42318] dark:text-[#f8a1a1]"
         />
-        <p className="text-sm font-medium text-[#7F1D1D]">{message}</p>
+        <p className="text-sm font-medium text-[#b42318] dark:text-[#f8a1a1]">{message}</p>
       </div>
       <Button
         type="button"
         variant="outline"
         onClick={onRetry}
         aria-label={retryLabel}
-        className="h-11 border-[#FECACA] bg-white text-[#7F1D1D] hover:bg-[#FEF2F2]"
+        className="h-11 border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-white dark:bg-[#1b232b] text-[#b42318] dark:text-[#f8a1a1] hover:bg-[#fdf2f1] dark:hover:bg-[#ff6b5e]/10"
       >
         Try again
       </Button>

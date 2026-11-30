@@ -46,10 +46,10 @@ export default function ComplianceIssueRow({
     <article
       data-testid="compliance-issue-row"
       aria-label={issue.userName + ": " + issueLabel}
-      className="grid w-full min-w-0 gap-4 overflow-hidden rounded-2xl border border-[#E6EAEC] bg-white p-4 shadow-sm lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,auto)] lg:items-center"
+      className="grid w-full min-w-0 gap-4 overflow-hidden rounded-2xl border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,auto)] lg:items-center"
     >
       <div className="flex min-w-0 items-center gap-3">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#DFF6F6] font-bold text-[#007F83]">
+        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 font-semibold text-[#007679] dark:text-[#7fd3d3]">
           {issue.userName
             .split(/\s+/)
             .slice(0, 2)
@@ -57,10 +57,10 @@ export default function ComplianceIssueRow({
             .join("")}
         </div>
         <div className="min-w-0">
-          <p className="truncate font-semibold text-[#10141A]">
+          <p className="truncate font-semibold text-[#10141A] dark:text-[#f4f6f7]">
             {issue.userName}
           </p>
-          <p className="truncate text-sm text-[#808081]">
+          <p className="truncate text-sm text-[#5b636b] dark:text-[#9aa4a8]">
             {issue.userEmail || (isClient ? "Client" : "")}
           </p>
         </div>
@@ -70,14 +70,14 @@ export default function ComplianceIssueRow({
         id={agencyDetailsId}
         data-testid="compliance-issue-agency"
         className={cn(
-          "min-w-0 border-t border-[#EDF0F1] pt-4 lg:block lg:border-0 lg:pt-0",
+          "min-w-0 border-t border-[#e4e7ea] dark:border-white/10 pt-4 lg:block lg:border-0 lg:pt-0",
           expanded ? "block" : "hidden",
         )}
       >
-        <p className="text-xs font-semibold uppercase tracking-wide text-[#808081]">
+        <p className="text-xs font-medium text-[#5b636b] dark:text-[#9aa4a8]">
           Agency
         </p>
-        <p className="mt-1 truncate text-sm font-medium text-[#10141A]">
+        <p className="mt-1 truncate text-sm font-medium text-[#10141A] dark:text-[#f4f6f7]">
           {issue.agencyName || "Unknown Agency"}
         </p>
       </div>
@@ -85,11 +85,11 @@ export default function ComplianceIssueRow({
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="min-w-0">
           {category === "documents" && (
-            <p className="truncate text-sm font-semibold text-[#10141A]">
+            <p className="truncate text-sm font-semibold text-[#10141A] dark:text-[#f4f6f7]">
               {issue.documentType || "Document"}
             </p>
           )}
-          <span className="mt-1 inline-flex max-w-full whitespace-normal break-words rounded-full border border-[#FECACA] bg-[#FFF7F5] px-3 py-1.5 text-xs font-semibold text-[#B42318]">
+          <span className="mt-1 inline-flex max-w-full whitespace-normal break-words rounded-full border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 px-3 py-1.5 text-xs font-semibold text-[#B42318] dark:text-[#f8a1a1]">
             {issueLabel}
           </span>
         </div>
@@ -103,7 +103,7 @@ export default function ComplianceIssueRow({
             (expanded ? "Hide" : "Show") + " details for " + issue.userName
           }
           onClick={onToggle}
-          className="shrink-0 border-[#E6EAEC] bg-white lg:hidden"
+          className="shrink-0 border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] lg:hidden"
         >
           <ChevronDown
             aria-hidden="true"
@@ -119,26 +119,26 @@ export default function ComplianceIssueRow({
         id={actionDetailsId}
         data-testid="compliance-issue-details"
         className={cn(
-          "min-w-0 flex-col gap-3 border-t border-[#EDF0F1] pt-4 sm:flex-row sm:items-center lg:flex lg:flex-wrap lg:justify-end lg:border-0 lg:pt-0",
+          "min-w-0 flex-col gap-3 border-t border-[#e4e7ea] dark:border-white/10 pt-4 sm:flex-row sm:items-center lg:flex lg:flex-wrap lg:justify-end lg:border-0 lg:pt-0",
           expanded ? "flex" : "hidden",
         )}
       >
         {category !== "documents" && (
           <dl className="grid min-w-0 flex-1 gap-3">
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-[#808081]">
+              <dt className="text-xs font-medium text-[#5b636b] dark:text-[#9aa4a8]">
                 Reported
               </dt>
-              <dd className="mt-1 text-sm font-medium text-[#10141A]">
+              <dd className="mt-1 text-sm font-medium text-[#10141A] dark:text-[#f4f6f7]">
                 {formatDate(issue.createdAt)}
               </dd>
             </div>
             {issue.details && (
               <div className="min-w-0">
-                <dt className="text-xs font-semibold uppercase tracking-wide text-[#808081]">
+                <dt className="text-xs font-medium text-[#5b636b] dark:text-[#9aa4a8]">
                   Details
                 </dt>
-                <dd className="mt-1 break-words text-sm text-[#565656]">
+                <dd className="mt-1 break-words text-sm text-[#4b535b] dark:text-[#9aa4a8]">
                   {issue.details}
                 </dd>
               </div>
@@ -157,7 +157,7 @@ export default function ComplianceIssueRow({
                 variant="outline"
                 aria-label={"View client " + issue.userName}
                 onClick={() => onViewClient(issue)}
-                className="h-11 max-w-full border-[#00B4B8] bg-white text-[#007F83]"
+                className="h-11 max-w-full border-[#007679] dark:border-[#7fd3d3] bg-white dark:bg-[#1b232b] text-[#007679] dark:text-[#7fd3d3]"
               >
                 <ExternalLink aria-hidden="true" />
                 View client
@@ -174,7 +174,7 @@ export default function ComplianceIssueRow({
                 }
                 disabled={alertDisabled}
                 onClick={() => onViewDocument(issue)}
-                className="h-11 max-w-full border-[#CCCCCD] bg-white text-[#565656]"
+                className="h-11 max-w-full border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] text-[#4b535b] dark:text-[#9aa4a8]"
               >
                 <ExternalLink aria-hidden="true" />
                 View document

@@ -5,12 +5,15 @@ import {
   Building2,
   ClipboardCheck,
   FileText,
+  Home,
   UserRound,
   Users,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { AgencyPageHeader, AgencyStatCard } from "@/components/agency/AgencyShell";
+import { agencyOutlineButton } from "@/components/agency/AgencyListKit";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import {
   useGetAttendanceReportQuery,
   useGetShiftStatsQuery,
@@ -37,10 +40,10 @@ function DashboardPanel({
 }) {
   return (
     <div
-      className={
-        "rounded-2xl border border-[#E6EAEC] bg-white/80 shadow-sm " +
-        className
-      }
+      className={cn(
+        "rounded-[16px] border border-[#e4e7ea] bg-white dark:border-white/10 dark:bg-[#1b232b]",
+        className,
+      )}
     >
       {children}
     </div>
@@ -58,40 +61,11 @@ function SectionHeader({
 }) {
   return (
     <div>
-      <h2 id={id} className="text-[22px] font-bold text-[#10141a]">
+      <h2 id={id} className="text-[18px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
         {title}
       </h2>
-      <p className="mt-1 text-sm leading-6 text-[#6b7280]">{description}</p>
+      <p className="mt-0.5 text-[13px] text-[#4b535b] dark:text-[#9aa4a8]">{description}</p>
     </div>
-  );
-}
-
-function OverviewMetric({
-  label,
-  value,
-  helper,
-  icon,
-}: {
-  label: string;
-  value: number;
-  helper: string;
-  icon: ReactNode;
-}) {
-  return (
-    <DashboardPanel className="px-5 py-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-[13px] font-semibold text-[#6b7280]">{label}</p>
-          <p className="mt-2 text-[28px] font-bold leading-none text-[#10141a]">
-            {value.toLocaleString("en-US")}
-          </p>
-          <p className="mt-3 text-xs leading-5 text-[#808081]">{helper}</p>
-        </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#edfafa] text-[#00a3a7]">
-          {icon}
-        </span>
-      </div>
-    </DashboardPanel>
   );
 }
 
@@ -99,11 +73,13 @@ function OverviewSkeleton() {
   return (
     <div
       data-testid="dashboard-overview-skeleton"
-      className="rounded-2xl border border-[#E6EAEC] bg-white/80 px-5 py-4 shadow-sm"
+      className="rounded-[16px] border border-[#e4e7ea] bg-white p-2 dark:border-white/10 dark:bg-[#1b232b]"
     >
-      <Skeleton className="h-4 w-28" />
-      <Skeleton className="mt-4 h-8 w-20" />
-      <Skeleton className="mt-3 h-3 w-4/5" />
+      <div className="rounded-[12px] bg-[#f4f5f6] px-4 pb-4 pt-3.5 dark:bg-white/5">
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="mt-4 h-8 w-20" />
+      </div>
+      <Skeleton className="mx-2 mb-1 mt-3 h-3 w-4/5" />
     </div>
   );
 }
@@ -169,15 +145,15 @@ function WorkloadRow({
   color: string;
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-[#edf0f1] py-3 last:border-b-0">
-      <span className="flex items-center gap-2 text-sm text-[#6b7280]">
+    <div className="flex items-center justify-between border-b border-[#eceef0] py-3 last:border-b-0 dark:border-white/10">
+      <span className="flex items-center gap-2 text-sm text-[#4b535b] dark:text-[#9aa4a8]">
         <span
           className="h-2 w-2 rounded-full"
           style={{ backgroundColor: color }}
         />
         {label}
       </span>
-      <span className="text-2xl font-bold text-[#10141a]">
+      <span className="text-2xl font-medium tabular-nums text-[#10141a] dark:text-[#f4f6f7]">
         {value.toLocaleString("en-US")}
       </span>
     </div>
@@ -196,38 +172,37 @@ function PanelError({
   return (
     <div
       role="alert"
-      className="flex min-h-32 flex-col items-start justify-between gap-4 rounded-2xl border border-[#fecaca] bg-[#fff7f5] p-5 sm:flex-row sm:items-center"
+      className="flex min-h-32 flex-col items-start justify-between gap-4 rounded-[16px] border border-[#f5c2c0] bg-[#fdf2f1] p-5 sm:flex-row sm:items-center dark:border-[#ff6b5e]/30 dark:bg-[#ff6b5e]/10"
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#d53411]" />
-        <p className="text-sm font-medium text-[#7f1d1d]">{message}</p>
+        <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#b42318] dark:text-[#ffb4ad]" />
+        <p className="text-sm font-medium text-[#8a1c14] dark:text-[#ffb4ad]">{message}</p>
       </div>
-      <Button
+      <button
         type="button"
-        variant="outline"
         aria-label={retryLabel}
         onClick={onRetry}
-        className="border-[#fecaca] bg-white text-[#7f1d1d] hover:bg-[#fef2f2]"
+        className={agencyOutlineButton}
       >
         Try again
-      </Button>
+      </button>
     </div>
   );
 }
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <div className="flex min-h-40 items-center justify-center rounded-2xl bg-[#f7f9f9] px-5 text-center">
-      <p className="text-sm font-medium text-[#6b7280]">{message}</p>
+    <div className="flex min-h-40 items-center justify-center rounded-[12px] bg-[#f4f5f6] px-5 text-center dark:bg-white/5">
+      <p className="text-sm font-medium text-[#4b535b] dark:text-[#9aa4a8]">{message}</p>
     </div>
   );
 }
 
 function attendanceColor(value: number) {
-  if (value <= 0) return "bg-[#e5e5e6]";
-  if (value === 1) return "bg-[#bce9e9]";
-  if (value === 2) return "bg-[#63ced0]";
-  return "bg-[#00a9ad]";
+  if (value <= 0) return "bg-[#e4e7ea] dark:bg-white/10";
+  if (value === 1) return "bg-[#bfe3e2]";
+  if (value === 2) return "bg-[#5fb8b6]";
+  return "bg-[#0f7e7d]";
 }
 
 export default function SuperAdminDashboard() {
@@ -258,18 +233,12 @@ export default function SuperAdminDashboard() {
     (attendanceQuery.isFetching && !attendanceQuery.data);
 
   return (
-    <div className="min-h-[calc(100vh-200px)] space-y-8 font-['Urbanist']">
-      <header>
-        <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[#00b4b8]">
-          Super admin
-        </p>
-        <h1 className="mt-1 text-[40px] font-bold leading-tight text-[#10141a]">
-          Dashboard
-        </h1>
-        <p className="mt-2 text-sm text-[#6b7280]">
-          Live operational health across the CareOnboard network.
-        </p>
-      </header>
+    <div className="space-y-7 pb-4">
+      <AgencyPageHeader
+        icon={Home}
+        title="Dashboard"
+        description="Live operational health across the CareOnboard network."
+      />
 
       <section aria-labelledby="network-overview-title" className="space-y-4">
         <SectionHeader
@@ -291,29 +260,29 @@ export default function SuperAdminDashboard() {
             [1, 2, 3, 4].map((item) => <OverviewSkeleton key={item} />)
           ) : (
             <>
-              <OverviewMetric
+              <AgencyStatCard
+                icon={Building2}
                 label="Total agencies"
-                value={stats.totalAgencies}
-                helper="Active across the network"
-                icon={<Building2 className="h-5 w-5" />}
+                value={stats.totalAgencies.toLocaleString("en-US")}
+                footnote="Active across the network"
               />
-              <OverviewMetric
+              <AgencyStatCard
+                icon={Users}
                 label="Total staff"
-                value={stats.totalStaff}
-                helper="Registered care professionals"
-                icon={<Users className="h-5 w-5" />}
+                value={stats.totalStaff.toLocaleString("en-US")}
+                footnote="Registered care professionals"
               />
-              <OverviewMetric
+              <AgencyStatCard
+                icon={UserRound}
                 label="Total clients"
-                value={stats.totalClients}
-                helper="People receiving care"
-                icon={<UserRound className="h-5 w-5" />}
+                value={stats.totalClients.toLocaleString("en-US")}
+                footnote="People receiving care"
               />
-              <OverviewMetric
+              <AgencyStatCard
+                icon={ClipboardCheck}
                 label="Open workload"
-                value={openWorkload}
-                helper="Incidents, notes, and timesheets"
-                icon={<ClipboardCheck className="h-5 w-5" />}
+                value={openWorkload.toLocaleString("en-US")}
+                footnote="Incidents, notes, and timesheets"
               />
             </>
           )}
@@ -347,14 +316,14 @@ export default function SuperAdminDashboard() {
             <>
               <DashboardPanel className="p-5">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#edfafa] text-[#00a3a7]">
-                    <Activity className="h-4 w-4" />
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e0f3f3] text-[#007679] dark:bg-[#0f7e7d]/20 dark:text-[#7fd3d3]">
+                    <Activity aria-hidden="true" className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-base font-bold text-[#10141a]">
+                    <p className="text-base font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                       System-wide incidents
                     </p>
-                    <p className="text-xs text-[#808081]">
+                    <p className="text-xs text-[#5b636b] dark:text-[#9aa4a8]">
                       Current and scheduled incident load
                     </p>
                   </div>
@@ -363,26 +332,26 @@ export default function SuperAdminDashboard() {
                   <WorkloadRow
                     label="Ongoing"
                     value={stats.ongoingIncidents}
-                    color="#00b4b8"
+                    color="#0f7e7d"
                   />
                   <WorkloadRow
                     label="Scheduled"
                     value={stats.scheduledIncidents}
-                    color="#8bdadd"
+                    color="#8fd0ce"
                   />
                 </div>
               </DashboardPanel>
 
               <DashboardPanel className="p-5">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fff5ed] text-[#d76820]">
-                    <FileText className="h-4 w-4" />
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fcf5dc] text-[#7a5800] dark:bg-[#e0b400]/15 dark:text-[#f0cf6b]">
+                    <FileText aria-hidden="true" className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-base font-bold text-[#10141a]">
+                    <p className="text-base font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                       Pending work
                     </p>
-                    <p className="text-xs text-[#808081]">
+                    <p className="text-xs text-[#5b636b] dark:text-[#9aa4a8]">
                       Documentation awaiting review
                     </p>
                   </div>
@@ -391,12 +360,12 @@ export default function SuperAdminDashboard() {
                   <WorkloadRow
                     label="Pending notes"
                     value={stats.pendingNotes}
-                    color="#ff9f5a"
+                    color="#e0b400"
                   />
                   <WorkloadRow
                     label="Pending timesheets"
                     value={stats.pendingTimesheets}
-                    color="#ffc894"
+                    color="#f0d67a"
                   />
                 </div>
               </DashboardPanel>
@@ -425,13 +394,13 @@ export default function SuperAdminDashboard() {
             <EmptyState message="No shift activity in the last 24 hours." />
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-end gap-4 text-xs font-semibold text-[#6b7280]">
+              <div className="flex flex-wrap items-center justify-end gap-4 text-xs font-medium text-[#4b535b] dark:text-[#9aa4a8]">
                 <span className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#00b4b8]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#0f7e7d]" />
                   Scheduled
                 </span>
                 <span className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#a7e1e2]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#9fd8d6]" />
                   Visit completed
                 </span>
               </div>
@@ -449,26 +418,26 @@ export default function SuperAdminDashboard() {
                       shift.completed +
                       " completed"
                     }
-                    className="relative flex h-full flex-1 flex-col items-center justify-end rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00b4b8]"
+                    className="relative flex h-full flex-1 flex-col items-center justify-end rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]"
                     onMouseEnter={() => setHoveredShift(index)}
                     onMouseLeave={() => setHoveredShift(null)}
                     onFocus={() => setHoveredShift(index)}
                     onBlur={() => setHoveredShift(null)}
                   >
                     {hoveredShift === index && (
-                      <div className="absolute bottom-full z-10 mb-2 min-w-[170px] rounded-xl border border-[#E6EAEC] bg-white p-3 text-xs shadow-lg">
-                        <p className="font-bold text-[#10141a]">
+                      <div className="absolute bottom-full z-10 mb-2 min-w-[170px] rounded-[12px] border border-[#e4e7ea] bg-white p-3 text-xs shadow-lg dark:border-white/10 dark:bg-[#1b232b]">
+                        <p className="font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                           Report for {shift.time}
                         </p>
-                        <p className="mt-2 flex justify-between gap-4 text-[#6b7280]">
+                        <p className="mt-2 flex justify-between gap-4 text-[#4b535b] dark:text-[#9aa4a8]">
                           <span>Scheduled</span>
-                          <strong className="text-[#10141a]">
+                          <strong className="text-[#10141a] dark:text-[#f4f6f7]">
                             {shift.scheduled}
                           </strong>
                         </p>
-                        <p className="mt-1 flex justify-between gap-4 text-[#6b7280]">
+                        <p className="mt-1 flex justify-between gap-4 text-[#4b535b] dark:text-[#9aa4a8]">
                           <span>Completed</span>
-                          <strong className="text-[#10141a]">
+                          <strong className="text-[#10141a] dark:text-[#f4f6f7]">
                             {shift.completed}
                           </strong>
                         </p>
@@ -476,21 +445,21 @@ export default function SuperAdminDashboard() {
                     )}
                     <div className="flex h-full w-full items-end justify-center gap-1.5">
                       <div
-                        className="min-h-2 flex-1 rounded-lg bg-[#00b4b8]"
+                        className="min-h-2 flex-1 rounded-[6px] bg-[#0f7e7d]"
                         style={{
                           height:
                             (shift.scheduled / maximumShiftValue) * 100 + "%",
                         }}
                       />
                       <div
-                        className="min-h-2 flex-1 rounded-lg bg-[#a7e1e2]"
+                        className="min-h-2 flex-1 rounded-[6px] bg-[#9fd8d6]"
                         style={{
                           height:
                             (shift.completed / maximumShiftValue) * 100 + "%",
                         }}
                       />
                     </div>
-                    <p className="mt-2 whitespace-nowrap text-[11px] font-semibold text-[#808081]">
+                    <p className="mt-2 whitespace-nowrap text-[11px] font-medium text-[#5b636b] dark:text-[#9aa4a8]">
                       {shift.time}
                     </p>
                   </div>
@@ -522,8 +491,8 @@ export default function SuperAdminDashboard() {
           ) : (
             <>
               <div className="mb-5 flex items-center justify-end gap-2">
-                <span className="text-xs font-medium text-[#808081]">Less</span>
-                {["#e5e5e6", "#bce9e9", "#63ced0", "#00a9ad"].map(
+                <span className="text-xs font-medium text-[#5b636b] dark:text-[#9aa4a8]">Less</span>
+                {["#e4e7ea", "#bfe3e2", "#5fb8b6", "#0f7e7d"].map(
                   (color) => (
                     <span
                       key={color}
@@ -532,12 +501,12 @@ export default function SuperAdminDashboard() {
                     />
                   ),
                 )}
-                <span className="text-xs font-medium text-[#808081]">Full</span>
+                <span className="text-xs font-medium text-[#5b636b] dark:text-[#9aa4a8]">Full</span>
               </div>
-              <div className="min-w-[620px] space-y-2 overflow-x-auto">
+              <div className="overflow-x-auto"><div className="min-w-[620px] space-y-2">
                 {attendanceData.map((row) => (
                   <div key={row.time} className="flex items-center gap-3">
-                    <span className="w-20 shrink-0 text-xs font-semibold text-[#6b7280]">
+                    <span className="w-20 shrink-0 text-xs font-medium text-[#4b535b] dark:text-[#9aa4a8]">
                       {row.time}
                     </span>
                     <div className="grid flex-1 grid-cols-7 gap-2">
@@ -560,7 +529,7 @@ export default function SuperAdminDashboard() {
                     </div>
                   </div>
                 ))}
-              </div>
+              </div></div>
             </>
           )}
         </DashboardPanel>

@@ -11,7 +11,7 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
             {/* Billing Format, DDD format, HHA eXchange Format */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
-                    <Label htmlFor="billingFormat" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                    <Label htmlFor="billingFormat" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         Preferred Billing Agency
                     </Label>
                     <Input
@@ -20,19 +20,19 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                         onChange={(e) => onChange("billingFormat", e.target.value)}
                         placeholder="Enter preferred billing agency"
                         className={cn(
-                            "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
-                            fieldsWithErrors.includes("billingFormat") && "border-red-500"
+                            "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                            fieldsWithErrors.includes("billingFormat") && "border-[#e5484d]"
                         )}
                     />
                     {fieldsWithErrors.includes("billingFormat") && (
-                        <p className="text-red-500 mt-1 text-[12px]">
+                        <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">
                             Preferred Billing Agency is required.
                         </p>
                     )}
                 </div>
 
                 {/*<div>*/}
-                {/*    <Label htmlFor="dddFormat" className="mb-2 text-[14px] font-medium text-[#10141a]">*/}
+                {/* <Label htmlFor="dddFormat" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">*/}
                 {/*        DDD format*/}
                 {/*    </Label>*/}
                 {/*    <Input*/}
@@ -41,19 +41,19 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                 {/*        onChange={(e) => onChange("dddFormat", e.target.value)}*/}
                 {/*        placeholder="Enter DDD format"*/}
                 {/*        className={cn(*/}
-                {/*            "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",*/}
-                {/*            fieldsWithErrors.includes("dddFormat") && "border-red-500"*/}
+                {/* "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",*/}
+                {/* fieldsWithErrors.includes("dddFormat") && "border-[#e5484d]"*/}
                 {/*        )}*/}
                 {/*    />*/}
                 {/*    {fieldsWithErrors.includes("dddFormat") && (*/}
-                {/*        <p className="text-red-500 mt-1 text-[12px]">*/}
+                {/* <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">*/}
                 {/*            DDD format is required.*/}
                 {/*        </p>*/}
                 {/*    )}*/}
                 {/*</div>*/}
 
                 {/*<div>*/}
-                {/*    <Label htmlFor="hhaExchangeFormat" className="mb-2 text-[14px] font-medium text-[#10141a]">*/}
+                {/* <Label htmlFor="hhaExchangeFormat" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">*/}
                 {/*        HHA eXchange Format*/}
                 {/*    </Label>*/}
                 {/*    <Input*/}
@@ -62,12 +62,12 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                 {/*        onChange={(e) => onChange("hhaExchangeFormat", e.target.value)}*/}
                 {/*        placeholder="Enter HHA eXchange format"*/}
                 {/*        className={cn(*/}
-                {/*            "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",*/}
-                {/*            fieldsWithErrors.includes("hhaExchangeFormat") && "border-red-500"*/}
+                {/* "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",*/}
+                {/* fieldsWithErrors.includes("hhaExchangeFormat") && "border-[#e5484d]"*/}
                 {/*        )}*/}
                 {/*    />*/}
                 {/*    {fieldsWithErrors.includes("hhaExchangeFormat") && (*/}
-                {/*        <p className="text-red-500 mt-1 text-[12px]">*/}
+                {/* <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">*/}
                 {/*            HHA eXchange format is required.*/}
                 {/*        </p>*/}
                 {/*    )}*/}
@@ -85,11 +85,11 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
 
             {/* Invoice Contact */}
             <div>
-                <h3 className="text-[16px] font-semibold text-[#10141a] mb-4">Invoice Contact</h3>
+                <h3 className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7] mb-4">Invoice Contact</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* Name */}
                     <div>
-                        <Label htmlFor="invoiceName" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                        <Label htmlFor="invoiceName" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             Name of Agency Contact Person
                         </Label>
                         <Input
@@ -98,12 +98,12 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                             onChange={(e) => onChange("invoiceName", e.target.value)}
                             placeholder="Enter name"
                             className={cn(
-                                "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
-                                fieldsWithErrors.includes("invoiceName") && "border-red-500"
+                                "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                                fieldsWithErrors.includes("invoiceName") && "border-[#e5484d]"
                             )}
                         />
                         {fieldsWithErrors.includes("invoiceName") && (
-                            <p className="text-red-500 mt-1 text-[12px]">
+                            <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">
                                 Name of agency contact person is required.
                             </p>
                         )}
@@ -111,7 +111,7 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
 
                     {/* Email */}
                     <div>
-                        <Label htmlFor="invoiceEmail" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                        <Label htmlFor="invoiceEmail" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             Email
                         </Label>
                         <Input
@@ -121,12 +121,12 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                             onChange={(e) => onChange("invoiceEmail", e.target.value)}
                             placeholder="Enter email"
                             className={cn(
-                                "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
-                                fieldsWithErrors.includes("invoiceEmail") && "border-red-500"
+                                "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                                fieldsWithErrors.includes("invoiceEmail") && "border-[#e5484d]"
                             )}
                         />
                         {fieldsWithErrors.includes("invoiceEmail") && (
-                            <p className="text-red-500 mt-1 text-[12px]">
+                            <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">
                                 Invoice email is required.
                             </p>
                         )}
@@ -134,7 +134,7 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
 
                     {/* Fax */}
                     {/*<div>*/}
-                    {/*    <Label htmlFor="invoiceFax" className="mb-2 text-[14px] font-medium text-[#10141a]">*/}
+                    {/* <Label htmlFor="invoiceFax" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">*/}
                     {/*        Fax (some still use fax)*/}
                     {/*    </Label>*/}
                     {/*    <Input*/}
@@ -143,8 +143,8 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                     {/*        onChange={(e) => onChange("invoiceFax", e.target.value)}*/}
                     {/*        placeholder="Enter fax"*/}
                     {/*        className={cn(*/}
-                    {/*            "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",*/}
-                    {/*            fieldsWithErrors.includes("invoiceFax") && "border-red-500"*/}
+                    {/* "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",*/}
+                    {/* fieldsWithErrors.includes("invoiceFax") && "border-[#e5484d]"*/}
                     {/*        )}*/}
                     {/*    />*/}
                     {/*</div>*/}
@@ -152,7 +152,7 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                     {/* Payroll System Integration */}
                     {/*<div>*/}
                     {/*    <Label htmlFor="payrollSystemIntegration"*/}
-                    {/*           className="mb-2 text-[14px] font-medium text-[#10141a]">*/}
+                    {/* className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">*/}
                     {/*        Payroll System Integration (optional)*/}
                     {/*    </Label>*/}
                     {/*    <Input*/}
@@ -161,12 +161,12 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                     {/*        onChange={(e) => onChange("payrollSystemIntegration", e.target.value)}*/}
                     {/*        placeholder="Enter Payroll System Integration"*/}
                     {/*        className={cn(*/}
-                    {/*            "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",*/}
-                    {/*            fieldsWithErrors.includes("payrollSystemIntegration") && "border-red-500"*/}
+                    {/* "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",*/}
+                    {/* fieldsWithErrors.includes("payrollSystemIntegration") && "border-[#e5484d]"*/}
                     {/*        )}*/}
                     {/*    />*/}
                     {/*    {fieldsWithErrors.includes("payrollSystemIntegration") && (*/}
-                    {/*        <p className="text-red-500 mt-1 text-[12px]">*/}
+                    {/* <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">*/}
                     {/*            Payroll System Integration is required.*/}
                     {/*        </p>*/}
                     {/*    )}*/}
@@ -174,7 +174,7 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
 
                     {/* Quick Books */}
                     {/*<div>*/}
-                    {/*    <Label htmlFor="quickBooks" className="mb-2 text-[14px] font-medium text-[#10141a]">*/}
+                    {/* <Label htmlFor="quickBooks" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">*/}
                     {/*        Quick Books*/}
                     {/*    </Label>*/}
                     {/*    <Input*/}
@@ -183,12 +183,12 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                     {/*        onChange={(e) => onChange("quickBooks", e.target.value)}*/}
                     {/*        placeholder="Enter QuickBooks"*/}
                     {/*        className={cn(*/}
-                    {/*            "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",*/}
-                    {/*            fieldsWithErrors.includes("quickBooks") && "border-red-500"*/}
+                    {/* "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",*/}
+                    {/* fieldsWithErrors.includes("quickBooks") && "border-[#e5484d]"*/}
                     {/*        )}*/}
                     {/*    />*/}
                     {/*    {fieldsWithErrors.includes("quickBooks") && (*/}
-                    {/*        <p className="text-red-500 mt-1 text-[12px]">*/}
+                    {/* <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">*/}
                     {/*            QuickBooks is required.*/}
                     {/*        </p>*/}
                     {/*    )}*/}
@@ -196,7 +196,7 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
 
                     {/* ADP */}
                     {/*<div>*/}
-                    {/*    <Label htmlFor="adp" className="mb-2 text-[14px] font-medium text-[#10141a]">*/}
+                    {/* <Label htmlFor="adp" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">*/}
                     {/*        ADP*/}
                     {/*    </Label>*/}
                     {/*    <Input*/}
@@ -205,12 +205,12 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                     {/*        onChange={(e) => onChange("adp", e.target.value)}*/}
                     {/*        placeholder="Enter ADP"*/}
                     {/*        className={cn(*/}
-                    {/*            "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",*/}
-                    {/*            fieldsWithErrors.includes("adp") && "border-red-500"*/}
+                    {/* "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",*/}
+                    {/* fieldsWithErrors.includes("adp") && "border-[#e5484d]"*/}
                     {/*        )}*/}
                     {/*    />*/}
                     {/*    {fieldsWithErrors.includes("adp") && (*/}
-                    {/*        <p className="text-red-500 mt-1 text-[12px]">*/}
+                    {/* <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">*/}
                     {/*            ADP is required.*/}
                     {/*        </p>*/}
                     {/*    )}*/}
@@ -218,7 +218,7 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
 
                     {/* Paycheck */}
                     {/*<div>*/}
-                    {/*    <Label htmlFor="paycheck" className="mb-2 text-[14px] font-medium text-[#10141a]">*/}
+                    {/* <Label htmlFor="paycheck" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">*/}
                     {/*        Paycheck*/}
                     {/*    </Label>*/}
                     {/*    <Input*/}
@@ -227,12 +227,12 @@ export default function Step9Billing({formData, onChange, fieldsWithErrors}: any
                     {/*        onChange={(e) => onChange("paycheck", e.target.value)}*/}
                     {/*        placeholder="Enter paycheck"*/}
                     {/*        className={cn(*/}
-                    {/*            "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",*/}
-                    {/*            fieldsWithErrors.includes("paycheck") && "border-red-500"*/}
+                    {/* "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",*/}
+                    {/* fieldsWithErrors.includes("paycheck") && "border-[#e5484d]"*/}
                     {/*        )}*/}
                     {/*    />*/}
                     {/*    {fieldsWithErrors.includes("paycheck") && (*/}
-                    {/*        <p className="text-red-500 mt-1 text-[12px]">*/}
+                    {/* <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">*/}
                     {/*            Paycheck is required.*/}
                     {/*        </p>*/}
                     {/*    )}*/}

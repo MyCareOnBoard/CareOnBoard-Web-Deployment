@@ -1,3 +1,5 @@
+import { agencyPrimaryButton } from "@/components/agency/AgencyListKit";
+import { AgencyPageHeader } from "@/components/agency/AgencyShell";
 import React, {
   useCallback,
   useEffect,
@@ -62,7 +64,7 @@ function TableSkeleton() {
       {Array.from({ length: 5 }).map((_, index) => (
         <div
           key={index}
-          className="grid grid-cols-4 gap-4 rounded-xl border border-[#e4eaea] p-4"
+          className="grid grid-cols-4 gap-4 rounded-xl border border-[#e4e7ea] dark:border-white/10 p-4"
         >
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-4 w-36" />
@@ -531,50 +533,39 @@ export default function UserAccessControlPage() {
 
   return (
     <div className="min-h-[calc(100vh-200px)] space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#087f82]">
-            Platform administration
-          </p>
-          <h1 className="text-[clamp(28px,4vw,40px)] font-bold leading-tight text-[#10141a]">
-            User Access Control
-          </h1>
-          <p className="mt-2 max-w-2xl text-[13px] text-[#687173]">
-            Create focused roles and keep every administrator inside the right
-            agency boundary.
-          </p>
-        </div>
-        <button
-          onClick={openCreate}
-          disabled={!config || isLoading}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#087f82] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#066d70] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] focus-visible:ring-offset-2 disabled:opacity-50"
-        >
-          <Plus className="h-4 w-4" />
-          New Access
-        </button>
-      </header>
+      <AgencyPageHeader
+        icon={ShieldCheck}
+        title="User access control"
+        description="Create focused roles and keep every administrator inside the right agency boundary."
+        actions={
+          <button type="button" onClick={openCreate} disabled={!config || isLoading} className={agencyPrimaryButton}>
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            New Access
+          </button>
+        }
+      />
 
-      <section className="overflow-hidden rounded-[24px] border border-[#dfe6e6] bg-[#fdfefe] shadow-[0_16px_45px_rgba(33,69,70,0.08)]">
-        <div className="flex flex-col gap-4 border-b border-[#e6ecec] px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+      <section className="overflow-hidden rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b]">
+        <div className="flex flex-col gap-4 border-b border-[#e4e7ea] dark:border-white/10 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
           <div>
-            <h2 className="flex items-center gap-2 text-[18px] font-semibold text-[#10141a]">
-              <ShieldCheck className="h-5 w-5 text-[#087f82]" />
+            <h2 className="flex items-center gap-2 text-[18px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+              <ShieldCheck className="h-5 w-5 text-[#007679] dark:text-[#7fd3d3]" />
               Administrator access
             </h2>
-            <p className="mt-1 text-[12px] text-[#687173]">
+            <p className="mt-1 text-[12px] text-[#4b535b] dark:text-[#9aa4a8]">
               {pagination.total === null
                 ? `${users.length} account${users.length === 1 ? "" : "s"} shown`
                 : `${pagination.total} active account${pagination.total === 1 ? "" : "s"}`}
             </p>
           </div>
           <div className="relative w-full sm:w-[320px]">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#748082]" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5b636b] dark:text-[#9aa4a8]" />
             <Input
               aria-label="Search users"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search name or email"
-              className="h-11 rounded-full border-[#d2dada] bg-[#f6f9f9] pl-10 pr-4 text-[13px] focus-visible:ring-[#008f92]/30"
+              className="h-10 rounded-[10px] border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#151c22] pl-10 pr-4 text-[14px] focus-visible:ring-[#007679]/30"
             />
           </div>
         </div>
@@ -582,7 +573,7 @@ export default function UserAccessControlPage() {
           <TableSkeleton />
         ) : error || configError ? (
           <div role="alert" className="p-10 text-center">
-            <p className="text-[13px] font-semibold text-[#9b3e33]">
+            <p className="text-[13px] font-semibold text-[#b42318] dark:text-[#f8a1a1]">
               {error || configError}
             </p>
             <button
@@ -590,25 +581,25 @@ export default function UserAccessControlPage() {
                 void loadUsers();
                 if (!config) void loadConfig();
               }}
-              className="mt-4 rounded-full border border-[#087f82] px-4 py-2 text-[12px] font-semibold text-[#087f82]"
+              className="mt-4 rounded-[10px] border border-[#007679] dark:border-[#7fd3d3] px-4 py-2 text-[12px] font-semibold text-[#007679] dark:text-[#7fd3d3]"
             >
               Try again
             </button>
           </div>
         ) : users.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-[14px] font-semibold text-[#273033]">
+            <p className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
               No administrators found
             </p>
-            <p className="mt-1 text-[12px] text-[#687173]">
+            <p className="mt-1 text-[12px] text-[#4b535b] dark:text-[#9aa4a8]">
               Try a different search or create a new access level.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px]">
-              <thead className="bg-[#f5f8f8]">
-                <tr>
+              <thead>
+                <tr className="border-y border-[#eceef0] bg-[#f8f9fa] dark:border-white/10 dark:bg-white/5">
                   {[
                     "User",
                     "Role",
@@ -618,7 +609,8 @@ export default function UserAccessControlPage() {
                   ].map((label) => (
                     <th
                       key={label}
-                      className={`px-5 py-3 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-[#687173] ${label === "Actions" ? "text-right" : ""}`}
+                      scope="col"
+                      className={`px-5 py-2.5 text-[13px] font-normal text-[#4b535b] dark:text-[#9aa4a8] ${label === "Actions" ? "text-right" : "text-left"}`}
                     >
                       {label}
                     </th>
@@ -629,24 +621,24 @@ export default function UserAccessControlPage() {
                 {users.map((user) => (
                   <tr
                     key={user.id}
-                    className="border-t border-[#e7eded] transition-colors hover:bg-[#f8fbfb]"
+                    className="border-b border-[#eceef0] dark:border-white/10 transition-colors last:border-b-0 hover:bg-[#f8f9fa] dark:hover:bg-white/5"
                   >
                     <td className="px-5 py-4">
-                      <p className="text-[14px] font-semibold text-[#172022]">
+                      <p className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                         {user.name}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[#687173]">
+                      <p className="mt-0.5 text-[11px] text-[#4b535b] dark:text-[#9aa4a8]">
                         {user.email}
                       </p>
                     </td>
-                    <td className="px-5 py-4 text-[13px] font-medium text-[#273033]">
+                    <td className="px-5 py-4 text-[13px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                       {user.role}
                     </td>
-                    <td className="px-5 py-4 text-[12px] text-[#566164]">
+                    <td className="px-5 py-4 text-[12px] text-[#4b535b] dark:text-[#9aa4a8]">
                       {user.accessList.length} permissions
                     </td>
                     <td className="px-5 py-4">
-                      <span className="rounded-full bg-[#e8f5f5] px-3 py-1.5 text-[11px] font-semibold text-[#176b6d]">
+                      <span className="rounded-[6px] bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 px-2 py-1 text-[12px] font-medium text-[#005c5e] dark:text-[#7fd3d3]">
                         {user.agencyScope === "all"
                           ? "All agencies"
                           : `${user.agencyIds.length} agencies`}
@@ -660,14 +652,14 @@ export default function UserAccessControlPage() {
                             setUserToRemove(user);
                             setShowRemoveDialog(true);
                           }}
-                          className="rounded-full border border-[#d59489] px-3 py-2 text-[11px] font-semibold text-[#a33e30] hover:bg-[#fff3f1]"
+                          className="cursor-pointer rounded-[10px] border border-[#f0b8b3] dark:border-[#ff6b5e]/40 px-3 py-2 text-[12px] font-semibold text-[#b42318] dark:text-[#f8a1a1] hover:bg-[#fdf2f1] dark:hover:bg-[#ff6b5e]/10"
                         >
                           Remove
                         </button>
                         <button
                           aria-label={`Edit user ${user.name}`}
                           onClick={() => openEdit(user)}
-                          className="rounded-full border border-[#a9b9ba] px-3 py-2 text-[11px] font-semibold text-[#3e4a4c] hover:bg-[#edf4f4]"
+                          className="cursor-pointer rounded-[10px] border border-[#dcdfe2] dark:border-white/15 px-3 py-2 text-[12px] font-semibold text-[#10141a] dark:text-[#f4f6f7] hover:bg-[#f4f6f7] dark:hover:bg-white/5"
                         >
                           Edit user
                         </button>
@@ -680,16 +672,16 @@ export default function UserAccessControlPage() {
           </div>
         )}
       {!isInitialLoading && !error && !configError && (page > 1 || pagination.hasMore) && (
-          <div className="flex items-center justify-center gap-3 border-t border-[#e6ecec] px-5 py-4">
+          <div className="flex items-center justify-center gap-3 border-t border-[#e4e7ea] dark:border-white/10 px-5 py-4">
             <button
               aria-label="Previous page"
               disabled={page <= 1}
               onClick={() => setPage((value) => Math.max(1, value - 1))}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d4dddd] disabled:opacity-35"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e4e7ea] dark:border-white/10 disabled:opacity-35"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="text-[12px] font-semibold text-[#273033]">
+            <span className="text-[12px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
               Page {pagination.page}
             </span>
             <button
@@ -704,7 +696,7 @@ export default function UserAccessControlPage() {
                 });
                 setPage((value) => value + 1);
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d4dddd] disabled:opacity-35"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e4e7ea] dark:border-white/10 disabled:opacity-35"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

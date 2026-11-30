@@ -41,16 +41,16 @@ function ScopedSubjectShiftViews({ clientId, employeeId, subjectLabel, loadPage 
   };
 
   return (
-    <section className="mt-4 space-y-4" aria-label={`${subjectLabel} shifts`}>
+    <section className="space-y-4" aria-label={`${subjectLabel} shifts`}>
 
-      <div className="flex justify-between flex-wrap items-end gap-3 rounded-xl border border-[#dce4e4] bg-white px-4 py-3">
-        <div role="group" aria-label={`${subjectLabel} shift view`} className="flex w-fit rounded-lg bg-[#e9eeee] p-1">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div role="group" aria-label={`${subjectLabel} shift view`} className="flex w-fit rounded-[12px] bg-[#f4f5f6] p-1 dark:bg-white/5">
           <button
             type="button"
             aria-label="Calendar view"
             aria-pressed={view === "calendar"}
             onClick={() => setView("calendar")}
-            className={`flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-semibold transition-colors ${view === "calendar" ? "bg-white text-[#075b5d] shadow-[0_1px_2px_rgba(26,54,55,0.12)]" : "text-[#5e696b] hover:bg-white/60"}`}
+            className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-[9px] px-3 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#007679] ${view === "calendar" ? "bg-[#003839] font-medium text-white shadow-[0_1px_2px_rgba(16,20,26,0.12)] dark:bg-[#0f7e7d]" : "text-[#4b535b] hover:text-[#10141a] dark:text-[#9aa4a8] dark:hover:text-[#f4f6f7]"}`}
           >
             <CalendarDays aria-hidden="true" className="h-4 w-4" />Calendar
           </button>
@@ -59,13 +59,13 @@ function ScopedSubjectShiftViews({ clientId, employeeId, subjectLabel, loadPage 
             aria-label="List view"
             aria-pressed={view === "list"}
             onClick={() => setView("list")}
-            className={`flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-semibold transition-colors ${view === "list" ? "bg-white text-[#075b5d] shadow-[0_1px_2px_rgba(26,54,55,0.12)]" : "text-[#5e696b] hover:bg-white/60"}`}
+            className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-[9px] px-3 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#007679] ${view === "list" ? "bg-[#003839] font-medium text-white shadow-[0_1px_2px_rgba(16,20,26,0.12)] dark:bg-[#0f7e7d]" : "text-[#4b535b] hover:text-[#10141a] dark:text-[#9aa4a8] dark:hover:text-[#f4f6f7]"}`}
           >
             <List aria-hidden="true" className="h-4 w-4" />List
           </button>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#687173]">
+        <label className="grid gap-1.5 text-[12px] font-medium text-[#4b535b] dark:text-[#9aa4a8]">
           From
           <input
             type="date"
@@ -74,10 +74,10 @@ function ScopedSubjectShiftViews({ clientId, employeeId, subjectLabel, loadPage 
             onChange={(event) => {
               if (event.target.value) setDateRange((current) => ({ ...current, startDate: event.target.value }));
             }}
-            className="min-h-10 rounded-lg border border-[#cfd7d7] bg-[#fbfcfc] px-3 text-sm font-medium text-[#273033]"
+            className="h-10 rounded-[10px] border border-[#dcdfe2] bg-white px-3 text-[14px] text-[#10141a] outline-none focus:border-[#007679] focus:ring-2 focus:ring-[#007679]/15 dark:border-white/15 dark:bg-[#151c22] dark:text-[#f4f6f7]"
           />
         </label>
-        <label className="grid gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#687173]">
+        <label className="grid gap-1.5 text-[12px] font-medium text-[#4b535b] dark:text-[#9aa4a8]">
           To
           <input
             type="date"
@@ -86,7 +86,7 @@ function ScopedSubjectShiftViews({ clientId, employeeId, subjectLabel, loadPage 
             onChange={(event) => {
               if (event.target.value) setDateRange((current) => ({ ...current, endDate: event.target.value }));
             }}
-            className="min-h-10 rounded-lg border border-[#cfd7d7] bg-[#fbfcfc] px-3 text-sm font-medium text-[#273033]"
+            className="h-10 rounded-[10px] border border-[#dcdfe2] bg-white px-3 text-[14px] text-[#10141a] outline-none focus:border-[#007679] focus:ring-2 focus:ring-[#007679]/15 dark:border-white/15 dark:bg-[#151c22] dark:text-[#f4f6f7]"
           />
         </label>
         </div>
@@ -109,7 +109,7 @@ function ScopedSubjectShiftViews({ clientId, employeeId, subjectLabel, loadPage 
 
 function SuperAdminSubjectActivityShifts({ clientId, employeeId, agencyId, subjectLabel, loadPage }: SuperAdminSubjectActivityShiftsProps) {
   if ((!clientId && !employeeId) || !agencyId) {
-    return <p role="status" className="mt-4 rounded-xl border border-[#dce4e4] bg-white px-4 py-6 text-sm text-[#5e6d6e]">Shift activity is unavailable until this {subjectLabel.toLowerCase()} member is assigned to an agency.</p>;
+    return <p role="status" className="rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] px-4 py-6 text-sm text-[#4b535b] dark:text-[#9aa4a8]">Shift activity is unavailable until this {subjectLabel.toLowerCase()} member is assigned to an agency.</p>;
   }
 
   return (

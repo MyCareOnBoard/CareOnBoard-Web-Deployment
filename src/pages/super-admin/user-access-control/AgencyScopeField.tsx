@@ -74,18 +74,18 @@ export default function AgencyScopeField({
       <div>
         <Label
           id="agency-access-label"
-          className="text-[12px] font-semibold text-[#10141a]"
+          className="text-[12px] font-semibold text-[#10141a] dark:text-[#f4f6f7]"
         >
           Agency access
         </Label>
-        <p className="mt-1 text-[12px] leading-5 text-[#687173]">
+        <p className="mt-1 text-[12px] leading-5 text-[#4b535b] dark:text-[#9aa4a8]">
           Choose which agencies this user can view and manage.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {canAssignAllAgencies && (
           <label
-            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${value.agencyScope === "all" ? "border-[#087f82] bg-[#edfafa]" : "border-[#dce3e3] bg-[#fbfcfc]"}`}
+            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${value.agencyScope === "all" ? "border-[#007679] dark:border-[#7fd3d3] bg-[#e0f3f3] dark:bg-[#0f7e7d]/20" : "border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b]"}`}
           >
             <input
               type="radio"
@@ -94,20 +94,20 @@ export default function AgencyScopeField({
               checked={value.agencyScope === "all"}
               disabled={disabled}
               onChange={() => onChange({ agencyScope: "all", agencyIds: [] })}
-              className="mt-1 accent-[#087f82]"
+              className="mt-1 accent-[#007679]"
             />
             <span>
-              <span className="block text-[13px] font-semibold text-[#182022]">
+              <span className="block text-[13px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                 All agencies
               </span>
-              <span className="block text-[11px] leading-4 text-[#687173]">
+              <span className="block text-[11px] leading-4 text-[#4b535b] dark:text-[#9aa4a8]">
                 Current and future agencies
               </span>
             </span>
           </label>
         )}
         <label
-          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${value.agencyScope === "selected" ? "border-[#087f82] bg-[#edfafa]" : "border-[#dce3e3] bg-[#fbfcfc]"}`}
+          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${value.agencyScope === "selected" ? "border-[#007679] dark:border-[#7fd3d3] bg-[#e0f3f3] dark:bg-[#0f7e7d]/20" : "border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b]"}`}
         >
           <input
             type="radio"
@@ -118,13 +118,13 @@ export default function AgencyScopeField({
             onChange={() =>
               onChange({ agencyScope: "selected", agencyIds: value.agencyIds })
             }
-            className="mt-1 accent-[#087f82]"
+            className="mt-1 accent-[#007679]"
           />
           <span>
-            <span className="block text-[13px] font-semibold text-[#182022]">
+            <span className="block text-[13px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
               Selected agencies
             </span>
-            <span className="block text-[11px] leading-4 text-[#687173]">
+            <span className="block text-[11px] leading-4 text-[#4b535b] dark:text-[#9aa4a8]">
               Only the agencies chosen below
             </span>
           </span>
@@ -138,29 +138,29 @@ export default function AgencyScopeField({
               <button
                 type="button"
                 disabled={disabled}
-                className="flex min-h-11 w-full items-center justify-between rounded-xl border border-[#cfd7d7] bg-[#fbfcfc] px-4 text-left text-[13px] text-[#273033] hover:border-[#8ebabb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92]/30 disabled:opacity-50"
+                className="flex min-h-11 w-full items-center justify-between rounded-xl border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-4 text-left text-[13px] text-[#10141a] dark:text-[#f4f6f7] hover:border-[#bfe3e2] dark:hover:border-[#0f7e7d]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]/30 disabled:opacity-50"
               >
                 <span className="flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-[#087f82]" />
+                  <Building2 className="h-4 w-4 text-[#007679] dark:text-[#7fd3d3]" />
                   Choose agencies
                 </span>
-                <ChevronDown className="h-4 w-4 text-[#687173]" />
+                <ChevronDown className="h-4 w-4 text-[#4b535b] dark:text-[#9aa4a8]" />
               </button>
             </PopoverTrigger>
             <PopoverContent
               align="start"
               portalContainer={popoverContainer}
-              className="w-[min(440px,calc(100vw-40px))] overflow-hidden rounded-2xl border border-[#dce5e5] bg-[#fdfefe] shadow-[0_18px_48px_rgba(21,54,55,0.18)]"
+              className="w-[min(440px,calc(100vw-40px))] overflow-hidden rounded-2xl border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] shadow-[0_18px_48px_rgba(21,54,55,0.18)]"
             >
-              <div className="border-b border-[#e5ebeb] p-3">
+              <div className="border-b border-[#e4e7ea] dark:border-white/10 p-3">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#748082]" />
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5b636b] dark:text-[#9aa4a8]" />
                   <Input
                     aria-label="Search agencies"
                     value={search}
                     onChange={(event) => onSearchChange(event.target.value)}
                     placeholder="Search agencies"
-                    className="h-10 rounded-xl border-[#d2dada] bg-[#f6f9f9] pl-9 text-[13px] focus-visible:ring-[#008f92]/30"
+                    className="h-10 rounded-xl border-[#dcdfe2] dark:border-white/15 bg-[#f4f5f6] dark:bg-white/5 pl-9 text-[13px] focus-visible:ring-[#007679]/30"
                   />
                 </div>
               </div>
@@ -174,7 +174,7 @@ export default function AgencyScopeField({
                   return (
                     <label
                       key={agency.id}
-                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-[#eef8f8]"
+                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20"
                     >
                       <input
                         type="checkbox"
@@ -184,15 +184,15 @@ export default function AgencyScopeField({
                         className="sr-only"
                       />
                       <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${checked ? "border-[#087f82] bg-[#087f82] text-white" : "border-[#b7c2c3] bg-white"}`}
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${checked ? "border-[#007679] dark:border-[#7fd3d3] bg-[#003839] dark:bg-[#0f7e7d] text-white" : "border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b]"}`}
                       >
                         {checked && <Check className="h-3.5 w-3.5" />}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#20282a]">
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         {agency.name}
                       </span>
                       {agency.status === "inactive" && (
-                        <span className="rounded-full bg-[#f4e9e7] px-2 py-1 text-[10px] font-semibold text-[#9a493d]">
+                        <span className="rounded-full bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 px-2 py-1 text-[10px] font-semibold text-[#b42318] dark:text-[#f8a1a1]">
                           Inactive
                         </span>
                       )}
@@ -208,7 +208,7 @@ export default function AgencyScopeField({
                     {[0, 1, 2].map((item) => (
                       <Skeleton
                         key={item}
-                        className="h-10 w-full rounded-xl bg-[#e7eeee]"
+                        className="h-10 w-full rounded-xl bg-[#e4e7ea] dark:bg-white/10"
                       />
                     ))}
                   </div>
@@ -216,9 +216,9 @@ export default function AgencyScopeField({
                 {pageError && (
                   <div
                     role="alert"
-                    className="mx-2 my-2 flex items-center justify-between gap-3 rounded-xl border border-[#efcbc5] bg-[#fff5f3] p-3"
+                    className="mx-2 my-2 flex items-center justify-between gap-3 rounded-xl border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 p-3"
                   >
-                    <span className="text-[11px] font-medium text-[#944236]">
+                    <span className="text-[11px] font-medium text-[#b42318] dark:text-[#f8a1a1]">
                       {pageError}
                     </span>
                     {onRetryPage && (
@@ -226,7 +226,7 @@ export default function AgencyScopeField({
                         type="button"
                         aria-label="Retry agency search"
                         onClick={onRetryPage}
-                        className="shrink-0 rounded-full border border-[#c98277] px-3 py-1.5 text-[10px] font-semibold text-[#944236]"
+                        className="shrink-0 rounded-full border border-[#e5484d] px-3 py-1.5 text-[10px] font-semibold text-[#b42318] dark:text-[#f8a1a1]"
                       >
                         Retry search
                       </button>
@@ -234,13 +234,13 @@ export default function AgencyScopeField({
                   </div>
                 )}
                 {hydrationError && (
-                  <div role="alert" className="mx-2 my-2 flex items-center justify-between gap-3 rounded-xl border border-[#efcbc5] bg-[#fff5f3] p-3">
-                    <span className="text-[11px] font-medium text-[#944236]">{hydrationError}</span>
-                    {onRetryHydration && <button type="button" aria-label="Retry selected agencies" onClick={onRetryHydration} className="shrink-0 rounded-full border border-[#c98277] px-3 py-1.5 text-[10px] font-semibold text-[#944236]">Retry selected</button>}
+                  <div role="alert" className="mx-2 my-2 flex items-center justify-between gap-3 rounded-xl border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 p-3">
+                    <span className="text-[11px] font-medium text-[#b42318] dark:text-[#f8a1a1]">{hydrationError}</span>
+                    {onRetryHydration && <button type="button" aria-label="Retry selected agencies" onClick={onRetryHydration} className="shrink-0 rounded-full border border-[#e5484d] px-3 py-1.5 text-[10px] font-semibold text-[#b42318] dark:text-[#f8a1a1]">Retry selected</button>}
                   </div>
                 )}
                 {!isLoading && agencies.length === 0 && (
-                  <p className="px-3 py-8 text-center text-[12px] text-[#687173]">
+                  <p className="px-3 py-8 text-center text-[12px] text-[#4b535b] dark:text-[#9aa4a8]">
                     No agencies found.
                   </p>
                 )}
@@ -249,7 +249,7 @@ export default function AgencyScopeField({
                     type="button"
                     onClick={onLoadMore}
                     disabled={isLoading}
-                    className="mt-1 min-h-10 w-full rounded-xl text-[12px] font-semibold text-[#087f82] hover:bg-[#eaf7f7] disabled:opacity-50"
+                    className="mt-1 min-h-10 w-full rounded-xl text-[12px] font-semibold text-[#007679] dark:text-[#7fd3d3] hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20 disabled:opacity-50"
                   >
                     Load more agencies
                   </button>
@@ -264,7 +264,7 @@ export default function AgencyScopeField({
             {selected.map((agency) => (
               <span
                 key={agency.id}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#e8f5f5] py-1.5 pl-3 pr-1.5 text-[11px] font-semibold text-[#176b6d]"
+                className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 py-1.5 pl-3 pr-1.5 text-[11px] font-semibold text-[#007679] dark:text-[#7fd3d3]"
               >
                 <span className="truncate">{agency.name}</span>
                 <button
@@ -272,7 +272,7 @@ export default function AgencyScopeField({
                   aria-label={`Remove ${agency.name}`}
                   disabled={disabled}
                   onClick={() => toggle(agency.id)}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:bg-[#cde8e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087f82]"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:bg-[#9fd8d6] dark:hover:bg-[#0f7e7d]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -280,7 +280,7 @@ export default function AgencyScopeField({
             ))}
           </div>
           {value.agencyIds.length === 0 && (
-            <p role="alert" className="text-[11px] font-medium text-[#a44638]">
+            <p role="alert" className="text-[11px] font-medium text-[#b42318] dark:text-[#f8a1a1]">
               Select at least one agency.
             </p>
           )}

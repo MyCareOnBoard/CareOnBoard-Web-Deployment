@@ -6,14 +6,17 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import {Routes} from "@/routes/constants";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar, {NavItem} from "@/components/DashboardSidebar";
+import {UserPanelAccountMenu, type AccountMenuLink} from "@/layouts/UserPanelAccountMenu";
+import {AgencyTopBarDate, agencySidebarLogo} from "@/components/agency/AgencyShell";
+import {AgencyGlobalSearch} from "@/components/agency/AgencyTopBarTools";
 import {ScrollToTopButton} from "@/components/ScrollToTopButton";
 import {useSidebarCollapsed} from "@/hooks/useSidebarCollapsed";
 import {UserType} from "@/utils/auth/types/user.types";
+import {cn} from "@/lib/utils";
 import {
   Home,
   Building2,
   Users,
-  UsersRound,
   Shield,
   FileText,
   DollarSign,
@@ -25,25 +28,29 @@ import {
   Contact,
   Briefcase,
   CalendarRange,
+  FileCheck2,
+  ReceiptText,
 } from "lucide-react";
 
+// Sections and sentence-case labels follow the agency panel's sidebar (new design).
 const allNavItems: NavItem[] = [
-  {label: "Dashboard", path: Routes.superAdmin.dashboard, icon: Home}, // Always accessible
-  {label: "Agency directory", path: Routes.superAdmin.agencies, icon: Building2, accessKey: "Agency Directory"},
-  {label: "Clients Directory", path: Routes.superAdmin.clientDirectory, icon: UserLock, accessKey: "Clients Directory"},
-  {label: "Staff Directory", path: Routes.superAdmin.staffDirectory, icon: Contact, accessKey: "Staff Directory"},
-  {label: "Shift Management", path: Routes.superAdmin.shifts.index, icon: CalendarRange, accessKey: "Shift Management"},
-  {label: "User Access Control", path: Routes.superAdmin.userAccessControl, icon: Users, accessKey: "User Access Control"},
-  {label: "Compliance Monitor", path: Routes.superAdmin.complianceMonitor, icon: Shield, accessKey: "Compliance Monitor"},
-  {label: "Billing Management", path: Routes.superAdmin.billing.index, icon: DollarSign, accessKey: "Billing Management"},
-  {label: "Notes", path: Routes.superAdmin.notes, icon: FileText, accessKey: "Notes"},
-  {label: "Global Notes Quality", path: Routes.superAdmin.globalNotesQuality, icon: FileText, accessKey: "Global Notes Quality"},
-  {label: "Agency Billing Monitor", path: Routes.superAdmin.agencyBillingMonitor, icon: DollarSign, accessKey: "Agency Billing Monitor"},
-  {label: "Corporate Support", path: Routes.superAdmin.corporateSupport, icon: HelpCircle, accessKey: "Corporate Support"},
-  {label: "Oversight Center", path: Routes.superAdmin.oversightCenter, icon: BarChart3, accessKey: "Oversight Center"},
-  {label: "Reports", path: Routes.superAdmin.reports.index, icon: ChartGantt, accessKey: "Reports"},
-  {label: "Services", path: Routes.superAdmin.services, icon: Briefcase, accessKey: "Services"},
-  {label: "System Settings", path: Routes.superAdmin.systemSettings, icon: Settings, accessKey: "System Settings"},
+  {section: "Overview", label: "Dashboard", path: Routes.superAdmin.dashboard, icon: Home}, // Always accessible
+  {section: "Overview", label: "Oversight center", path: Routes.superAdmin.oversightCenter, icon: BarChart3, accessKey: "Oversight Center"},
+  {section: "Overview", label: "Reports", path: Routes.superAdmin.reports.index, icon: ChartGantt, accessKey: "Reports"},
+  {section: "Directories", label: "Agency directory", path: Routes.superAdmin.agencies, icon: Building2, accessKey: "Agency Directory"},
+  {section: "Directories", label: "Clients directory", path: Routes.superAdmin.clientDirectory, icon: UserLock, accessKey: "Clients Directory"},
+  {section: "Directories", label: "Staff directory", path: Routes.superAdmin.staffDirectory, icon: Contact, accessKey: "Staff Directory"},
+  {section: "Operations", label: "Shift management", path: Routes.superAdmin.shifts.index, icon: CalendarRange, accessKey: "Shift Management"},
+  {section: "Finance", label: "Billing management", path: Routes.superAdmin.billing.index, icon: DollarSign, accessKey: "Billing Management"},
+  {section: "Finance", label: "Agency billing monitor", path: Routes.superAdmin.agencyBillingMonitor, icon: ReceiptText, accessKey: "Agency Billing Monitor"},
+  {section: "Compliance", label: "Compliance monitor", path: Routes.superAdmin.complianceMonitor, icon: Shield, accessKey: "Compliance Monitor"},
+  {section: "Compliance", label: "Notes", path: Routes.superAdmin.notes, icon: FileText, accessKey: "Notes"},
+  {section: "Compliance", label: "Global notes quality", path: Routes.superAdmin.globalNotesQuality, icon: FileCheck2, accessKey: "Global Notes Quality"},
+  {section: "Communication", label: "Corporate support", path: Routes.superAdmin.corporateSupport, icon: HelpCircle, accessKey: "Corporate Support"},
+  {section: "Platform", label: "User access control", path: Routes.superAdmin.userAccessControl, icon: Users, accessKey: "User Access Control"},
+  {section: "Platform", label: "Services", path: Routes.superAdmin.services, icon: Briefcase, accessKey: "Services"},
+  // Pinned to the bottom of the sidebar with Collapse menu.
+  {label: "System settings", path: Routes.superAdmin.systemSettings, icon: Settings, accessKey: "System Settings"},
 ];
 
 function withCurrentSearch(path: string, search: string): string {
@@ -70,7 +77,7 @@ function getNavItemsWithBillingChildren(search: string): NavItem[] {
 function mostSpecificNavItem(pathname: string): NavItem | undefined {
   if (pathname === Routes.superAdmin.shifts.maintenance) {
     return {
-      label: "Shift Management",
+      label: "Shift management",
       path: Routes.superAdmin.shifts.maintenance,
       icon: CalendarRange,
       accessKey: "Shift Maintenance",
@@ -149,19 +156,42 @@ export default function SuperAdminLayout({children}: { children?: ReactNode }) {
     }
   }, [user, currentNavItem, navigate]);
 
+  // System settings is pinned to the bottom of the sidebar, next to Collapse menu.
+  const [mainNavItems, bottomNavItems] = useMemo(() => [
+    navItems.filter((item) => item.path !== Routes.superAdmin.systemSettings),
+    navItems.filter((item) => item.path === Routes.superAdmin.systemSettings),
+  ], [navItems]);
+
+  const accountLinks = useMemo<AccountMenuLink[]>(() => bottomNavItems.length
+    ? [{label: "System settings", path: Routes.superAdmin.systemSettings, icon: Settings}]
+    : [], [bottomNavItems]);
+
+  const userRole = user?.profile?.role || "Super Admin";
+
   return (
     <ProtectedRoute>
-    <div className="relative min-h-screen bg-[#eef4f5] dark:bg-[#10141a] overflow-x-hidden">
+    <div className="relative min-h-screen overflow-x-hidden bg-[#003839] dark:bg-[#002c2d]">
       <DashboardHeader
         userName={user?.fullName}
         userImage={user?.profilePicture || user?.photo || user?.photoURL || user?.profile?.profilePicture}
-        userRole={user?.profile?.role || "Super Admin"}
+        userRole={userRole}
         userType={user?.userType || UserType.SUPER_ADMIN}
         onLogout={handleLogout}
+        sidebarInset
+        surface="card"
+        leading={<AgencyTopBarDate />}
+        extraActions={<AgencyGlobalSearch navItems={navItems} agencyId={null} />}
+        showSettings={false}
+        variant="panel"
+        accountMenu={<UserPanelAccountMenu roleLabel={userRole} onLogout={handleLogout} links={accountLinks} fieldStaff={false} careConnectUserType={UserType.SUPER_ADMIN} />}
       />
-      <DashboardSidebar navItems={navItems}/>
-      <main className={`ml-0 ${collapsed ? "md:ml-[112px]" : "md:ml-[240px]"} pt-[130px] pb-10 transition-[margin] duration-200`}>
-        <div className="px-8">{canRenderCurrentRoute ? (children ?? <Outlet/>) : null}</div>
+      <DashboardSidebar navItems={mainNavItems} bottomNavItems={bottomNavItems} variant="brand" density="compact" activeStyle="solid" collapseAtBottom logo={agencySidebarLogo} />
+      {/* The page sits in a white card on the teal background; the top bar is fixed over its first 76px. */}
+      <main className={cn(
+        "relative mx-4 mb-4 mt-4 min-h-[calc(100vh-32px)] rounded-[24px] bg-white pb-10 pt-[76px] transition-[margin] duration-200 dark:bg-[#151c22]",
+        collapsed ? "md:ml-[96px]" : "md:ml-[256px]",
+      )}>
+        <div className="px-4 sm:px-8">{canRenderCurrentRoute ? (children ?? <Outlet/>) : null}</div>
       </main>
       <ScrollToTopButton />
     </div>

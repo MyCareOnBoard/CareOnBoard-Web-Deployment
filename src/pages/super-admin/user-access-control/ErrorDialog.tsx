@@ -21,7 +21,7 @@ export default function ErrorDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="w-[379px] max-w-[90vw] p-[20px] backdrop-blur bg-white border border-[rgba(255,255,255,0.3)] rounded-[30px] flex flex-col gap-[24px] items-center"
+        className="w-[379px] max-w-[90vw] p-[20px] bg-white dark:bg-[#1b232b] border border-[#e4e7ea] rounded-[16px] flex flex-col gap-[24px] items-center"
         showCloseButton={false}
       >
         {/* Error Icon */}
@@ -37,10 +37,10 @@ export default function ErrorDialog({
 
         {/* Text Content */}
         <div className="flex flex-col gap-[12px] items-center text-center w-full">
-          <h2 className="text-[32px] font-semibold leading-[normal] text-[#10141a]">
+          <h2 className="text-[32px] font-semibold leading-[normal] text-[#10141a] dark:text-[#f4f6f7]">
             {title}
           </h2>
-          <p className="text-[16px] font-medium leading-[1.6] text-[#808081]">
+          <p className="text-[16px] font-medium leading-[1.6] text-[#5b636b] dark:text-[#9aa4a8]">
             {message}
           </p>
         </div>
@@ -48,7 +48,7 @@ export default function ErrorDialog({
         {/* OK Button */}
         <button
           onClick={() => onOpenChange(false)}
-          className="w-full px-[16px] py-[12px] rounded-[60px] bg-[#ef4444] backdrop-blur-[22px] hover:bg-[#dc2626] transition-colors cursor-pointer"
+          className="w-full px-[16px] py-[12px] rounded-[10px] bg-[#ef4444] hover:bg-[#9a1d14] dark:hover:bg-[#c2322a] transition-colors cursor-pointer"
         >
           <span className="text-[14px] font-semibold leading-[1.4] text-white">
             OK

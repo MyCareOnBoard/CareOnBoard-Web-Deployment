@@ -7,7 +7,9 @@ import NotificationPreferencesTab from "@/pages/shared/settings/NotificationPref
 import { getAccountInfo, updateAccountInfo } from "@/lib/api/settings";
 import { deleteAccount } from "@/lib/api/profile";
 import { DeleteConfirmationModal } from "@/components/modals/DeleteConfirmationModal";
-import { Loader2, CheckCircle2, AlertCircle, MapPin, User } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle, MapPin, Settings, User } from "lucide-react";
+import { AgencySegmented } from "@/components/agency/AgencyListKit";
+import { AgencyPageHeader } from "@/components/agency/AgencyShell";
 import { Routes } from "@/routes/constants";
 
 const LOCATION_STORAGE_KEY = "super_admin_location_access";
@@ -24,37 +26,25 @@ export default function SuperAdminSystemSettingsPage() {
 
   return (
     <div className="pb-10">
-      <div className="mb-6">
-        <h1 className="text-[36px] font-bold leading-tight text-[#10141a]">System Settings</h1>
-        <p className="text-[#4f4f4f]">Manage personal details, notifications, and location access.</p>
-      </div>
+      <AgencyPageHeader
+        icon={Settings}
+        title="System settings"
+        description="Manage personal details, notifications, and location access."
+        className="mb-6"
+      />
 
-      <div className="flex gap-3 mb-6">
-        <button
-          type="button"
-          onClick={() => setActiveTab("account")}
-          className={`rounded-full px-5 py-2 font-medium shadow-sm transition ${
-            activeTab === "account"
-              ? "bg-[#00b3ad] text-white"
-              : "bg-white text-[#4f4f4f] border border-gray-200 hover:border-gray-300"
-          }`}
-        >
-          Account
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("notification")}
-          className={`rounded-full px-5 py-2 font-medium shadow-sm transition ${
-            activeTab === "notification"
-              ? "bg-[#00b3ad] text-white"
-              : "bg-white text-[#4f4f4f] border border-gray-200 hover:border-gray-300"
-          }`}
-        >
-          Notification
-        </button>
-      </div>
+      <AgencySegmented<TabKey>
+        label="Settings sections"
+        value={activeTab}
+        onChange={setActiveTab}
+        className="mb-6 w-fit"
+        options={[
+          { value: "account", label: "Account" },
+          { value: "notification", label: "Notification" },
+        ]}
+      />
 
-      <div className="rounded-[28px] border border-gray-200 bg-white shadow-sm p-5 md:p-7 lg:p-8">
+      <div className="rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-5 md:p-7 lg:p-8">
         {activeTab === "account" ? <AccountSettingsPanel /> : <NotificationPanel />}
       </div>
     </div>
@@ -231,10 +221,10 @@ function AccountSettingsPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-12 bg-white border rounded-2xl">
+      <div className="flex items-center justify-center p-12">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin text-[#00b3ad]" />
-          <p className="text-sm text-gray-600">Loading account information...</p>
+          <Loader2 className="w-8 h-8 animate-spin text-[#007679] dark:text-[#7fd3d3]" />
+          <p className="text-sm text-[#4b535b] dark:text-[#9aa4a8]">Loading account information...</p>
         </div>
       </div>
     );
@@ -243,43 +233,43 @@ function AccountSettingsPanel() {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="flex items-start gap-2 p-3 text-sm text-red-700 border border-red-200 rounded-xl bg-red-50">
+        <div className="flex items-start gap-2 p-3 text-sm text-[#b42318] dark:text-[#f8a1a1] border border-[#f5c2c0] dark:border-[#ff6b5e]/30 rounded-xl bg-[#fdf2f1] dark:bg-[#ff6b5e]/10">
           <AlertCircle className="w-4 h-4 mt-0.5" />
           <span>{error}</span>
         </div>
       )}
 
       {success && (
-        <div className="flex items-start gap-2 p-3 text-sm border text-emerald-700 rounded-xl bg-emerald-50 border-emerald-200">
+        <div className="flex items-start gap-2 p-3 text-sm border text-[#1a7f37] dark:text-[#7ee2a8] rounded-xl bg-[#e6f6ec] dark:bg-[#30a46c]/15 border-[#bfe5cc] dark:border-[#30a46c]/30">
           <CheckCircle2 className="w-4 h-4 mt-0.5" />
           <span>{success}</span>
         </div>
       )}
 
       <section className="space-y-1">
-        <h2 className="text-[22px] font-semibold text-[#10141a]">Account Info</h2>
-        <p className="text-sm text-[#4f4f4f]">Manage your personal details and secure your login credentials.</p>
+        <h2 className="text-[22px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Account Info</h2>
+        <p className="text-sm text-[#4b535b] dark:text-[#9aa4a8]">Manage your personal details and secure your login credentials.</p>
       </section>
 
-      <div className="grid gap-6 py-4 border-t border-gray-200 lg:grid-cols-2">
+      <div className="grid gap-6 py-4 border-t border-[#e4e7ea] dark:border-white/10 lg:grid-cols-2">
         <div>
-          <h3 className="text-lg font-semibold text-[#10141a]">Profile Picture</h3>
-          <p className="text-sm text-[#4f4f4f]">Upload a photo so your team can recognize you.</p>
+          <h3 className="text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">Profile Picture</h3>
+          <p className="text-sm text-[#4b535b] dark:text-[#9aa4a8]">Upload a photo so your team can recognize you.</p>
         </div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
           {displayImage ? (
             <img
               src={displayImage}
               alt="Profile"
-              className="object-cover rounded-full w-14 h-14 ring-2 ring-offset-2 ring-gray-200"
+              className="object-cover rounded-full w-14 h-14 ring-2 ring-offset-2 ring-[#dcdfe2] dark:ring-white/15"
             />
           ) : (
-            <div className="flex items-center justify-center bg-gray-100 border border-gray-200 rounded-full w-14 h-14 ring-2 ring-offset-2 ring-gray-300">
-              <User className="w-6 h-6 text-gray-400" />
+            <div className="flex items-center justify-center bg-[#f4f5f6] dark:bg-white/5 border border-[#e4e7ea] dark:border-white/10 rounded-full w-14 h-14 ring-2 ring-offset-2 ring-[#dcdfe2] dark:ring-white/15">
+              <User className="w-6 h-6 text-[#5b636b] dark:text-[#9aa4a8]" />
             </div>
           )}
           <div className="flex flex-col items-start gap-3 lg:flex-row lg:items-center">
-            <label className="bg-[#00b3ad] hover:bg-[#00a39f] text-white font-medium px-5 py-2 rounded-full transition cursor-pointer disabled:opacity-60">
+            <label className="bg-[#003839] dark:bg-[#0f7e7d] hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] text-white font-medium px-5 py-2 rounded-full transition cursor-pointer disabled:opacity-60">
               {saving ? "Uploading..." : displayImage ? "Change Image" : "Upload Image"}
               <input
                 type="file"
@@ -298,52 +288,52 @@ function AccountSettingsPanel() {
                   setImageFile(null);
                 }}
                 disabled={saving}
-                className="text-sm text-red-600 hover:underline"
+                className="text-sm text-[#b42318] dark:text-[#f8a1a1] hover:underline"
               >
                 Remove
               </button>
             )}
-            <p className="text-sm text-[#4f4f4f]">JPG/PNG, max 2MB</p>
+            <p className="text-sm text-[#4b535b] dark:text-[#9aa4a8]">JPG/PNG, max 2MB</p>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-6 py-4 border-t border-gray-200 lg:grid-cols-2">
+      <div className="grid gap-6 py-4 border-t border-[#e4e7ea] dark:border-white/10 lg:grid-cols-2">
         <div>
-          <h3 className="text-lg font-semibold text-[#10141a]">Full Name</h3>
-          <p className="text-sm text-[#4f4f4f]">This name will appear in your profile.</p>
+          <h3 className="text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">Full Name</h3>
+          <p className="text-sm text-[#4b535b] dark:text-[#9aa4a8]">This name will appear in your profile.</p>
         </div>
         <Input
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           placeholder="Enter full name"
           disabled={saving}
-          className="bg-white"
+          className="bg-white dark:bg-[#1b232b]"
         />
       </div>
 
-      <div className="grid gap-6 py-4 border-t border-gray-200 lg:grid-cols-2">
+      <div className="grid gap-6 py-4 border-t border-[#e4e7ea] dark:border-white/10 lg:grid-cols-2">
         <div>
-          <h3 className="text-lg font-semibold text-[#10141a]">Email</h3>
-          <p className="text-sm text-[#4f4f4f]">Used for login and receiving notifications.</p>
+          <h3 className="text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">Email</h3>
+          <p className="text-sm text-[#4b535b] dark:text-[#9aa4a8]">Used for login and receiving notifications.</p>
         </div>
-        <Input value={email} disabled readOnly className="text-gray-600 bg-gray-100" />
+        <Input value={email} disabled readOnly className="text-[#4b535b] dark:text-[#9aa4a8] bg-[#f4f5f6] dark:bg-white/5" />
       </div>
 
-      <div className="grid gap-6 py-4 border-t border-gray-200 lg:grid-cols-2">
+      <div className="grid gap-6 py-4 border-t border-[#e4e7ea] dark:border-white/10 lg:grid-cols-2">
         <div>
-          <div className="flex items-center gap-2 text-lg font-semibold text-[#10141a]">
-            <MapPin className="w-5 h-5 text-[#00b3ad]" />
+          <div className="flex items-center gap-2 text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+            <MapPin className="w-5 h-5 text-[#007679] dark:text-[#7fd3d3]" />
             <span>Location Access</span>
           </div>
-          <p className="text-sm text-[#4f4f4f]">The device will use GPS in the background</p>
+          <p className="text-sm text-[#4b535b] dark:text-[#9aa4a8]">The device will use GPS in the background</p>
           {locationStatus && (
             <p className={`mt-2 text-sm ${
               locationStatus.tone === "success"
-                ? "text-emerald-700"
+                ? "text-[#1a7f37] dark:text-[#7ee2a8]"
                 : locationStatus.tone === "error"
-                ? "text-red-700"
-                : "text-[#4f4f4f]"
+                ? "text-[#b42318] dark:text-[#f8a1a1]"
+                : "text-[#4b535b] dark:text-[#9aa4a8]"
             }`}>
               {locationStatus.message}
             </p>
@@ -359,13 +349,13 @@ function AccountSettingsPanel() {
         </div>
       </div>
 
-      <div className="grid gap-6 px-6 pt-6 pb-6 -mx-6 border-t-2 border-red-200 bg-red-50/40 lg:grid-cols-2 rounded-2xl">
+      <div className="grid gap-6 px-6 pt-6 pb-6 -mx-6 border-t-2 border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1]/60 dark:bg-[#ff6b5e]/5 lg:grid-cols-2 rounded-2xl">
         <div>
-          <h3 className="flex items-center gap-2 text-lg font-semibold text-red-700">
+          <h3 className="flex items-center gap-2 text-lg font-semibold text-[#b42318] dark:text-[#f8a1a1]">
             <AlertCircle className="w-5 h-5" />
             Delete My Account
           </h3>
-          <p className="text-sm text-[#4f4f4f] mt-2">Permanently delete the account.</p>
+          <p className="text-sm text-[#4b535b] dark:text-[#9aa4a8] mt-2">Permanently delete the account.</p>
         </div>
         <div className="flex items-start justify-end">
           <Button
@@ -373,20 +363,20 @@ function AccountSettingsPanel() {
             variant="destructive"
             onClick={() => setShowDeleteConfirm(true)}
             disabled={deleting}
-            className="flex items-center gap-2 rounded-full bg-[#d93c24] hover:bg-[#c52d16]"
+            className="flex items-center gap-2 rounded-full bg-[#b42318] dark:bg-[#d93a2f] hover:bg-[#9a1d14] dark:hover:bg-[#c2322a]"
           >
             {deleting ? "Deleting..." : "Delete Account"}
           </Button>
         </div>
       </div>
 
-      <div className="flex flex-col justify-end gap-3 pt-6 border-t border-gray-200 lg:flex-row">
+      <div className="flex flex-col justify-end gap-3 pt-6 border-t border-[#e4e7ea] dark:border-white/10 lg:flex-row">
         <Button
           type="button"
           variant="outline"
           onClick={handleCancel}
           disabled={saving || !hasChanges}
-          className="rounded-full border-[#00b3ad] text-[#00b3ad] hover:bg-[#00b3ad]/10"
+          className="rounded-full border-[#007679] dark:border-[#7fd3d3] text-[#007679] dark:text-[#7fd3d3] hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20"
         >
           Cancel
         </Button>
@@ -394,7 +384,7 @@ function AccountSettingsPanel() {
           type="button"
           onClick={handleSave}
           disabled={saving || !hasChanges}
-          className="rounded-full bg-[#00b3ad] text-white hover:bg-[#00a39f] disabled:opacity-60"
+          className="rounded-full bg-[#003839] dark:bg-[#0f7e7d] text-white hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] disabled:opacity-60"
         >
           {saving ? (
             <span className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from "react-router";
+import { FileText } from "lucide-react";
 import NotesReviewWorkspace from "@/pages/shared/notes/NotesReviewWorkspace";
 import ShiftManagementHeader from "@/pages/super-admin/shift-management/ShiftManagementHeader";
 import {
@@ -26,6 +27,8 @@ export default function SuperAdminNotesPage() {
     <div className="space-y-5 pb-6">
       <ShiftManagementHeader
         title="Notes"
+        description="Review notes across the agencies you can operate in."
+        icon={FileText}
         feature="notes"
         dateRange={workspace}
         selectedAgencyIds={workspace.agencyId ? [workspace.agencyId] : []}

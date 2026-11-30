@@ -1,4 +1,6 @@
 import React, {useState} from "react";
+import {ChartGantt} from "lucide-react";
+import {AgencyPageHeader} from "@/components/agency/AgencyShell";
 import {Label} from "@/components/ui/label";
 import {cn} from "@/lib/utils";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
@@ -132,18 +134,18 @@ export default function GenerateReport() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-200px)]">
-      <div className="mb-8">
-        <h1 className="text-[40px] font-bold leading-[1.4] text-[#10141a]">
-          Report
-        </h1>
-      </div>
-      <div className={"mt-8"}>
-        <h1 className={"font-semibold"}>Generate Report</h1>
-        <div className={"mt-3 space-y-8"}>
+    <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
+      <AgencyPageHeader
+        icon={ChartGantt}
+        title="Reports"
+        description="Choose a report and a time period to generate it."
+      />
+      <div className="rounded-[16px] border border-[#e4e7ea] bg-white p-5 dark:border-white/10 dark:bg-[#1b232b]">
+        <h2 className="text-[18px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Generate report</h2>
+        <div className={"mt-4 space-y-8"}>
           <div className={"max-w-[70%] flex items-center gap-3"}>
             <div className={"w-[50%]"}>
-              <Label htmlFor="reportType" className="mb-2 text-[14px] font-medium text-[#10141a]">
+              <Label htmlFor="reportType" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                 Select Report
               </Label>
               <Select
@@ -169,7 +171,7 @@ export default function GenerateReport() {
               </Select>
             </div>
             {formData.reportType === "notes" && <div className={"w-[50%]"}>
-                <Label htmlFor="reportType" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                <Label htmlFor="reportType" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                     Select Note
                 </Label>
                 <Select
@@ -195,10 +197,10 @@ export default function GenerateReport() {
                     key={reportType.id}
                     type="button"
                     onClick={() => handleChange("status", reportType.id)}
-                    className={`px-6 py-2 rounded text-[14px] font-medium transition-colors ${
+                    className={`h-10 cursor-pointer rounded-[10px] px-5 text-[14px] font-medium transition-colors ${
                       reportType.id === formData.status
-                        ? "bg-[#00b4b8] text-white"
-                        : "bg-transparent border border-[#808081] text-[#10141a] hover:bg-[#d0d0d0]"
+                        ? "bg-[#003839] dark:bg-[#0f7e7d] text-white"
+                        : "bg-transparent border border-[#dcdfe2] dark:border-white/15 text-[#10141a] dark:text-[#f4f6f7] hover:bg-[#e4e7ea] dark:hover:bg-white/10"
                     }`}
                   >
                     {reportType.label}
@@ -208,10 +210,10 @@ export default function GenerateReport() {
             </div>
           </div>
           <div className={"max-w-[70%]"}>
-            <h4 className={"font-semibold mb-4"}>Time Period</h4>
+            <h3 className="mb-4 text-[15px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Time period</h3>
             <div className={"flex items-center gap-3"}>
               <div>
-                <Label htmlFor="reportType" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                <Label htmlFor="reportType" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                   From
                 </Label>
                 <CustomDatePicker
@@ -219,12 +221,12 @@ export default function GenerateReport() {
                   placeholder={"Select date"}
                   setDate={(e) => handleChange("startDate", e?.toISOString()?.slice(0, 10) ?? "")}
                   className={cn(
-                    "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
+                    "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
                   )}
                 />
               </div>
               <div>
-                <Label htmlFor="reportType" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                <Label htmlFor="reportType" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                   To
                 </Label>
                 <CustomDatePicker
@@ -232,7 +234,7 @@ export default function GenerateReport() {
                   placeholder={"Select date"}
                   setDate={(e) => handleChange("endDate", e?.toISOString()?.slice(0, 10) ?? "")}
                   className={cn(
-                    "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
+                    "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
                   )}
                 />
               </div>
@@ -240,8 +242,8 @@ export default function GenerateReport() {
                 <Button
                   onClick={() => handleChange("isLifetime", !formData.isLifetime)}
                   className={cn(
-                    "px-6 py-2 rounded text-[14px] hover:text-white hover:border-[#00b4b8] font-medium transition-colors bg-transparent border border-[#808081] text-[#10141a]",
-                    formData.isLifetime && "bg-[#00b4b8] text-white border-none"
+                    "h-10 rounded-[10px] px-5 text-[14px] hover:text-white hover:border-[#007679] dark:hover:border-[#7fd3d3] font-medium transition-colors bg-transparent border border-[#dcdfe2] dark:border-white/15 text-[#10141a] dark:text-[#f4f6f7]",
+                    formData.isLifetime && "bg-[#003839] dark:bg-[#0f7e7d] text-white border-none"
                   )}
                 >
                   Lifetime
@@ -252,11 +254,11 @@ export default function GenerateReport() {
         </div>
       </div>
 
-      <div className={"mt-8"}>
+      <div>
         <Button
           onClick={handleGenerateReport}
           disabled={!formData.reportType}
-          className={"px-8 py-2 rounded-lg text-[14px] font-medium transition-colors bg-[#2b82ff] text-white hover:bg-[#1e6fd9]"}
+          className={"h-10 rounded-[10px] px-6 text-[14px] font-semibold transition-colors bg-[#003839] text-white hover:bg-[#0b4c4d] dark:bg-[#0f7e7d] dark:hover:bg-[#13908f]"}
         >
           Generate
         </Button>

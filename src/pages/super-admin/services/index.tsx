@@ -1,6 +1,9 @@
 import React, { useState, useMemo, useCallback } from "react";
-import { Plus, Search, ChevronLeft, ChevronRight, Briefcase } from "lucide-react";
+import { Plus, Search, Briefcase } from "lucide-react";
+import { AgencyPagination, agencyPrimaryButton, agencyRowLink, agencyTh, agencyTheadRow, agencyTr } from "@/components/agency/AgencyListKit";
+import { AgencyPageHeader } from "@/components/agency/AgencyShell";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { ConfirmDialog, ConfirmDialogContent } from "@/components/ui/confirm-dialog";
 import {
   useListServicesQuery,
@@ -132,14 +135,6 @@ export default function ServicesManagementPage() {
     setCurrentPage(1);
   }, []);
 
-  const handlePrevPage = useCallback(() => {
-    setCurrentPage((p) => Math.max(1, p - 1));
-  }, []);
-
-  const handleNextPage = useCallback(() => {
-    setCurrentPage((p) => Math.min(totalPages, p + 1));
-  }, [totalPages]);
-
   const handleSaveService = useCallback(
     async (payload: CreateServiceRequest) => {
       if (modalMode === "create") {
@@ -158,45 +153,41 @@ export default function ServicesManagementPage() {
 
   return (
     <div className="min-h-[calc(100vh-200px)]">
-      {/* Page Header */}
-      <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-[28px] sm:text-[32px] lg:text-[40px] font-bold leading-[1.4] text-[#10141a]">
-          Services
-        </h1>
-        <button
-          onClick={handleAddService}
-          disabled={isBusy}
-          className="flex items-center gap-[13px] px-[16px] py-[12px] rounded-[60px] bg-[#00b4b8] backdrop-blur-[22px] hover:bg-[#009da1] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <Plus className="w-5 h-5 text-white" />
-          <span className="text-[14px] font-semibold leading-[1.4] text-white">
-            Add Service
-          </span>
-        </button>
-      </div>
+      <AgencyPageHeader
+        icon={Briefcase}
+        title="Services"
+        description="Services that can be assigned to clients for billing and reporting."
+        className="mb-6"
+        actions={
+          <button type="button" onClick={handleAddService} disabled={isBusy} className={agencyPrimaryButton}>
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            Add service
+          </button>
+        }
+      />
 
       {/* Main Card */}
-      <div className="relative overflow-hidden rounded-[20px] sm:rounded-[30px] border border-[rgba(255,255,255,0.3)] backdrop-blur bg-[rgba(255,255,255,0.3)]">
+      <div className="relative overflow-hidden rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b]">
         <div className="relative p-4 sm:p-[19px]">
           {/* Section Header */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-[35px] gap-4">
+          <div className="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="flex flex-col gap-[4px]">
-              <h2 className="text-[18px] sm:text-[20px] font-medium leading-[1.6] text-[#10141a]">
+              <h2 className="text-[18px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                 Service catalog
               </h2>
-              <p className="text-[14px] font-medium leading-[1.4] text-[#808081]">
-                Manage services that can be assigned to clients for billing and reporting.
+              <p className="text-[13px] text-[#4b535b] dark:text-[#9aa4a8]">
+                Filter by program and type, or search by name or code.
               </p>
             </div>
 
             {/* Search Bar */}
-            <div className="relative flex items-center gap-[10px] bg-[rgba(255,255,255,0.5)] border border-[rgba(255,255,255,0.3)] rounded-[60px] pl-[12px] pr-[16px] py-[10px] h-[36px] w-full sm:w-[320px] backdrop-blur overflow-hidden">
-              <Search className="w-5 h-5 text-[#808081] shrink-0" />
+            <div className="relative flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-[10px] border border-[#dcdfe2] bg-white pl-3.5 pr-4 focus-within:border-[#007679] focus-within:ring-2 focus-within:ring-[#007679]/15 dark:border-white/15 dark:bg-[#151c22] sm:w-[320px]">
+              <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-[#6b737a]" />
               <Input
                 value={searchQuery}
                 onChange={handleSearchChange}
                 placeholder="Search by name, code, or type"
-                className="h-[20px] border-0 bg-transparent px-0 py-0 text-[12px] font-medium leading-[1.4] text-[#10141a] placeholder:text-[#808081] shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                className="h-[20px] border-0 bg-transparent px-0 py-0 text-[14px] leading-[1.4] text-[#10141a] dark:text-[#f4f6f7] placeholder:text-[#5b636b] dark:placeholder:text-[#9aa4a8] shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
               />
             </div>
           </div>
@@ -205,13 +196,16 @@ export default function ServicesManagementPage() {
           <div className="flex flex-wrap items-center gap-2 mb-4">
             {(["all", "ddd", "hha", "sc"] as const).map((program) => (
               <button
+                type="button"
                 key={program}
                 onClick={() => handleProgramFilter(program)}
-                className={`backdrop-blur-[22px] flex items-center justify-center px-4 py-[9px] rounded-[60px] font-semibold text-[14px] leading-[1.4] transition-colors ${
+                aria-pressed={programFilter === program}
+                className={cn(
+                  "inline-flex h-9 cursor-pointer items-center justify-center rounded-[10px] px-3.5 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679]",
                   programFilter === program
-                    ? "bg-[#00b4b8] text-white"
-                    : "border border-[#808081] text-[#808081] font-medium"
-                }`}
+                    ? "bg-[#003839] font-medium text-white dark:bg-[#0f7e7d]"
+                    : "border border-[#dcdfe2] text-[#4b535b] hover:bg-[#f4f6f7] dark:border-white/15 dark:text-[#9aa4a8] dark:hover:bg-white/5",
+                )}
               >
                 {program === "all" ? "All programs" : program.toUpperCase()}
               </button>
@@ -221,24 +215,30 @@ export default function ServicesManagementPage() {
           {/* Type Filter Pills */}
           <div className="flex flex-wrap items-center gap-2 mb-6">
             <button
+              type="button"
               onClick={() => handleTypeFilter("all")}
-              className={`backdrop-blur-[22px] flex items-center justify-center px-4 py-[9px] rounded-[60px] font-semibold text-[14px] leading-[1.4] transition-colors ${
+              aria-pressed={typeFilter === "all"}
+              className={cn(
+                "inline-flex h-9 cursor-pointer items-center justify-center rounded-[10px] px-3.5 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679]",
                 typeFilter === "all"
-                  ? "bg-[#00b4b8] text-white"
-                  : "border border-[#808081] text-[#808081] font-medium"
-              }`}
+                  ? "bg-[#003839] font-medium text-white dark:bg-[#0f7e7d]"
+                  : "border border-[#dcdfe2] text-[#4b535b] hover:bg-[#f4f6f7] dark:border-white/15 dark:text-[#9aa4a8] dark:hover:bg-white/5",
+              )}
             >
               All
             </button>
             {uniqueTypes.map((t) => (
               <button
+                type="button"
                 key={t}
                 onClick={() => handleTypeFilter(t)}
-                className={`backdrop-blur-[22px] flex items-center justify-center px-4 py-[9px] rounded-[60px] font-semibold text-[14px] leading-[1.4] transition-colors ${
+                aria-pressed={typeFilter === t}
+                className={cn(
+                  "inline-flex h-9 cursor-pointer items-center justify-center rounded-[10px] px-3.5 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679]",
                   typeFilter === t
-                    ? "bg-[#00b4b8] text-white"
-                    : "border border-[#808081] text-[#808081] font-medium"
-                }`}
+                    ? "bg-[#003839] font-medium text-white dark:bg-[#0f7e7d]"
+                    : "border border-[#dcdfe2] text-[#4b535b] hover:bg-[#f4f6f7] dark:border-white/15 dark:text-[#9aa4a8] dark:hover:bg-white/5",
+                )}
               >
                 {t}
               </button>
@@ -248,18 +248,19 @@ export default function ServicesManagementPage() {
           {/* Loading State */}
           {isLoading && (
             <div className="py-12 text-center">
-              <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-[#00b4b8] border-r-transparent" />
-              <p className="mt-4 text-sm text-[#808081]">Loading services...</p>
+              <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-[#007679] dark:border-[#7fd3d3] border-r-transparent" />
+              <p className="mt-4 text-sm text-[#5b636b] dark:text-[#9aa4a8]">Loading services...</p>
             </div>
           )}
 
           {/* Error State */}
           {!isLoading && isError && (
             <div className="py-12 text-center">
-              <p className="text-red-500 mb-4">Failed to load services. Please try again.</p>
+              <p className="text-[#b42318] dark:text-[#f8a1a1] mb-4">Failed to load services. Please try again.</p>
               <button
+                type="button"
                 onClick={() => refetch()}
-                className="px-4 py-2 bg-[#00b4b8] text-white rounded-lg hover:bg-[#009da1] transition-colors"
+                className="px-4 py-2 bg-[#003839] dark:bg-[#0f7e7d] text-white rounded-lg hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] transition-colors"
               >
                 Retry
               </button>
@@ -271,8 +272,8 @@ export default function ServicesManagementPage() {
             <div className="overflow-x-auto">
               {paginatedServices.length === 0 ? (
                 <div className="py-12 text-center">
-                  <Briefcase className="w-16 h-16 text-[#808081] mx-auto mb-4" />
-                  <p className="text-[14px] font-medium text-[#808081]">
+                  <Briefcase className="w-16 h-16 text-[#5b636b] dark:text-[#9aa4a8] mx-auto mb-4" />
+                  <p className="text-[14px] font-medium text-[#5b636b] dark:text-[#9aa4a8]">
                     {searchQuery || typeFilter !== "all" || programFilter !== "all"
                       ? "No services match your filters."
                       : "No services yet. Add your first service to get started."}
@@ -281,20 +282,20 @@ export default function ServicesManagementPage() {
               ) : (
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-[rgba(0,0,0,0.05)]">
-                      <th className="text-left px-4 py-3 text-[14px] font-semibold leading-[1.4] text-[#808081]">
+                    <tr className={agencyTheadRow}>
+                      <th scope="col" className={agencyTh}>
                         Name
                       </th>
-                      <th className="text-left px-4 py-3 text-[14px] font-semibold leading-[1.4] text-[#808081]">
+                      <th scope="col" className={agencyTh}>
                         Code
                       </th>
-                      <th className="text-left px-4 py-3 text-[14px] font-semibold leading-[1.4] text-[#808081]">
+                      <th scope="col" className={agencyTh}>
                         Program
                       </th>
-                      <th className="text-left px-4 py-3 text-[14px] font-semibold leading-[1.4] text-[#808081]">
+                      <th scope="col" className={agencyTh}>
                         Type
                       </th>
-                      <th className="text-right px-4 py-3 text-[14px] font-semibold leading-[1.4] text-[#808081]">
+                      <th scope="col" className={cn(agencyTh, "text-right")}>
                         Actions
                       </th>
                     </tr>
@@ -303,47 +304,40 @@ export default function ServicesManagementPage() {
                     {paginatedServices.map((service) => (
                       <tr
                         key={service.id}
-                        className="border-b border-[rgba(0,0,0,0.05)] hover:bg-white/30 transition-colors"
+                        className={agencyTr}
                       >
-                        <td className="px-4 py-4">
-                          <p className="text-[16px] font-semibold leading-[1.6] text-[#10141a]">
+                        <td className="px-4 py-3">
+                          <p className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             {service.name}
                           </p>
                         </td>
-                        <td className="px-4 py-4">
-                          <p className="text-[14px] font-medium leading-[1.4] text-[#10141a]">
+                        <td className="px-4 py-3">
+                          <p className="text-[14px] text-[#10141a] dark:text-[#e6eaec]">
                             {service.code}
                           </p>
                         </td>
-                        <td className="px-4 py-4">
-                          <span className="inline-flex rounded-full bg-[#e6fafa] px-3 py-1 text-[12px] font-semibold uppercase text-[#007f83]">
+                        <td className="px-4 py-3">
+                          <span className="inline-flex h-6 items-center rounded-[6px] bg-[#e0f3f3] px-2 text-[12px] font-medium text-[#005c5e] dark:bg-[#0f7e7d]/20 dark:text-[#7fd3d3]">
                             {(service.program ?? "ddd").toUpperCase()}
                           </span>
                         </td>
-                        <td className="px-4 py-4">
-                          <p className="text-[14px] font-medium leading-[1.4] text-[#10141a]">
+                        <td className="px-4 py-3">
+                          <p className="text-[14px] text-[#10141a] dark:text-[#e6eaec]">
                             {service.type}
                           </p>
                         </td>
-                        <td className="px-4 py-4">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => handleDeleteService(service)}
-                              disabled={isBusy}
-                              className="flex items-center justify-center px-[10px] py-[10px] rounded-[60px] bg-[rgba(175,33,14,0.05)] border-[0.5px] border-[#d53411] hover:bg-[rgba(175,33,14,0.1)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              <span className="text-[12px] font-semibold leading-[normal] text-[#d53411] text-center">
-                                Delete
-                              </span>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-4">
+                            <button type="button" onClick={() => handleEditService(service)} disabled={isBusy} className={agencyRowLink}>
+                              Edit
                             </button>
                             <button
-                              onClick={() => handleEditService(service)}
+                              type="button"
+                              onClick={() => handleDeleteService(service)}
                               disabled={isBusy}
-                              className="flex items-center justify-center px-[10px] py-[10px] rounded-[60px] bg-[rgba(178,178,179,0.1)] border-[0.5px] border-[#b2b2b3] hover:bg-[rgba(178,178,179,0.2)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                              className={cn(agencyRowLink, "text-[#b42318] hover:text-[#9a1d14] dark:text-[#f8a1a1]")}
                             >
-                              <span className="text-[12px] font-semibold leading-[normal] text-[#565656] text-center">
-                                Edit
-                              </span>
+                              Delete
                             </button>
                           </div>
                         </td>
@@ -355,29 +349,14 @@ export default function ServicesManagementPage() {
             </div>
           )}
 
-          {/* Pagination */}
           {!isLoading && !isError && paginatedServices.length > 0 && (
-            <div className="mt-6 sm:mt-[30px] flex items-center justify-center gap-2">
-              <span className="text-[14px] sm:text-[16px] font-medium leading-[1.6] text-[#10141a]">
-                {currentPage}
-                <span className="text-[12px] sm:text-[14px] text-[#808081]">/{totalPages}</span>
-              </span>
-              <button
-                onClick={handlePrevPage}
-                disabled={currentPage <= 1}
-                className="backdrop-blur-[2.909px] bg-[rgba(255,255,255,0.5)] border border-[rgba(255,255,255,0.3)] rounded-[145.455px] p-[6px] disabled:opacity-50 hover:bg-white/70 transition-colors cursor-pointer touch-manipulation"
-                aria-label="Previous page"
-              >
-                <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#10141a]" />
-              </button>
-              <button
-                onClick={handleNextPage}
-                disabled={currentPage >= totalPages}
-                className="backdrop-blur-[2.909px] bg-[rgba(255,255,255,0.5)] border border-[rgba(255,255,255,0.3)] rounded-[145.455px] p-[6px] disabled:opacity-50 hover:bg-white/70 transition-colors cursor-pointer touch-manipulation"
-                aria-label="Next page"
-              >
-                <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#10141a]" />
-              </button>
+            <div className="-mx-4 -mb-4 mt-2 sm:-mx-[19px] sm:-mb-[19px]">
+              <AgencyPagination
+                summary={`Showing ${paginatedServices.length} of ${filteredServices.length} service${filteredServices.length === 1 ? "" : "s"}`}
+                page={currentPage}
+                pages={totalPages}
+                onPage={setCurrentPage}
+              />
             </div>
           )}
         </div>

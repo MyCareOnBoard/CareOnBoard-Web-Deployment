@@ -47,7 +47,7 @@ export function GlobalNotesTotalsView({
   return (
     <div className="mt-6">
       <div className="mb-4 flex items-center gap-3">
-        <Button type="button" variant="ghost" className="h-10 rounded-xl bg-white/60" onClick={onBack}>
+        <Button type="button" variant="ghost" className="h-10 rounded-xl bg-white dark:bg-[#1b232b]" onClick={onBack}>
           <ChevronLeft className="size-5" />
           Back
         </Button>
@@ -55,7 +55,7 @@ export function GlobalNotesTotalsView({
         <AudiencePills value={audience} onChange={onAudienceChange} />
       </div>
 
-      <div className="rounded-3xl bg-white/55 p-6">
+      <div className="rounded-[16px] bg-white dark:bg-[#1b232b] p-6">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="text-lg font-semibold text-foreground">{metricTitle}</div>
@@ -70,12 +70,12 @@ export function GlobalNotesTotalsView({
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search"
-              className="rounded-3xl border-none bg-white/60 pl-11 focus:ring-[#00b4b8]"
+              className="rounded-[16px] border-none bg-white dark:bg-[#1b232b] pl-11 focus:ring-[#007679]"
             />
           </div>
         </div>
 
-        <div className="mt-5 overflow-hidden rounded-2xl bg-[#f7fafa]">
+        <div className="mt-5 overflow-hidden rounded-2xl bg-[#f4f5f6] dark:bg-white/5">
           <div className="grid grid-cols-[260px_120px_170px_170px_120px_140px] gap-2 px-5 py-4 text-xs font-semibold text-muted-foreground">
             <div>{audience === "agencies" ? "Agency" : "User"}</div>
             <div>Total Notes</div>
@@ -107,7 +107,7 @@ export function GlobalNotesTotalsView({
                       className="h-full w-full rounded-xl object-cover"
                     />
                   ) : null}
-                  <AvatarFallback className="rounded-xl bg-primary/10 text-xs font-semibold text-[#00b4b8]">
+                  <AvatarFallback className="rounded-xl bg-primary/10 text-xs font-semibold text-[#007679] dark:text-[#7fd3d3]">
                     {getInitials(row.name)}
                   </AvatarFallback>
                 </Avatar>
@@ -122,7 +122,7 @@ export function GlobalNotesTotalsView({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-9 rounded-xl bg-gray-100 px-3 text-xs text-muted-foreground border-gray-400"
+                  className="h-9 rounded-xl bg-[#f4f5f6] dark:bg-white/5 px-3 text-xs text-muted-foreground border-[#dcdfe2] dark:border-white/15"
                   onClick={() => onViewDetails?.(row)}
                 >
                   View Details

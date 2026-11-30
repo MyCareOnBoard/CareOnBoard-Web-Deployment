@@ -115,7 +115,7 @@ export function ClaimDetailBody({ detail, error, loading }: { detail?: BillingCl
   if (loading) return <DialogDescription>Loading the selected agency claim...</DialogDescription>;
   if (error) return <DialogDescription>{error}</DialogDescription>;
   if (!detail) return null;
-  return <div className="space-y-2 text-sm text-[#20282a]">
+  return <div className="space-y-2 text-sm text-[#10141a] dark:text-[#f4f6f7]">
     <DialogDescription>{detail.claimNumber} · {detail.clientName ?? "Unknown client"}</DialogDescription>
     <p>Service: {detail.serviceCode}</p>
     <p>Date: {detail.serviceDate ?? detail.weekRange ?? "Unavailable"}</p>
@@ -127,7 +127,7 @@ export function InvoiceDetailBody({ detail, error, loading }: { detail?: OutOfPo
   if (loading) return <DialogDescription>Loading the selected agency invoice...</DialogDescription>;
   if (error) return <DialogDescription>{error}</DialogDescription>;
   if (!detail) return null;
-  return <div className="space-y-2 text-sm text-[#20282a]">
+  return <div className="space-y-2 text-sm text-[#10141a] dark:text-[#f4f6f7]">
     <DialogDescription>{detail.invoice.payerName} · {detail.invoice.clientName}</DialogDescription>
     {detail.invoice.lines.map((line) => <p key={`${line.description}:${line.amount}`}>{line.description} · {line.amount}</p>)}
     <p className="font-semibold">Total {detail.invoice.totalLabel}</p>
@@ -331,12 +331,12 @@ export default function NetworkClaims() {
     <ClaimsWorkspaceTabs activeTab={tab === "ready" ? "shifts" : "saved"} onTabChange={(next) => setTab(next === "shifts" ? "ready" : "saved")} />
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
       <label className="sr-only" htmlFor="network-claims-client">Find a client</label>
-      <input id="network-claims-client" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search authorized clients" className="h-11 w-full rounded-md border border-[#e5e5e6] bg-white px-3 text-sm sm:max-w-xs" />
+      <input id="network-claims-client" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search authorized clients" className="h-11 w-full rounded-md border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] px-3 text-sm sm:max-w-xs" />
       {client ? <Button type="button" variant="outline" className="min-h-11" onClick={() => { setClient(null); setSearch(""); }}>Clear client</Button> : null}
     </div>
-    {options.data?.length ? <div role="listbox" aria-label="Authorized clients" className="rounded-xl border border-[#e5e5e6] bg-white p-2">
-      {options.data.map((option) => <button key={`${option.agencyId}:${option.id}`} type="button" role="option" className="block min-h-11 w-full rounded-lg px-3 text-left text-sm hover:bg-[#eef4f5]" onClick={() => { setClient(option); setSearch(option.name); }}>
-        {option.name} <span className="text-[#687173]">· {option.agencyName}</span>
+    {options.data?.length ? <div role="listbox" aria-label="Authorized clients" className="rounded-xl border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-2">
+      {options.data.map((option) => <button key={`${option.agencyId}:${option.id}`} type="button" role="option" className="block min-h-11 w-full rounded-lg px-3 text-left text-sm hover:bg-[#f4f6f7] dark:hover:bg-white/5" onClick={() => { setClient(option); setSearch(option.name); }}>
+        {option.name} <span className="text-[#4b535b] dark:text-[#9aa4a8]">· {option.agencyName}</span>
       </button>)}
     </div> : null}
     {tab === "ready" ? <section aria-label="Ready to bill">
@@ -384,7 +384,7 @@ export default function NetworkClaims() {
     {cancelClaim ? <Suspense fallback={null}><CancelClaimDialog open claim={cancelClaim} onClose={() => setCancelClaim(null)} onConfirm={async () => { await cancelBillingClaim({ context: { agencyId: cancelClaim.agencyId }, claimId: cancelClaim.id }); invalidate(cancelClaim.agencyId); setCancelClaim(null); }} /></Suspense> : null}
     <Dialog open={Boolean(claimDetail)} onOpenChange={(open) => !open && setClaimDetail(null)}><DialogContent><DialogHeader><DialogTitle>Claim report</DialogTitle></DialogHeader><ClaimDetailBody detail={claimDetail?.detail} error={claimDetail?.error} loading={Boolean(claimDetail?.loading)} /></DialogContent></Dialog>
     <Dialog open={Boolean(invoiceDetail)} onOpenChange={(open) => !open && !cancellingInvoice && setInvoiceDetail(null)}><DialogContent><DialogHeader><DialogTitle>{invoiceDetail?.invoice.invoiceNumber ?? "Invoice"}</DialogTitle></DialogHeader><InvoiceDetailBody detail={invoiceDetail?.detail} error={invoiceDetail?.error} loading={Boolean(invoiceDetail?.loading)} />{invoiceDetail ? <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="min-h-11" disabled={cancellingInvoice} onClick={() => void sendOutOfPocketInvoice({ context: { agencyId: invoiceDetail.invoice.agencyId }, invoiceId: invoiceDetail.invoice.id }).then(() => invalidate(invoiceDetail.invoice.agencyId))}>Send invoice</Button><Button type="button" variant="outline" className="min-h-11" disabled={cancellingInvoice} onClick={() => requestInvoiceCancellation(invoiceDetail.invoice)}>Cancel invoice</Button></div> : null}</DialogContent></Dialog>
-    {invoiceCancelError ? <p role="alert" aria-live="polite" className="text-sm text-[#b42318]">{invoiceCancelError}</p> : null}
+    {invoiceCancelError ? <p role="alert" aria-live="polite" className="text-sm text-[#b42318] dark:text-[#f8a1a1]">{invoiceCancelError}</p> : null}
     <DeleteConfirmationModal
       isOpen={Boolean(cancelInvoice)}
       onClose={() => {
@@ -405,7 +405,7 @@ export default function NetworkClaims() {
           <DialogTitle>Generate bills</DialogTitle>
           <DialogDescription>{generating ? `Create bills for ${generating.claims.length} selected service line${generating.claims.length === 1 ? "" : "s"} at ${generating.claims[0]?.agencyName}.` : ""}</DialogDescription>
         </DialogHeader>
-        {generating?.failed.length ? <p role="alert" aria-live="polite" className="text-sm text-[#b42318]">{generating.completed.length ? "The completed billing leg will not be repeated. " : ""}Couldn&apos;t create {generating.failed.join(" and ")}. Retry the remaining leg.</p> : null}
+        {generating?.failed.length ? <p role="alert" aria-live="polite" className="text-sm text-[#b42318] dark:text-[#f8a1a1]">{generating.completed.length ? "The completed billing leg will not be repeated. " : ""}Couldn&apos;t create {generating.failed.join(" and ")}. Retry the remaining leg.</p> : null}
         {generating ? <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11" disabled={generating.submitting} onClick={() => setGenerating(null)}>Cancel</Button>
           <Button type="button" className="min-h-11" disabled={generating.submitting} onClick={() => void submitGenerate()}>{generating.submitting ? "Generating bills…" : generating.failed.length ? "Retry remaining bills" : "Generate bills"}</Button>

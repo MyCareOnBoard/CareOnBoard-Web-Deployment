@@ -84,7 +84,7 @@ describe("RolePermissionsFields", () => {
     ).toHaveAttribute("aria-pressed", "true");
     expect(
       screen.getByRole("button", { name: /platform administrator/i }),
-    ).toHaveClass("bg-[#dff7f5]");
+    ).toHaveClass("bg-[#e0f3f3]");
     expect(
       screen.getByRole("checkbox", { name: "Compliance Monitor" }),
     ).toBeChecked();

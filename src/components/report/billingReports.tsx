@@ -101,16 +101,17 @@ export default function BillingReport() {
     return (
         <div className="min-h-[calc(100vh-200px)]">
             {/* Header */}
-            <div className="mb-6 flex justify-between items-center">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#eceef0] pb-6 dark:border-white/10">
                 <div className="flex items-center gap-4">
                     <Button
                         onClick={() => navigate(Routes.agency.reports.index)}
                         variant="ghost"
-                        className="h-10 w-10 p-0 hover:bg-gray-100"
+                        aria-label="Back to reports"
+                        className="h-12 w-12 shrink-0 rounded-full border border-[#dcdfe2] p-0 text-[#10141a] hover:bg-[#f4f6f7] dark:border-white/15 dark:text-[#f4f6f7] dark:hover:bg-white/5"
                     >
                         <ArrowLeft className="h-5 w-5"/>
                     </Button>
-                    <h1 className="text-[40px] font-bold leading-[1.4] text-[#10141a]">
+                    <h1 className="text-[28px] font-medium leading-tight text-[#10141a] dark:text-[#f4f6f7]">
                         Report
                     </h1>
                 </div>
@@ -126,7 +127,7 @@ export default function BillingReport() {
                         setDate={(e) => handleDateSelect("endDate", e)}
                     />
                     <Button
-                        className="h-[44px] rounded-[8px] bg-[#00b4b8] text-white hover:bg-[#009ea1] px-6"
+                        className="h-10 rounded-[10px] bg-[#003839] dark:bg-[#0f7e7d] text-white hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] px-6"
                     >
                         Generate
                     </Button>
@@ -134,11 +135,11 @@ export default function BillingReport() {
             </div>
 
             {/* Billing Section */}
-            <div className="rounded-[20px] bg-[#FFFFFF4D] p-6 shadow-sm border border-[#e5e5e6]">
+            <div className="rounded-[16px] bg-white p-6 border border-[#e4e7ea] dark:border-white/10">
                 <div className={"flex items-center justify-between mb-6"}>
                     <div>
-                        <h2 className="text-[20px] font-medium text-[#10141a] mb-1">Billing Report</h2>
-                        <p className="text-[14px] text-[#808081]">
+                        <h2 className="text-[20px] font-medium text-[#10141a] dark:text-[#f4f6f7] mb-1">Billing Report</h2>
+                        <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8]">
                             Billing overview by client or staff
                         </p>
                     </div>
@@ -147,22 +148,22 @@ export default function BillingReport() {
                     <div className="flex gap-2 items-center">
                         <div className="relative w-[320px]">
                             <Search
-                                className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#808081] pointer-events-none z-10"/>
+                                className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-[#5b636b] dark:text-[#9aa4a8] pointer-events-none z-10"/>
                             <Input
                                 type="text"
                                 placeholder="Search by name or ID"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full pl-10 pr-4 h-[36px] rounded-[60px] bg-[rgba(255,255,255,0.5)] backdrop-blur-[8px] border border-[rgba(255,255,255,0.3)] focus-visible:ring-1 focus-visible:ring-[#00b4b8] focus-visible:ring-offset-0 text-[12px]"
+                                className="w-full pl-10 pr-4 h-[36px] rounded-[10px] bg-white dark:bg-[#1b232b] backdrop-blur-[8px] border border-[#e4e7ea] dark:border-white/10 focus-visible:ring-1 focus-visible:ring-[#007679] focus-visible:ring-offset-0 text-[12px]"
                             />
                         </div>
                         <Button
                             onClick={() => setActiveTab("dsp")}
                             className={`${
                                 activeTab === "dsp"
-                                    ? "bg-[#00b4b8] text-white"
-                                    : "bg-transparent border border-[#525253] text-[#525253]"
-                            } rounded-[60px] px-4 py-2 h-[36px] font-semibold text-[12px] hover:bg-[#00b4b8] hover:text-white transition-all duration-200`}
+                                    ? "bg-[#003839] dark:bg-[#0f7e7d] text-white"
+                                    : "bg-transparent border border-[#4b535b] dark:border-white/30 text-[#4b535b] dark:text-[#9aa4a8]"
+                            } rounded-[10px] px-4 py-2 h-[36px] font-semibold text-[12px] hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] hover:text-white transition-all duration-200`}
                         >
                             DSPs
                         </Button>
@@ -170,9 +171,9 @@ export default function BillingReport() {
                             onClick={() => setActiveTab("client")}
                             className={`${
                                 activeTab === "client"
-                                    ? "bg-[#00b4b8] text-white"
-                                    : "bg-transparent border border-[#525253] text-[#525253]"
-                            } rounded-[60px] px-4 py-2 h-[36px] font-medium text-[12px] hover:bg-[#00b4b8] hover:text-white transition-all duration-200`}
+                                    ? "bg-[#003839] dark:bg-[#0f7e7d] text-white"
+                                    : "bg-transparent border border-[#4b535b] dark:border-white/30 text-[#4b535b] dark:text-[#9aa4a8]"
+                            } rounded-[10px] px-4 py-2 h-[36px] font-medium text-[12px] hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] hover:text-white transition-all duration-200`}
                         >
                             Clients
                         </Button>
@@ -195,13 +196,13 @@ export default function BillingReport() {
                                     <Skeleton className="h-3 w-16" />
                                     <Skeleton className="h-4 w-20" />
                                 </div>
-                                <Skeleton className="h-8 w-24 rounded-[60px]" />
+                                <Skeleton className="h-8 w-24 rounded-[10px]" />
                             </div>
                         ))}
                     </div>
                 ) : servicesGroupedByRole.length === 0 ? (
                     <div className="text-center py-12">
-                        <p className="text-[16px] font-medium text-[#808081]">
+                        <p className="text-[16px] font-medium text-[#5b636b] dark:text-[#9aa4a8]">
                             No billing records for this period
                         </p>
                     </div>
@@ -219,21 +220,21 @@ export default function BillingReport() {
                             return (
                                 <div
                                     key={record.id}
-                                    className="flex justify-between rounded-lg hover:bg-[#f9fafb] transition-colors"
+                                    className="flex justify-between rounded-lg hover:bg-[#f4f6f7] dark:hover:bg-white/5 transition-colors"
                                 >
                                     {activeTab === "client" ? (
                                         <>
                                             {/* Client Info */}
                                             <div className="flex gap-4">
                                                 <div
-                                                    className="w-12 h-12 rounded-[8px] bg-linear-to-br from-[#00b4b8] to-[#0090a8] flex items-center justify-center text-white text-lg font-bold">
+                                                    className="w-12 h-12 rounded-[8px] bg-[#003839] dark:bg-[#0f7e7d] flex items-center justify-center text-white text-lg font-semibold">
                                                     {clientName.charAt(0)}
                                                 </div>
                                                 <div>
-                                                    <p className="text-[16px] font-semibold text-[#10141a]">
+                                                    <p className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                                                         {clientName}
                                                     </p>
-                                                    <p className="text-[14px] text-[#808081]">Client</p>
+                                                    <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8]">Client</p>
                                                 </div>
                                             </div>
 
@@ -242,14 +243,14 @@ export default function BillingReport() {
                                                 {record.employees?.map((employee) => (
                                                     <div className="flex items-center gap-4 h-[60px]" key={employee.id}>
                                                         <div
-                                                            className="w-12 h-12 rounded-[8px] bg-linear-to-br from-[#808081] to-[#6a6a6b] flex items-center justify-center text-white text-lg font-bold">
+                                                            className="w-12 h-12 rounded-[8px] bg-[#003839] dark:bg-[#0f7e7d] flex items-center justify-center text-white text-lg font-semibold">
                                                             {employee.fullName?.charAt(0) || 'D'}
                                                         </div>
                                                         <div>
-                                                            <p className="text-[16px] font-semibold text-[#10141a]">
+                                                            <p className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                                                                 {employee.fullName || 'Unknown DSP'}
                                                             </p>
-                                                            <p className="text-[14px] text-[#808081]">Staff</p>
+                                                            <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8]">Staff</p>
                                                         </div>
                                                     </div>
                                                 ))}
@@ -260,14 +261,14 @@ export default function BillingReport() {
                                             {/* DSP Info (First in DSP tab) */}
                                             <div className="flex gap-4">
                                                 <div
-                                                    className="w-12 h-12 rounded-[8px] bg-linear-to-br from-[#808081] to-[#6a6a6b] flex items-center justify-center text-white text-lg font-bold">
+                                                    className="w-12 h-12 rounded-[8px] bg-[#003839] dark:bg-[#0f7e7d] flex items-center justify-center text-white text-lg font-semibold">
                                                     {dspName.charAt(0)}
                                                 </div>
                                                 <div>
-                                                    <p className="text-[16px] font-semibold text-[#10141a]">
+                                                    <p className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                                                         {dspName}
                                                     </p>
-                                                    <p className="text-[14px] text-[#808081]">Staff</p>
+                                                    <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8]">Staff</p>
                                                 </div>
                                             </div>
 
@@ -282,14 +283,14 @@ export default function BillingReport() {
                                                         <div className="flex items-center gap-4 h-[60px]"
                                                              key={client.id}>
                                                             <div
-                                                                className="w-12 h-12 rounded-[8px] bg-linear-to-br from-[#00b4b8] to-[#0090a8] flex items-center justify-center text-white text-lg font-bold">
+                                                                className="w-12 h-12 rounded-[8px] bg-[#003839] dark:bg-[#0f7e7d] flex items-center justify-center text-white text-lg font-semibold">
                                                                 {clientDisplayName.charAt(0)}
                                                             </div>
                                                             <div>
-                                                                <p className="text-[16px] font-semibold text-[#10141a]">
+                                                                <p className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                                                                     {clientDisplayName}
                                                                 </p>
-                                                                <p className="text-[14px] text-[#808081]">Client</p>
+                                                                <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8]">Client</p>
                                                             </div>
                                                         </div>
                                                     );
@@ -323,8 +324,8 @@ export default function BillingReport() {
                                                 <div className="flex flex-col gap-4">
                                                     {groupedServiceRows.map(({ serviceCode, count }, idx) => (
                                                         <div key={`sc-${serviceCode}-${idx}`} className="flex flex-col justify-center h-[60px]">
-                                                            <p className="text-[14px] text-[#808081] mb-1">Service Code</p>
-                                                            <p className="text-[16px] font-medium text-[#10141a]">
+                                                            <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8] mb-1">Service Code</p>
+                                                            <p className="text-[16px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                                                                 {count > 1 ? `${serviceCode} × ${count}` : serviceCode}
                                                             </p>
                                                         </div>
@@ -334,8 +335,8 @@ export default function BillingReport() {
                                                 <div className="flex flex-col gap-4">
                                                     {groupedServiceRows.map(({ hours, count }, idx) => (
                                                         <div key={`hr-${hours}-${idx}`} className="flex flex-col justify-center h-[60px]">
-                                                            <p className="text-[14px] text-[#808081] mb-1">Hours</p>
-                                                            <p className="text-[16px] font-medium text-[#10141a]">
+                                                            <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8] mb-1">Hours</p>
+                                                            <p className="text-[16px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                                                                 {count > 1 ? `${(hours).toFixed(2)} × ${count}` : (hours).toFixed(2)}
                                                             </p>
                                                         </div>
@@ -372,8 +373,8 @@ export default function BillingReport() {
                                                     : (count > 1 ? `Rate × ${count}` : "Rate");
                                                 return (
                                                     <div key={`${serviceCode}-${rate}-${idx}`} className="flex flex-col justify-center h-[60px]">
-                                                        <p className="text-[14px] text-[#808081] mb-1">{rateLabel}</p>
-                                                        <p className="text-[16px] font-medium text-[#10141a]">
+                                                        <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8] mb-1">{rateLabel}</p>
+                                                        <p className="text-[16px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                                                             {formatCurrency(rate)}
                                                         </p>
                                                     </div>
@@ -391,7 +392,7 @@ export default function BillingReport() {
                                                         ? {client: record.client?.id}
                                                         : {employee: record.employee?.id}
                                                 )}
-                                                className="bg-[#B2B2B3] hover:bg-[#B2B2B3] text-white rounded-full px-6 py-2 h-auto font-medium transition-all duration-200"
+                                                className="bg-[#e4e7ea] dark:bg-white/20 hover:bg-[#e4e7ea] dark:hover:bg-white/20 text-white rounded-full px-6 py-2 h-auto font-medium transition-all duration-200"
                                             >
                                                 View claims
                                             </Button>
@@ -409,21 +410,21 @@ export default function BillingReport() {
                         <button
                             onClick={handlePreviousPage}
                             disabled={currentPage === 1}
-                            className="p-2 rounded-lg hover:bg-[#f0f0f0] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            className="p-2 rounded-lg hover:bg-[#f4f6f7] dark:hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                         >
-                            <ChevronLeft className="w-5 h-5 text-[#10141a]"/>
+                            <ChevronLeft className="w-5 h-5 text-[#10141a] dark:text-[#f4f6f7]"/>
                         </button>
 
-                        <span className="text-[14px] font-medium text-[#10141a]">
+                        <span className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
               {currentPage}
             </span>
 
                         <button
                             onClick={handleNextPage}
                             disabled={currentPage >= totalPages}
-                            className="p-2 rounded-lg hover:bg-[#f0f0f0] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            className="p-2 rounded-lg hover:bg-[#f4f6f7] dark:hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                         >
-                            <ChevronRight className="w-5 h-5 text-[#10141a]"/>
+                            <ChevronRight className="w-5 h-5 text-[#10141a] dark:text-[#f4f6f7]"/>
                         </button>
                     </div>
                 )}

@@ -567,7 +567,7 @@ describe("SuperAdminBillingWorkspace", () => {
     renderWorkspace("/super-admin/billing/financial-overview?agencyId=atlas", <BillingDomainProbe />);
 
     expect(await screen.findByLabelText("Billing domain agency")).toHaveTextContent("Atlas Care");
-    expect(screen.getByRole("heading", { name: "Billing Management" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Billing management" })).toBeVisible();
     expect(screen.queryByText("Billing workspace · America/New_York")).not.toBeInTheDocument();
     expect(operationsApi.getOperationalAgencyContext).toHaveBeenCalledWith(
       "billing-management",
@@ -769,11 +769,8 @@ describe("SuperAdminBillingWorkspace", () => {
     const header = screen.getByTestId("billing-skeleton-header");
     const headerLayout = screen.getByTestId("billing-skeleton-header-layout");
     const controls = screen.getByTestId("billing-skeleton-controls");
-    expect(header).toHaveClass("rounded-2xl", "border-[#dce3e3]", "bg-[#f9fbfb]", "px-4", "py-4", "sm:px-5");
-    expect(headerLayout).toHaveClass(
-      "xl:grid-cols-[minmax(12rem,1fr)_minmax(0,48rem)]",
-      "xl:items-end",
-    );
+    expect(header).toHaveClass("border-b", "border-[#eceef0]", "pb-6");
+    expect(headerLayout).toHaveClass("xl:flex-row", "xl:items-end", "xl:justify-between");
     expect(controls).toHaveClass(
       "sm:grid-cols-2",
       "lg:grid-cols-[minmax(14rem,1fr)_minmax(17rem,1fr)_minmax(10rem,0.65fr)]",

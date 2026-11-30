@@ -243,31 +243,31 @@ export default function OperationalAgencySelector({
           <button
             type="button"
             aria-label={triggerLabel}
-            className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-[#cfd7d7] bg-[#fbfcfc] px-3.5 text-left text-[13px] font-medium text-[#273033] transition-colors hover:border-[#8ebabb] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] focus-visible:ring-offset-2"
+            className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-3.5 text-left text-[13px] font-medium text-[#10141a] dark:text-[#f4f6f7] transition-colors hover:border-[#bfe3e2] dark:hover:border-[#0f7e7d]/40 hover:bg-white dark:hover:bg-[#1b232b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] focus-visible:ring-offset-2"
           >
             <span className="flex min-w-0 items-center gap-2">
-              <Building2 aria-hidden="true" className="h-4 w-4 shrink-0 text-[#087f82]" />
+              <Building2 aria-hidden="true" className="h-4 w-4 shrink-0 text-[#007679] dark:text-[#7fd3d3]" />
               <span className="truncate">
                 {selectedNames.length === 0
                   ? emptyLabel
                   : selectedNames.length === 1 ? selectedNames[0] : `${selectedNames.length} agencies`}
               </span>
             </span>
-            <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-[#687173]" />
+            <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-[#4b535b] dark:text-[#9aa4a8]" />
           </button>
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-[min(420px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-[#dce5e5] bg-[#fdfefe] shadow-[0_18px_48px_rgba(21,54,55,0.18)]"
+          className="w-[min(420px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] shadow-[0_18px_48px_rgba(21,54,55,0.18)]"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             searchInputRef.current?.focus();
           }}
         >
-          <div className="border-b border-[#e5ebeb] p-3">
+          <div className="border-b border-[#e4e7ea] dark:border-white/10 p-3">
             <label htmlFor={searchInputId} className="sr-only">Search agencies</label>
             <div className="relative">
-              <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#748082]" />
+              <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5b636b] dark:text-[#9aa4a8]" />
               <Input
                 ref={searchInputRef}
                 id={searchInputId}
@@ -281,11 +281,11 @@ export default function OperationalAgencySelector({
                   }
                 }}
                 placeholder="Search by agency name"
-                className="h-11 bg-[#f6f9f9] pl-9 text-[13px] focus-visible:ring-[#008f92]/30"
+                className="h-11 bg-[#f4f5f6] dark:bg-white/5 pl-9 text-[13px] focus-visible:ring-[#007679]/30"
               />
             </div>
             <div className="mt-2 flex min-h-11 items-center justify-between gap-3">
-              <span className="text-[11px] font-semibold text-[#5e696b]" aria-hidden="true">
+              <span className="text-[11px] font-semibold text-[#4b535b] dark:text-[#9aa4a8]" aria-hidden="true">
                 {selectedIds.length === 0
                   ? "No agencies selected"
                   : `${selectedIds.length} ${selectedIds.length === 1 ? "agency" : "agencies"} selected`}
@@ -299,7 +299,7 @@ export default function OperationalAgencySelector({
                       ...selectedIds,
                       ...agencies.map((agency) => agency.id),
                     ])))}
-                    className="min-h-11 rounded-lg px-2.5 text-[11px] font-semibold text-[#087f82] hover:bg-[#eaf7f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92]"
+                    className="min-h-11 rounded-lg px-2.5 text-[11px] font-semibold text-[#007679] dark:text-[#7fd3d3] hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]"
                   >
                     Select all
                   </button>
@@ -309,7 +309,7 @@ export default function OperationalAgencySelector({
                   aria-label="Clear agency selection"
                   disabled={selectedIds.length === 0}
                   onClick={() => onSelectionChange([])}
-                  className="min-h-11 rounded-lg px-2.5 text-[11px] font-semibold text-[#687173] hover:bg-[#eef2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="min-h-11 rounded-lg px-2.5 text-[11px] font-semibold text-[#4b535b] dark:text-[#9aa4a8] hover:bg-[#f4f6f7] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   Clear
                 </button>
@@ -351,17 +351,17 @@ export default function OperationalAgencySelector({
                         focusOption(agencies.length - 1);
                       }
                     }}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-[#eef8f8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] focus-visible:ring-inset"
+                    className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] focus-visible:ring-inset"
                   >
                     <span
                       aria-hidden="true"
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${selected
-                        ? "border-[#087f82] bg-[#087f82] text-white"
-                        : "border-[#b7c2c3] bg-white"}`}
+                        ? "border-[#007679] dark:border-[#7fd3d3] bg-[#003839] dark:bg-[#0f7e7d] text-white"
+                        : "border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b]"}`}
                     >
                       {selected && <Check className="h-3.5 w-3.5" />}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#20282a]">
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                       {agency.name}
                     </span>
                   </button>
@@ -374,26 +374,26 @@ export default function OperationalAgencySelector({
               </div>
             )}
             {error && (
-              <div role="alert" className="m-2 flex items-center justify-between gap-3 rounded-xl border border-[#efcbc5] bg-[#fff5f3] p-3">
-                <span className="text-[11px] font-medium text-[#944236]">{error}</span>
+              <div role="alert" className="m-2 flex items-center justify-between gap-3 rounded-xl border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 p-3">
+                <span className="text-[11px] font-medium text-[#b42318] dark:text-[#f8a1a1]">{error}</span>
                 <button
                   type="button"
                   onClick={() => setRetryVersion((value) => value + 1)}
-                  className="min-h-11 shrink-0 rounded-lg border border-[#c98277] px-3 text-[11px] font-semibold text-[#944236] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#944236]"
+                  className="min-h-11 shrink-0 rounded-lg border border-[#e5484d] px-3 text-[11px] font-semibold text-[#b42318] dark:text-[#f8a1a1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5484d]"
                 >
                   Retry
                 </button>
               </div>
             )}
             {!loading && !error && agencies.length === 0 && (
-              <p className="px-3 py-8 text-center text-[12px] text-[#687173]">No agencies found.</p>
+              <p className="px-3 py-8 text-center text-[12px] text-[#4b535b] dark:text-[#9aa4a8]">No agencies found.</p>
             )}
             {nextCursor && (
               <button
                 type="button"
                 onClick={() => void loadMore()}
                 disabled={loading}
-                className="mt-1 min-h-11 w-full rounded-xl text-[12px] font-semibold text-[#087f82] hover:bg-[#eaf7f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] disabled:opacity-50"
+                className="mt-1 min-h-11 w-full rounded-xl text-[12px] font-semibold text-[#007679] dark:text-[#7fd3d3] hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] disabled:opacity-50"
               >
                 Load more agencies
               </button>

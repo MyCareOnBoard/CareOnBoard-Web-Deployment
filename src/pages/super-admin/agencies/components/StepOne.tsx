@@ -46,7 +46,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {/* Agency Name */}
                 <div>
-                    <Label htmlFor="agencyName" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                    <Label htmlFor="agencyName" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         Agency Name
                     </Label>
                     <Input
@@ -55,12 +55,12 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                         onChange={(e) => onChange("agencyName", e.target.value)}
                         placeholder="Enter agency name"
                         className={cn(
-                            "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
-                            fieldsWithErrors.includes("agencyName") && "border-red-500"
+                            "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                            fieldsWithErrors.includes("agencyName") && "border-[#e5484d]"
                         )}
                     />
                     {fieldsWithErrors.includes("agencyName") && (
-                        <p className="text-red-500 text-sm mt-1">
+                        <p className="text-[#b42318] dark:text-[#f8a1a1] text-sm mt-1">
                             Agency name is required.
                         </p>
                     )}
@@ -68,7 +68,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
 
                 {/* Legal Business Name */}
                 <div>
-                    <Label htmlFor="legalBusinessName" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                    <Label htmlFor="legalBusinessName" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         Legal Business Name (if different)
                     </Label>
                     <Input
@@ -76,13 +76,13 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                         value={formData.legalBusinessName}
                         onChange={(e) => onChange("legalBusinessName", e.target.value)}
                         placeholder="Enter legal business name"
-                        className="h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]"
+                        className="h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]"
                     />
                 </div>
 
                 {/* DBA */}
                 <div>
-                    <Label htmlFor="dba" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                    <Label htmlFor="dba" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         DBA (Doing Business As)
                     </Label>
                     <Input
@@ -90,13 +90,13 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                         value={formData.dba}
                         onChange={(e) => onChange("dba", e.target.value)}
                         placeholder="Enter DBA"
-                        className="h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]"
+                        className="h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]"
                     />
                 </div>
 
                 {/* Agency Type */}
                 <div>
-                    <Label htmlFor="agencyType" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                    <Label htmlFor="agencyType" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         Agency Type
                     </Label>
                     <Select
@@ -105,8 +105,8 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                         onValueChange={(value) => onChange("agencyType", value)}
                     >
                         <SelectTrigger className={cn(
-                            "w-full h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
-                            fieldsWithErrors.includes("agencyType") && "border-red-500"
+                            "w-full h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                            fieldsWithErrors.includes("agencyType") && "border-[#e5484d]"
                         )}>
                             <SelectValue placeholder="Select agency type"/>
                         </SelectTrigger>
@@ -117,7 +117,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                         </SelectContent>
                     </Select>
                     {fieldsWithErrors.includes("agencyType") && (
-                        <p className="text-red-500 text-sm mt-1">
+                        <p className="text-[#b42318] dark:text-[#f8a1a1] text-sm mt-1">
                             Agency type is required.
                         </p>
                     )}
@@ -125,7 +125,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
 
                 {/* Time zone: fixed, every agency runs on Eastern time */}
                 <div>
-                    <Label htmlFor="agencyTimezone" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                    <Label htmlFor="agencyTimezone" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         Time zone
                     </Label>
                     <Input
@@ -133,16 +133,16 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                         value="Eastern Time (New York)"
                         readOnly
                         aria-describedby="agency-timezone-help"
-                        className="h-[44px] rounded-[8px] border-[#e5e5e6] bg-[#f8f9fa] text-[#10141a]"
+                        className="h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 bg-[#f8f9fa] dark:bg-white/5 text-[#10141a] dark:text-[#f4f6f7]"
                     />
-                    <p id="agency-timezone-help" className="mt-1 text-xs text-[#808081]">
+                    <p id="agency-timezone-help" className="mt-1 text-xs text-[#5b636b] dark:text-[#9aa4a8]">
                         CareOnboard runs on Eastern Time for every agency.
                     </p>
                 </div>
 
                 {/* NPI Number */}
                 <div>
-                    <Label htmlFor="npi" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                    <Label htmlFor="npi" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         NPI Number (if applicable)
                     </Label>
                     <Input
@@ -150,13 +150,13 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                         value={formData.npi}
                         onChange={(e) => onChange("npi", e.target.value)}
                         placeholder="Enter NPI"
-                        className="h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]"
+                        className="h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]"
                     />
                 </div>
 
                 {/* Provider ID */}
                 <div>
-                    <Label htmlFor="providerId" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                    <Label htmlFor="providerId" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         Provider ID
                     </Label>
                     <Input
@@ -164,13 +164,13 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                         value={formData.providerId}
                         onChange={(e) => onChange("providerId", e.target.value)}
                         placeholder="Enter provider ID"
-                        className="h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]"
+                        className="h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]"
                     />
                 </div>
 
                 {/* Medicaid/CDD Provider ID */}
                 <div>
-                    <Label htmlFor="medicaidProviderId" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                    <Label htmlFor="medicaidProviderId" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                         Medicaid/CDD Provider ID
                     </Label>
                     <Input
@@ -178,23 +178,23 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                         value={formData.medicaidProviderId}
                         onChange={(e) => onChange("medicaidProviderId", e.target.value)}
                         placeholder="Enter DDD ID"
-                        className="h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]"
+                        className="h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]"
                     />
                 </div>
             </div>
             <div className={"mt-10"}>
                 <div className="mt-2 mb-6">
-                    <p className="text-[16px] font-semibold text-[#10141a]">
+                    <p className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                         2. Contact Information
                     </p>
-                    <p className="text-[14px] text-[#808081] mt-1">
+                    <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8] mt-1">
                         Used for communication, verification, and notifications.
                     </p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* Primary Agency Address */}
                     <div>
-                        <Label htmlFor="primaryAddress" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                        <Label htmlFor="primaryAddress" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             Primary Agency Address
                         </Label>
                         <div className="relative" ref={addressInputRef}>
@@ -212,15 +212,15 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                                 }}
                                 placeholder="Enter primary address"
                                 className={cn(
-                                    "h-[44px] rounded-[12px] border-[#cccccd] bg-white focus:border-[#00b4b8] focus:ring-[#00b4b8]",
-                                    fieldsWithErrors.includes("primaryAddress") && "border-red-500"
+                                    "h-[44px] rounded-[12px] border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                                    fieldsWithErrors.includes("primaryAddress") && "border-[#e5484d]"
                                 )}
                             />
                             {showSuggestions && suggestions.length > 0 && (
-                                <div className="absolute z-50 w-full mt-1 bg-white border border-[#e5e5e6] rounded-md shadow-lg max-h-[200px] overflow-y-auto">
+                                <div className="absolute z-50 w-full mt-1 bg-white dark:bg-[#1b232b] border border-[#e4e7ea] dark:border-white/10 rounded-md shadow-lg max-h-[200px] overflow-y-auto">
                                     {isSearching && (
-                                        <div className="px-4 py-3 text-sm text-[#808081] flex items-center gap-2">
-                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-solid border-[#00b4b8] border-r-transparent" />
+                                        <div className="px-4 py-3 text-sm text-[#5b636b] dark:text-[#9aa4a8] flex items-center gap-2">
+                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-solid border-[#007679] dark:border-[#7fd3d3] border-r-transparent" />
                                             Searching...
                                         </div>
                                     )}
@@ -229,7 +229,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                                             <div
                                                 key={suggestion.placeId}
                                                 onClick={() => handleSelectAddressSuggestion(suggestion.placeId)}
-                                                className="px-4 py-3 text-sm text-[#10141a] hover:bg-[#f8f9fa] cursor-pointer border-b border-[#e5e5e6] last:border-b-0 transition-colors"
+                                                className="px-4 py-3 text-sm text-[#10141a] dark:text-[#f4f6f7] hover:bg-[#f8f9fa] dark:hover:bg-white/5 cursor-pointer border-b border-[#e4e7ea] dark:border-white/10 last:border-b-0 transition-colors"
                                             >
                                                 <span className="line-clamp-2">
                                                     {suggestion.description}
@@ -240,7 +240,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                             )}
                         </div>
                         {fieldsWithErrors.includes("primaryAddress") && (
-                            <p className="text-red-500 text-sm mt-1">
+                            <p className="text-[#b42318] dark:text-[#f8a1a1] text-sm mt-1">
                                 Primary address is required.
                             </p>
                         )}
@@ -248,7 +248,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
 
                     {/* County / State */}
                     <div>
-                        <Label htmlFor="county_or_state" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                        <Label htmlFor="county_or_state" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             County / State
                         </Label>
                         <Input
@@ -257,12 +257,12 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                             onChange={(e) => onChange("county_or_state", e.target.value)}
                             placeholder="Enter County / State"
                             className={cn(
-                                "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
-                                fieldsWithErrors.includes("county_or_state") && "border-red-500"
+                                "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                                fieldsWithErrors.includes("county_or_state") && "border-[#e5484d]"
                             )}
                         />
                         {fieldsWithErrors.includes("county_or_state") && (
-                            <p className="text-red-500 text-sm mt-1">
+                            <p className="text-[#b42318] dark:text-[#f8a1a1] text-sm mt-1">
                                 County/State is required.
                             </p>
                         )}
@@ -270,7 +270,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
 
                     {/* Zip Code */}
                     <div>
-                        <Label htmlFor="zipCode" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                        <Label htmlFor="zipCode" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             Zip Code
                         </Label>
                         <Input
@@ -279,12 +279,12 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                             onChange={(e) => onChange("zipCode", e.target.value)}
                             placeholder="Enter Zip Code"
                             className={cn(
-                                "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
-                                fieldsWithErrors.includes("zipCode") && "border-red-500"
+                                "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                                fieldsWithErrors.includes("zipCode") && "border-[#e5484d]"
                             )}
                         />
                         {fieldsWithErrors.includes("zipCode") && (
-                            <p className="text-red-500 text-sm mt-1">
+                            <p className="text-[#b42318] dark:text-[#f8a1a1] text-sm mt-1">
                                 Zip code is required.
                             </p>
                         )}
@@ -292,17 +292,17 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
 
                     {/* Main Phone Number */}
                     <div>
-                        <Label htmlFor="mainPhone" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                        <Label htmlFor="mainPhone" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             Main Phone Number
                         </Label>
-                        <div className={cn("flex h-[44px] overflow-hidden rounded-[8px] border border-[#e5e5e6] bg-white focus-within:border-[#00b4b8] focus-within:ring-1 focus-within:ring-[#00b4b8]", mainPhoneError && "border-red-500")}><span aria-hidden="true" className="flex items-center border-r border-[#e5e5e6] bg-muted px-3 text-sm font-medium text-muted-foreground">+1</span><Input id="mainPhone" type="tel" inputMode="numeric" autoComplete="tel" maxLength={10} value={mainPhone} aria-invalid={mainPhoneError} aria-describedby={mainPhoneError ? "mainPhone-error" : "mainPhone-help"} onChange={(e) => { if (/^\d{0,10}$/.test(e.target.value)) onChange("mainPhone", e.target.value); }} onPaste={(event) => { const pasted = event.clipboardData.getData("text"); if (!/^\d{0,10}$/.test(pasted) || mainPhone.length + pasted.length > 10) { event.preventDefault(); return; } event.preventDefault(); onChange("mainPhone", `${mainPhone}${pasted}`); }} placeholder="5125550123" className="h-full rounded-none border-0 focus-visible:ring-0" /></div>
-                        <p id="mainPhone-help" className="mt-1 text-xs text-[#808081]">Enter a U.S. ten-digit phone number. +1 is added automatically.</p>
-                        {mainPhoneError && <p id="mainPhone-error" role="alert" className="text-red-500 text-sm mt-1">Enter a valid US ten-digit company phone number.</p>}
+                        <div className={cn("flex h-[44px] overflow-hidden rounded-[8px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] focus-within:border-[#007679] dark:focus-within:border-[#7fd3d3] focus-within:ring-1 focus-within:ring-[#007679]", mainPhoneError && "border-[#e5484d]")}><span aria-hidden="true" className="flex items-center border-r border-[#e4e7ea] dark:border-white/10 bg-muted px-3 text-sm font-medium text-muted-foreground">+1</span><Input id="mainPhone" type="tel" inputMode="numeric" autoComplete="tel" maxLength={10} value={mainPhone} aria-invalid={mainPhoneError} aria-describedby={mainPhoneError ? "mainPhone-error" : "mainPhone-help"} onChange={(e) => { if (/^\d{0,10}$/.test(e.target.value)) onChange("mainPhone", e.target.value); }} onPaste={(event) => { const pasted = event.clipboardData.getData("text"); if (!/^\d{0,10}$/.test(pasted) || mainPhone.length + pasted.length > 10) { event.preventDefault(); return; } event.preventDefault(); onChange("mainPhone", `${mainPhone}${pasted}`); }} placeholder="5125550123" className="h-full rounded-none border-0 focus-visible:ring-0" /></div>
+                        <p id="mainPhone-help" className="mt-1 text-xs text-[#5b636b] dark:text-[#9aa4a8]">Enter a U.S. ten-digit phone number. +1 is added automatically.</p>
+                        {mainPhoneError && <p id="mainPhone-error" role="alert" className="text-[#b42318] dark:text-[#f8a1a1] text-sm mt-1">Enter a valid US ten-digit company phone number.</p>}
                     </div>
 
                     {/* Support/Office Email */}
                     <div>
-                        <Label htmlFor="supportEmail" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                        <Label htmlFor="supportEmail" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             Support/Office Email
                         </Label>
                         <Input
@@ -312,12 +312,12 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                             onChange={(e) => onChange("supportEmail", e.target.value)}
                             placeholder="Enter Support/Office Email"
                             className={cn(
-                                "h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]",
-                                fieldsWithErrors.includes("supportEmail") && "border-red-500"
+                                "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                                fieldsWithErrors.includes("supportEmail") && "border-[#e5484d]"
                             )}
                         />
                         {fieldsWithErrors.includes("supportEmail") && (
-                            <p className="text-red-500 text-sm mt-1">
+                            <p className="text-[#b42318] dark:text-[#f8a1a1] text-sm mt-1">
                                 Support email is required and must be valid.
                             </p>
                         )}
@@ -325,7 +325,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
 
                     {/* Website URL (optional) */}
                     <div>
-                        <Label htmlFor="websiteUrl" className="mb-2 text-[14px] font-medium text-[#10141a]">
+                        <Label htmlFor="websiteUrl" className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             Website URL (optional)
                         </Label>
                         <Input
@@ -333,7 +333,7 @@ export default function Step1AgencyIdentity({formData, onChange, fieldsWithError
                             value={formData.websiteUrl}
                             onChange={(e) => onChange("websiteUrl", e.target.value)}
                             placeholder="Enter Website URL"
-                            className="h-[44px] rounded-[8px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]"
+                            className="h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]"
                         />
                     </div>
                 </div>

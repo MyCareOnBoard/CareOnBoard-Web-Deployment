@@ -66,12 +66,12 @@ export function BillingPlanDialog({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent
 				showCloseButton={false}
-				className="top-4 right-4 left-auto h-[calc(100vh-2rem)] w-[520px] max-w-[92vw] translate-x-0 translate-y-0 rounded-[30px] p-0 overflow-hidden shadow-2xl"
+				className="top-4 right-4 left-auto h-[calc(100vh-2rem)] w-[520px] max-w-[92vw] translate-x-0 translate-y-0 rounded-[16px] p-0 overflow-hidden shadow-2xl"
 			>
 				<div className="h-full flex flex-col">
-					<div className="px-6 pt-6 pb-4 border-b border-[#e5e5e6]">
+					<div className="px-6 pt-6 pb-4 border-b border-[#e4e7ea] dark:border-white/10">
 						<div className="flex items-center justify-between">
-							<DialogTitle className="text-[20px] font-semibold text-[#10141a]">
+							<DialogTitle className="text-[20px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
 								{editingBillingId ? "Edit billing" : "Add new billing"}
 							</DialogTitle>
 							<button
@@ -80,7 +80,7 @@ export function BillingPlanDialog({
 								className="h-10 w-10 rounded-full grid place-items-center hover:bg-black/5"
 								aria-label="Close"
 							>
-								<span className="text-[#808081] text-[18px]">×</span>
+								<span className="text-[#5b636b] dark:text-[#9aa4a8] text-[18px]">×</span>
 							</button>
 						</div>
 					</div>
@@ -88,7 +88,7 @@ export function BillingPlanDialog({
 					<div className="flex-1 overflow-auto px-6 py-6">
 						<div className="space-y-5">
 							<div>
-								<p className="text-[12px] font-medium text-[#808081] mb-2">
+								<p className="text-[12px] font-medium text-[#5b636b] dark:text-[#9aa4a8] mb-2">
 									Agency
 								</p>
 								<Select
@@ -96,7 +96,7 @@ export function BillingPlanDialog({
 									onValueChange={setFormAgencyId}
 									disabled={Boolean(editingBillingId)}
 								>
-									<SelectTrigger className="h-11 rounded-xl border border-[#cccccd] bg-white px-4">
+									<SelectTrigger className="h-11 rounded-xl border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-4">
 										<SelectValue placeholder="Select agency" />
 									</SelectTrigger>
 									<SelectContent>
@@ -110,12 +110,12 @@ export function BillingPlanDialog({
 							</div>
 
 							<div>
-								<p className="text-[12px] font-medium text-[#808081] mb-2">Plan</p>
+								<p className="text-[12px] font-medium text-[#5b636b] dark:text-[#9aa4a8] mb-2">Plan</p>
 								<Select
 									value={formPlan}
 									onValueChange={(v) => setFormPlan(v as PlanName)}
 								>
-									<SelectTrigger className="h-11 rounded-xl border border-[#cccccd] bg-white px-4">
+									<SelectTrigger className="h-11 rounded-xl border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-4">
 										<SelectValue placeholder="Select Plan" />
 									</SelectTrigger>
 									<SelectContent>
@@ -129,7 +129,7 @@ export function BillingPlanDialog({
 							</div>
 
 							<div>
-								<p className="text-[12px] font-medium text-[#808081] mb-2">
+								<p className="text-[12px] font-medium text-[#5b636b] dark:text-[#9aa4a8] mb-2">
 									Subscription Start
 								</p>
 								<CustomDatePicker
@@ -142,7 +142,7 @@ export function BillingPlanDialog({
 							</div>
 
 							<div>
-								<p className="text-[12px] font-medium text-[#808081] mb-2">
+								<p className="text-[12px] font-medium text-[#5b636b] dark:text-[#9aa4a8] mb-2">
 									Subscription Ends
 								</p>
 								<CustomDatePicker
@@ -156,10 +156,10 @@ export function BillingPlanDialog({
 
 							<div className="flex items-center justify-between pt-2">
 								<div>
-									<p className="text-[14px] font-medium text-[#10141a]">
+									<p className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
 										Send notification about plan
 									</p>
-									<p className="text-[12px] font-medium text-[#808081]">Optional</p>
+									<p className="text-[12px] font-medium text-[#5b636b] dark:text-[#9aa4a8]">Optional</p>
 								</div>
 								<Switch
 									checked={formNotify}
@@ -169,12 +169,12 @@ export function BillingPlanDialog({
 						</div>
 					</div>
 
-					<div className="px-6 py-5 border-t border-[#e5e5e6]">
+					<div className="px-6 py-5 border-t border-[#e4e7ea] dark:border-white/10">
 						<div className="flex items-center justify-between gap-3">
 							{editingBillingId ? (
 								<Button
 									variant="outline"
-									className="w-40 border-black text-black hover:bg-[#ff4d4d] hover:text-white hover:border-[#ff4d4d]"
+									className="w-40 border-black text-[#10141a] dark:text-[#f4f6f7] hover:bg-[#9a1d14] dark:hover:bg-[#c2322a] hover:text-white hover:border-[#e5484d]"
 									onClick={onCancelPlan}
 									disabled={isSaving || isCancelling}
 								>
@@ -190,7 +190,7 @@ export function BillingPlanDialog({
 							) : null}
 							<Button
 								onClick={onSave}
-								className="w-[180px] bg-[#00b5b8] hover:bg-[#00a7aa] active:bg-[#00979a]"
+								className="w-[180px] bg-[#003839] dark:bg-[#0f7e7d] hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] active:bg-[#0b4c4d] dark:active:bg-[#13908f]"
 								disabled={isSaving}
 							>
 								{isSaving ? (

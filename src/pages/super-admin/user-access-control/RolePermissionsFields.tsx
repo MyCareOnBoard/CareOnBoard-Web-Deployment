@@ -120,11 +120,11 @@ export default function RolePermissionsFields({
         <div className="space-y-1">
           <h3
             id="role-template-heading"
-            className="text-[14px] font-semibold text-[#10141a]"
+            className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]"
           >
             Role template
           </h3>
-          <p className="text-[12px] leading-5 text-[#666b70]">
+          <p className="text-[12px] leading-5 text-[#4b535b] dark:text-[#9aa4a8]">
             Start with a role, then tailor the final permissions below.
           </p>
         </div>
@@ -144,10 +144,10 @@ export default function RolePermissionsFields({
                 aria-pressed={isSelected}
                 onClick={() => chooseTemplate(template)}
                 disabled={disabled}
-                className={`group flex min-h-16 items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`group flex min-h-16 items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                   isSelected
-                    ? "border-[#00a7aa] bg-[#dff7f5] text-[#075b5d] shadow-[0_1px_0_rgba(0,143,146,0.08)]"
-                    : "border-[#d9ddde] bg-[#f9fbfb] text-[#303538] hover:border-[#9bcfd0] hover:bg-[#f0f8f8]"
+                    ? "border-[#007679] dark:border-[#7fd3d3] bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 text-[#007679] dark:text-[#7fd3d3] shadow-[0_1px_0_rgba(0,143,146,0.08)]"
+                    : "border-[#e4e7ea] dark:border-white/10 bg-[#f4f5f6] dark:bg-white/5 text-[#10141a] dark:text-[#f4f6f7] hover:border-[#bfe3e2] dark:hover:border-[#0f7e7d]/40 hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20"
                 }`}
               >
                 <span className="min-w-0">
@@ -156,7 +156,7 @@ export default function RolePermissionsFields({
                   </span>
                   <span
                     className={`block text-[11px] leading-4 ${
-                      isSelected ? "text-[#347779]" : "text-[#73787b]"
+                      isSelected ? "text-[#007679] dark:text-[#7fd3d3]" : "text-[#5b636b] dark:text-[#9aa4a8]"
                     }`}
                   >
                     {template.key === "custom"
@@ -168,8 +168,8 @@ export default function RolePermissionsFields({
                   aria-hidden="true"
                   className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
                     isSelected
-                      ? "border-[#008f92] bg-[#008f92] text-white"
-                      : "border-[#c7ccce] bg-[#f2f4f4] text-transparent group-hover:border-[#86bfc0]"
+                      ? "border-[#007679] dark:border-[#7fd3d3] bg-[#003839] dark:bg-[#0f7e7d] text-white"
+                      : "border-[#dcdfe2] dark:border-white/15 bg-[#f4f5f6] dark:bg-white/5 text-transparent group-hover:border-[#bfe3e2] dark:group-hover:border-[#0f7e7d]/40"
                   }`}
                 >
                   <Check className="h-3.5 w-3.5" strokeWidth={3} />
@@ -185,11 +185,11 @@ export default function RolePermissionsFields({
           <div className="flex items-center justify-between gap-3">
             <Label
               htmlFor="custom-role-title"
-              className="text-[12px] font-medium text-[#10141a]"
+              className="text-[12px] font-medium text-[#10141a] dark:text-[#f4f6f7]"
             >
               Custom role title
             </Label>
-            <span className="text-[11px] tabular-nums text-[#73787b]">
+            <span className="text-[11px] tabular-nums text-[#5b636b] dark:text-[#9aa4a8]">
               {customTitleLength}/60
             </span>
           </div>
@@ -203,12 +203,12 @@ export default function RolePermissionsFields({
             aria-invalid={customTitleIsInvalid}
             aria-describedby="custom-role-help"
             placeholder="e.g. Quality Assurance Lead"
-            className="h-11 rounded-xl border-[#cfd4d5] bg-[#fbfcfc] px-4 text-[14px] text-[#10141a] placeholder:text-[#8a8f92] focus-visible:border-[#008f92] focus-visible:ring-2 focus-visible:ring-[#008f92]/20"
+            className="h-11 rounded-xl border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-4 text-[14px] text-[#10141a] dark:text-[#f4f6f7] placeholder:text-[#5b636b] dark:placeholder:text-[#9aa4a8] focus-visible:border-[#007679] dark:focus-visible:border-[#7fd3d3] focus-visible:ring-2 focus-visible:ring-[#007679]/20"
           />
           <p
             id="custom-role-help"
             className={`text-[11px] leading-4 ${
-              customTitleIsInvalid ? "text-[#c83224]" : "text-[#73787b]"
+              customTitleIsInvalid ? "text-[#b42318] dark:text-[#f8a1a1]" : "text-[#5b636b] dark:text-[#9aa4a8]"
             }`}
           >
             Use 2 to 60 characters after trimming spaces.
@@ -218,10 +218,10 @@ export default function RolePermissionsFields({
 
       <fieldset className="space-y-3">
         <div className="space-y-1">
-          <legend className="text-[14px] font-semibold text-[#10141a]">
+          <legend className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
             Final permissions
           </legend>
-          <p className="text-[12px] leading-5 text-[#666b70]">
+          <p className="text-[12px] leading-5 text-[#4b535b] dark:text-[#9aa4a8]">
             These selections are the access this user will receive.
           </p>
         </div>
@@ -235,10 +235,10 @@ export default function RolePermissionsFields({
               <label
                 key={permission}
                 htmlFor={inputId}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-[#008f92] focus-within:ring-offset-2 ${
+                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-[#007679] focus-within:ring-offset-2 ${
                   isSelected
-                    ? "border-[#84cccd] bg-[#e9f8f7] text-[#075b5d]"
-                    : "border-[#dde1e2] bg-[#fbfcfc] text-[#42474a] hover:bg-[#f3f7f7]"
+                    ? "border-[#bfe3e2] dark:border-[#0f7e7d]/40 bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 text-[#007679] dark:text-[#7fd3d3]"
+                    : "border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] text-[#10141a] dark:text-[#f4f6f7] hover:bg-[#f4f6f7] dark:hover:bg-white/5"
                 } ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
               >
                 <input
@@ -247,7 +247,7 @@ export default function RolePermissionsFields({
                   checked={isSelected}
                   onChange={() => togglePermission(permission)}
                   disabled={disabled}
-                  className="h-4 w-4 shrink-0 cursor-pointer accent-[#008f92] focus-visible:outline-none disabled:cursor-not-allowed"
+                  className="h-4 w-4 shrink-0 cursor-pointer accent-[#007679] focus-visible:outline-none disabled:cursor-not-allowed"
                 />
                 <span className="text-[12px] font-medium leading-4">
                   {permission}
@@ -258,7 +258,7 @@ export default function RolePermissionsFields({
         </div>
 
         {value.accessList.length === 0 && (
-          <p role="status" className="text-[11px] font-medium text-[#b54335]">
+          <p role="status" className="text-[11px] font-medium text-[#b42318] dark:text-[#f8a1a1]">
             Select at least one permission to save this user.
           </p>
         )}
@@ -276,10 +276,10 @@ export default function RolePermissionsFields({
           onConfirm={confirmTemplateChange}
           onCancel={() => setPendingTemplateKey(null)}
         >
-          <DialogTitle className="text-[28px] font-semibold leading-normal text-[#10141a]">
+          <DialogTitle className="text-[28px] font-semibold leading-normal text-[#10141a] dark:text-[#f4f6f7]">
             Replace edited permissions?
           </DialogTitle>
-          <DialogDescription className="text-[16px] font-medium leading-[1.6] text-[#808081]">
+          <DialogDescription className="text-[16px] font-medium leading-[1.6] text-[#5b636b] dark:text-[#9aa4a8]">
             Changing roles will replace your permission edits with the new
             template defaults.
           </DialogDescription>

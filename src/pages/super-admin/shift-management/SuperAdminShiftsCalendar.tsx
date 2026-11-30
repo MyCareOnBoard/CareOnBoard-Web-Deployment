@@ -101,18 +101,18 @@ function StatusBadge({ shift }: { shift: NormalizedCalendarShift }) {
       </span>
     );
   }
-  return <span className="inline-flex w-fit rounded-full bg-[#e6f3f3] px-1.5 py-0.5 text-[9px] font-semibold text-[#075b5d]">{statusLabel(shift.status)}</span>;
+  return <span className="inline-flex w-fit rounded-full bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 px-1.5 py-0.5 text-[9px] font-semibold text-[#007679] dark:text-[#7fd3d3]">{statusLabel(shift.status)}</span>;
 }
 
 function ShiftSummary({ shift, showBadge }: { shift: NormalizedCalendarShift; showBadge: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 text-left">
       <div className="flex min-w-0 items-center gap-1">
-        <span className="truncate text-[10px] font-semibold text-[#10141a]">{shift.clientName || "Unknown client"}</span>
-        <span className="shrink-0 text-[9px] font-medium text-[#516263]">{timeLabel(shift.startTime)}–{timeLabel(shift.endTime)}{shiftZoneSuffix(shift)}</span>
+        <span className="truncate text-[10px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">{shift.clientName || "Unknown client"}</span>
+        <span className="shrink-0 text-[9px] font-medium text-[#4b535b] dark:text-[#9aa4a8]">{timeLabel(shift.startTime)}–{timeLabel(shift.endTime)}{shiftZoneSuffix(shift)}</span>
       </div>
-      <span className="truncate text-[9px] font-medium text-[#526061]">{shift.staffName || "Unassigned"}</span>
-      <span className="inline-flex max-w-full items-center gap-1 truncate text-[9px] font-semibold text-[#076669]">
+      <span className="truncate text-[9px] font-medium text-[#4b535b] dark:text-[#9aa4a8]">{shift.staffName || "Unassigned"}</span>
+      <span className="inline-flex max-w-full items-center gap-1 truncate text-[9px] font-semibold text-[#007679] dark:text-[#7fd3d3]">
         <Building2 aria-hidden="true" className="h-2.5 w-2.5 shrink-0" />
         {shift.agencyName}
       </span>
@@ -212,9 +212,9 @@ export default function SuperAdminShiftsCalendar({
     <section className="space-y-3" aria-label="Shift calendar">
       {selectedAgency && !lockAgency ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-[#cad7d7] bg-white pl-3 pr-1 text-xs font-semibold text-[#284041]">
+          <span className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] pl-3 pr-1 text-xs font-semibold text-[#10141a] dark:text-[#f4f6f7]">
             <span className="truncate">{selectedAgency.name}</span>
-            <button type="button" aria-label={`Remove ${selectedAgency.name}`} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#e9f2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92]" onClick={() => onSelectionChange([])}>
+            <button type="button" aria-label={`Remove ${selectedAgency.name}`} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#f4f6f7] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]" onClick={() => onSelectionChange([])}>
               <X aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           </span>
@@ -223,35 +223,35 @@ export default function SuperAdminShiftsCalendar({
       ) : null}
 
       {selectedAgency && !selectedAgency.supportedClientTypes.includes(mode) ? (
-        <p className="rounded-lg bg-[#fff6e9] px-3 py-2 text-xs font-semibold text-[#81511f]">{selectedAgency.name} does not support {mode.toUpperCase()}.</p>
+        <p className="rounded-lg bg-[#fcf5dc] dark:bg-[#e0b400]/15 px-3 py-2 text-xs font-semibold text-[#7a5800] dark:text-[#f0cf6b]">{selectedAgency.name} does not support {mode.toUpperCase()}.</p>
       ) : null}
 
       {error ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-[#efcbc6] bg-[#fff5f3] px-3 py-2 sm:flex-row sm:items-center sm:justify-between" role="alert">
-          <p className="flex items-center gap-2 text-xs font-semibold text-[#8a332b]"><AlertTriangle aria-hidden="true" className="h-4 w-4" />{error}</p>
+        <div className="flex flex-col gap-2 rounded-lg border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 px-3 py-2 sm:flex-row sm:items-center sm:justify-between" role="alert">
+          <p className="flex items-center gap-2 text-xs font-semibold text-[#b42318] dark:text-[#f8a1a1]"><AlertTriangle aria-hidden="true" className="h-4 w-4" />{error}</p>
           <Button type="button" variant="outline" size="sm" onClick={() => setRetryVersion((value) => value + 1)}>Retry</Button>
         </div>
       ) : null}
 
-      <p className="text-xs font-medium text-[#5e6d6e]" aria-live="polite">
+      <p className="text-xs font-medium text-[#4b535b] dark:text-[#9aa4a8]" aria-live="polite">
         {filteredShifts.length} shift{filteredShifts.length === 1 ? "" : "s"} across {selectedAgency ? selectedAgency.name : "all authorized agencies"}.
       </p>
 
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#dce4e4] bg-white px-2 py-1.5 sm:px-3">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] px-2 py-1.5 sm:px-3">
         <button
           type="button"
           aria-label="Previous calendar month"
           disabled={visibleMonthIndex === 0}
           onClick={() => setVisibleMonthIndex((index) => Math.max(0, index - 1))}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#355758] transition-colors hover:bg-[#edf5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] disabled:cursor-not-allowed disabled:opacity-35"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#10141a] dark:text-[#f4f6f7] transition-colors hover:bg-[#f4f6f7] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] disabled:cursor-not-allowed disabled:opacity-35"
         >
           <ChevronLeft aria-hidden="true" className="h-5 w-5" />
         </button>
         <div className="min-w-0 text-center">
-          <time dateTime={visibleMonthKey} className="block text-sm font-bold text-[#173a3b]">
+          <time dateTime={visibleMonthKey} className="block text-sm font-semibold text-[#10141a] dark:text-[#f4f6f7]">
             {format(visibleMonth, "MMMM yyyy")}
           </time>
-          <span className="block text-[11px] font-medium text-[#6b797a]">
+          <span className="block text-[11px] font-medium text-[#4b535b] dark:text-[#9aa4a8]">
             Month {visibleMonthIndex + 1} of {availableMonths.length}
           </span>
         </div>
@@ -260,7 +260,7 @@ export default function SuperAdminShiftsCalendar({
           aria-label="Next calendar month"
           disabled={visibleMonthIndex >= availableMonths.length - 1}
           onClick={() => setVisibleMonthIndex((index) => Math.min(availableMonths.length - 1, index + 1))}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#355758] transition-colors hover:bg-[#edf5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] disabled:cursor-not-allowed disabled:opacity-35"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#10141a] dark:text-[#f4f6f7] transition-colors hover:bg-[#f4f6f7] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] disabled:cursor-not-allowed disabled:opacity-35"
         >
           <ChevronRight aria-hidden="true" className="h-5 w-5" />
         </button>

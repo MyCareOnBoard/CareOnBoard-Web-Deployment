@@ -41,15 +41,15 @@ function AttentionCardContent({ loading, value, linked }: { loading: boolean; va
       <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-[#f5d8d3]/60" aria-hidden="true" />
       <div className="relative flex h-full flex-col justify-between gap-6">
         <div className="flex items-start justify-between gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-white text-[#9a4038] shadow-sm">
+          <span className="grid h-11 w-11 place-items-center rounded-[12px] bg-white dark:bg-[#1b232b] text-[#b42318] dark:text-[#f8a1a1]">
             <AlertTriangle aria-hidden="true" className="h-5 w-5" />
           </span>
-          {linked ? <ArrowUpRight aria-hidden="true" className="h-5 w-5 text-[#9a4038] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /> : null}
+          {linked ? <ArrowUpRight aria-hidden="true" className="h-5 w-5 text-[#b42318] dark:text-[#f8a1a1] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /> : null}
         </div>
         <div>
-          {loading ? <Skeleton data-testid="shift-stat-skeleton-value" className="h-10 w-16 rounded bg-[#efd8d4]" /> : <span className="block text-4xl font-bold text-[#7e3029]">{value}</span>}
-          <h2 className="mt-1 text-base font-bold text-[#6f2e28]">Needs attention</h2>
-          <p className="mt-1 text-sm leading-5 text-[#8d5752]">Shifts with recorded anomalies.</p>
+          {loading ? <Skeleton data-testid="shift-stat-skeleton-value" className="h-10 w-16 rounded bg-[#fdf2f1] dark:bg-[#ff6b5e]/10" /> : <span className="block text-4xl font-semibold text-[#b42318] dark:text-[#f8a1a1]">{value}</span>}
+          <h2 className="mt-1 text-base font-semibold text-[#b42318] dark:text-[#f8a1a1]">Needs attention</h2>
+          <p className="mt-1 text-sm leading-5 text-[#b42318] dark:text-[#f8a1a1]">Shifts with recorded anomalies.</p>
         </div>
       </div>
     </>
@@ -115,30 +115,30 @@ export default function ShiftStatsSection({
 
   return (
     <section aria-label="Shift statistics" className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
-      <div className="rounded-2xl border border-[#d9e4e4] bg-white p-5 shadow-[0_8px_30px_rgba(7,91,93,0.06)]">
+      <div className="rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#607172]">Shift overview</p>
+            <p className="text-[14px] text-[#4b535b] dark:text-[#9aa4a8]">Shift overview</p>
             <div className="mt-1 flex items-baseline gap-2">
-              {loading ? <Skeleton data-testid="shift-stat-skeleton-value" className="h-8 w-14 rounded" /> : <span className="text-3xl font-bold text-[#102f30]">{stats.total}</span>}
-              <span className="text-sm font-medium text-[#687778]">in selected range</span>
+              {loading ? <Skeleton data-testid="shift-stat-skeleton-value" className="h-8 w-14 rounded" /> : <span className="text-[32px] font-medium leading-none tracking-[-0.02em] text-[#10141a] dark:text-[#f4f6f7]">{stats.total}</span>}
+              <span className="text-sm font-medium text-[#4b535b] dark:text-[#9aa4a8]">in selected range</span>
             </div>
           </div>
         </div>
 
         {error ? (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#fff5f3] px-4 py-3 text-sm text-[#7e3029]" role="alert">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 px-4 py-3 text-sm text-[#b42318] dark:text-[#f8a1a1]" role="alert">
             <span>Shift statistics could not be loaded.</span>
             <Button type="button" variant="outline" size="sm" onClick={() => setRequestVersion((value) => value + 1)}>Try again</Button>
           </div>
         ) : (
           <>
-            {loading ? <Skeleton className="mt-5 h-2.5 w-full rounded-full" aria-label="Loading shift statistics" /> : <div className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-[#edf1f1]" aria-hidden="true">
-              <span className="bg-[#008f92] transition-[width]" style={{ width: `${percent(stats.scheduled)}%` }} />
+            {loading ? <Skeleton className="mt-5 h-2.5 w-full rounded-full" aria-label="Loading shift statistics" /> : <div className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-[#f4f5f6] dark:bg-white/5" aria-hidden="true">
+              <span className="bg-[#003839] dark:bg-[#0f7e7d] transition-[width]" style={{ width: `${percent(stats.scheduled)}%` }} />
               <span className="bg-[#e5a84d] transition-[width]" style={{ width: `${percent(stats.ongoing)}%` }} />
               <span className="bg-[#58aa76] transition-[width]" style={{ width: `${percent(stats.completed)}%` }} />
-              <span className="bg-[#c85d52] transition-[width]" style={{ width: `${percent(stats.expired)}%` }} />
-              <span className="bg-[#a6b2b2] transition-[width]" style={{ width: `${percent(stats.other)}%` }} />
+              <span className="bg-[#b42318] dark:bg-[#d93a2f] transition-[width]" style={{ width: `${percent(stats.expired)}%` }} />
+              <span className="bg-[#e4e7ea] dark:bg-white/20 transition-[width]" style={{ width: `${percent(stats.other)}%` }} />
             </div>}
             <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {metrics.map(({ label, value, category, icon: Icon, color, bg }) => (
@@ -149,16 +149,16 @@ export default function ShiftStatsSection({
                   aria-pressed={activeCategory === category}
                   disabled={!onCategoryChange}
                   onClick={() => onCategoryChange?.(activeCategory === category ? null : category)}
-                  className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] ${activeCategory === category
-                    ? "border-[#008f92] bg-[#effafa] shadow-[0_0_0_1px_#008f92]"
-                    : "border-[#e4eaea] bg-white hover:border-[#9bc8c9] hover:bg-[#f7fbfb]"} ${onCategoryChange ? "cursor-pointer" : "cursor-default"}`}
+                  className={`flex min-h-16 items-center gap-3 rounded-[12px] border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] ${activeCategory === category
+                    ? "border-[#007679] dark:border-[#7fd3d3] bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 shadow-[0_0_0_1px_#007679]"
+                    : "border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] hover:border-[#bfe3e2] dark:hover:border-[#0f7e7d]/40 hover:bg-[#f4f6f7] dark:hover:bg-white/5"} ${onCategoryChange ? "cursor-pointer" : "cursor-default"}`}
                 >
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ color, backgroundColor: bg }}>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px]" style={{ color, backgroundColor: bg }}>
                     <Icon aria-hidden="true" className="h-5 w-5" />
                   </span>
                   <span>
-                    {loading ? <Skeleton data-testid="shift-stat-skeleton-value" className="h-6 w-10 rounded" /> : <span className="block text-xl font-bold text-[#183738]">{value}</span>}
-                    <span className="block text-xs font-semibold text-[#687778]">{label}</span>
+                    {loading ? <Skeleton data-testid="shift-stat-skeleton-value" className="h-6 w-10 rounded" /> : <span className="block text-[20px] font-medium text-[#10141a] dark:text-[#f4f6f7]">{value}</span>}
+                    <span className="block text-[13px] text-[#4b535b] dark:text-[#9aa4a8]">{label}</span>
                   </span>
                 </button>
               ))}
@@ -169,11 +169,11 @@ export default function ShiftStatsSection({
 
       {maintenanceHref ? <a
         href={maintenanceHref}
-        className="group relative overflow-hidden rounded-2xl border border-[#efcbc6] bg-[#fff5f3] p-5 shadow-[0_8px_30px_rgba(126,48,41,0.06)] transition-colors hover:border-[#dca49c] hover:bg-[#ffefec] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a4038] focus-visible:ring-offset-2"
+        className="group relative overflow-hidden rounded-[16px] border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 p-5 transition-colors hover:border-[#f5c2c0] dark:hover:border-[#ff6b5e]/30 hover:bg-[#fdf2f1] dark:hover:bg-[#ff6b5e]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5484d] focus-visible:ring-offset-2"
       >
         <AttentionCardContent loading={loading} value={stats.needsAttention} linked />
       </a> : (
-        <div className="relative overflow-hidden rounded-2xl border border-[#efcbc6] bg-[#fff5f3] p-5 shadow-[0_8px_30px_rgba(126,48,41,0.06)]">
+        <div className="relative overflow-hidden rounded-[16px] border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 p-5">
           <AttentionCardContent loading={loading} value={stats.needsAttention} linked={false} />
         </div>
       )}

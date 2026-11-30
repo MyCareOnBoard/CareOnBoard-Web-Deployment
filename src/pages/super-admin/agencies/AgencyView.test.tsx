@@ -66,7 +66,7 @@ describe("AgencyView", () => {
     expect(loader).toHaveClass(
       "animate-spin",
       "motion-reduce:animate-none",
-      "text-[#00b4b8]",
+      "text-[#007679]",
     );
   });
 });

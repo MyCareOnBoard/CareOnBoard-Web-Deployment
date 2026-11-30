@@ -93,23 +93,23 @@ export function SuperAdminShiftScope({ children, agency: suppliedAgency, agencyI
   );
 
   if (!canManageShifts) {
-    return <p role="alert" className="px-4 py-8 text-sm font-medium text-[#7e3029]">You do not have Shift Management access.</p>;
+    return <p role="alert" className="px-4 py-8 text-sm font-medium text-[#b42318] dark:text-[#f8a1a1]">You do not have Shift Management access.</p>;
   }
   if (error) {
     return (
-      <div role="alert" className="rounded-2xl border border-[#efcbc6] bg-[#fff5f3] px-5 py-8 text-center">
-        <AlertTriangle className="mx-auto size-7 text-[#9a4038]" aria-hidden />
-        <p className="mt-2 text-sm font-semibold text-[#7e3029]">{error}</p>
+      <div role="alert" className="rounded-2xl border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 px-5 py-8 text-center">
+        <AlertTriangle className="mx-auto size-7 text-[#b42318] dark:text-[#f8a1a1]" aria-hidden />
+        <p className="mt-2 text-sm font-semibold text-[#b42318] dark:text-[#f8a1a1]">{error}</p>
         <Button type="button" variant="outline" className="mt-4" onClick={() => setRetryVersion((value) => value + 1)}>Try again</Button>
       </div>
     );
   }
   if (loading || resolvedAgency?.id !== agencyId) {
     return (
-      <div className="space-y-3 rounded-2xl border border-[#d9e4e4] bg-white p-5" aria-label="Loading agency context" aria-busy="true">
+      <div className="space-y-3 rounded-2xl border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-5" aria-label="Loading agency context" aria-busy="true">
         <Skeleton className="h-7 w-48 rounded" />
         {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} data-testid="agency-context-skeleton-row" className="flex items-center gap-4 rounded-xl border border-[#e4eaea] p-4">
+          <div key={index} data-testid="agency-context-skeleton-row" className="flex items-center gap-4 rounded-xl border border-[#e4e7ea] dark:border-white/10 p-4">
             <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
             <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-40 rounded" />
@@ -121,7 +121,7 @@ export function SuperAdminShiftScope({ children, agency: suppliedAgency, agencyI
     );
   }
   if (!resolvedAgency) {
-    return <p role="alert" className="px-4 py-8 text-sm font-medium text-[#7e3029]">Could not load this agency.</p>;
+    return <p role="alert" className="px-4 py-8 text-sm font-medium text-[#b42318] dark:text-[#f8a1a1]">Could not load this agency.</p>;
   }
 
   const requestedMode = new URLSearchParams(location.search).get("clientType");

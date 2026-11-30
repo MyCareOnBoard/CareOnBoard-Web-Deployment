@@ -281,15 +281,15 @@ export default function UserAccessModal({
     >
       <DialogContent
         ref={setPopoverContainer}
-        className="flex h-[min(940px,calc(100vh-24px))] w-[min(720px,calc(100vw-24px))] max-w-[720px] flex-col gap-0 rounded-[22px] border border-[#dfe5e5] bg-[#fdfefe] p-0 shadow-[0_24px_70px_rgba(21,54,55,0.18)] sm:h-[min(940px,calc(100vh-40px))] sm:rounded-[28px] md:!left-auto md:!right-6 md:!translate-x-0"
+        className="flex h-[min(940px,calc(100vh-24px))] w-[min(720px,calc(100vw-24px))] max-w-[720px] flex-col gap-0 rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-0 shadow-[0_24px_70px_rgba(21,54,55,0.18)] sm:h-[min(940px,calc(100vh-40px))] sm:rounded-[16px] md:!left-auto md:!right-6 md:!translate-x-0"
         showCloseButton={false}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#e6eaea] px-5 py-4 sm:px-7 sm:py-5">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#e4e7ea] dark:border-white/10 px-5 py-4 sm:px-7 sm:py-5">
           <div className="space-y-0.5">
-            <DialogTitle className="text-[20px] font-semibold leading-7 text-[#10141a]">
+            <DialogTitle className="text-[20px] font-semibold leading-7 text-[#10141a] dark:text-[#f4f6f7]">
               {mode === "create" ? "Add new user" : "Edit user"}
             </DialogTitle>
-            <DialogDescription className="text-[12px] leading-5 text-[#6b7073]">
+            <DialogDescription className="text-[12px] leading-5 text-[#4b535b] dark:text-[#9aa4a8]">
               Assign a clear role and review the final access before saving.
             </DialogDescription>
           </div>
@@ -298,7 +298,7 @@ export default function UserAccessModal({
             onClick={handleClose}
             disabled={isSaving}
             aria-label="Close user access form"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#dce1e2] bg-[#f1f4f4] text-[#303538] transition-colors hover:bg-[#e5ebeb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e4e7ea] dark:border-white/10 bg-[#f4f5f6] dark:bg-white/5 text-[#10141a] dark:text-[#f4f6f7] transition-colors hover:bg-[#e4e7ea] dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
@@ -310,7 +310,7 @@ export default function UserAccessModal({
               <div className="flex flex-col gap-1.5">
                 <Label
                   htmlFor="user-access-name"
-                  className="text-[12px] font-medium text-[#10141a]"
+                  className="text-[12px] font-medium text-[#10141a] dark:text-[#f4f6f7]"
                 >
                   Name
                 </Label>
@@ -320,14 +320,14 @@ export default function UserAccessModal({
                   onChange={(event) => setName(event.target.value)}
                   placeholder="Enter name"
                   disabled={isSaving}
-                  className="h-11 rounded-xl border-[#cfd4d5] bg-[#fbfcfc] px-4 text-[14px] text-[#10141a] placeholder:text-[#7b8083] focus-visible:border-[#008f92] focus-visible:ring-2 focus-visible:ring-[#008f92]/20"
+                  className="h-11 rounded-xl border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-4 text-[14px] text-[#10141a] dark:text-[#f4f6f7] placeholder:text-[#5b636b] dark:placeholder:text-[#9aa4a8] focus-visible:border-[#007679] dark:focus-visible:border-[#7fd3d3] focus-visible:ring-2 focus-visible:ring-[#007679]/20"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
                 <Label
                   htmlFor="user-access-email"
-                  className="text-[12px] font-medium text-[#10141a]"
+                  className="text-[12px] font-medium text-[#10141a] dark:text-[#f4f6f7]"
                 >
                   Email
                 </Label>
@@ -338,7 +338,7 @@ export default function UserAccessModal({
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="Enter email"
                   disabled={mode === "edit" || isSaving}
-                  className="h-11 rounded-xl border-[#cfd4d5] bg-[#fbfcfc] px-4 text-[14px] text-[#10141a] placeholder:text-[#7b8083] focus-visible:border-[#008f92] focus-visible:ring-2 focus-visible:ring-[#008f92]/20 disabled:bg-[#f0f2f2]"
+                  className="h-11 rounded-xl border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-4 text-[14px] text-[#10141a] dark:text-[#f4f6f7] placeholder:text-[#5b636b] dark:placeholder:text-[#9aa4a8] focus-visible:border-[#007679] dark:focus-visible:border-[#7fd3d3] focus-visible:ring-2 focus-visible:ring-[#007679]/20 disabled:bg-[#f4f5f6] dark:disabled:bg-white/5"
                 />
               </div>
             </div>
@@ -347,7 +347,7 @@ export default function UserAccessModal({
               <div className="flex items-center justify-between gap-3">
                 <Label
                   htmlFor="user-access-password"
-                  className="text-[12px] font-medium text-[#10141a]"
+                  className="text-[12px] font-medium text-[#10141a] dark:text-[#f4f6f7]"
                 >
                   Password
                 </Label>
@@ -355,7 +355,7 @@ export default function UserAccessModal({
                   type="button"
                   onClick={handleGeneratePassword}
                   disabled={isSaving}
-                  className="rounded-md px-2 py-1 text-[11px] font-semibold text-[#087b7e] transition-colors hover:bg-[#e9f8f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-md px-2 py-1 text-[11px] font-semibold text-[#007679] dark:text-[#7fd3d3] transition-colors hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Generate password
                 </button>
@@ -372,13 +372,13 @@ export default function UserAccessModal({
                       : "Enter password"
                   }
                   disabled={isSaving}
-                  className="h-11 rounded-xl border-[#cfd4d5] bg-[#fbfcfc] pl-4 pr-11 text-[14px] text-[#10141a] placeholder:text-[#7b8083] focus-visible:border-[#008f92] focus-visible:ring-2 focus-visible:ring-[#008f92]/20"
+                  className="h-11 rounded-xl border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] pl-4 pr-11 text-[14px] text-[#10141a] dark:text-[#f4f6f7] placeholder:text-[#5b636b] dark:placeholder:text-[#9aa4a8] focus-visible:border-[#007679] dark:focus-visible:border-[#7fd3d3] focus-visible:ring-2 focus-visible:ring-[#007679]/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((visible) => !visible)}
                   disabled={isSaving}
-                  className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#6f7477] transition-colors hover:bg-[#edf2f2] hover:text-[#10141a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#5b636b] dark:text-[#9aa4a8] transition-colors hover:bg-[#f4f6f7] dark:hover:bg-white/5 hover:text-[#10141a] dark:hover:text-[#f4f6f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? (
@@ -390,7 +390,7 @@ export default function UserAccessModal({
               </div>
             </div>
 
-            <div className="h-px bg-[#e8ecec]" />
+            <div className="h-px bg-[#e4e7ea] dark:bg-white/10" />
 
             {resolvedConfig ? (
               <RolePermissionsFields
@@ -405,12 +405,12 @@ export default function UserAccessModal({
                 className="space-y-3"
                 aria-label="Loading roles"
               >
-                <div className="h-4 w-28 animate-pulse rounded bg-[#dfe8e8]" />
+                <div className="h-4 w-28 animate-pulse rounded bg-[#e4e7ea] dark:bg-white/10" />
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {[0, 1, 2, 3].map((item) => (
                     <div
                       key={item}
-                      className="h-16 animate-pulse rounded-xl bg-[#edf2f2]"
+                      className="h-16 animate-pulse rounded-xl bg-[#f4f5f6] dark:bg-white/5"
                     />
                   ))}
                 </div>
@@ -418,13 +418,13 @@ export default function UserAccessModal({
             ) : (
               <div
                 role="alert"
-                className="flex flex-col gap-3 rounded-xl border border-[#e9c6c1] bg-[#fff5f3] p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <p className="text-[13px] font-semibold text-[#8f2f24]">
+                  <p className="text-[13px] font-semibold text-[#b42318] dark:text-[#f8a1a1]">
                     Roles could not be loaded
                   </p>
-                  <p className="mt-1 text-[12px] leading-5 text-[#8a514a]">
+                  <p className="mt-1 text-[12px] leading-5 text-[#b42318] dark:text-[#f8a1a1]">
                     {configError ||
                       "Try loading the access configuration again."}
                   </p>
@@ -432,7 +432,7 @@ export default function UserAccessModal({
                 <button
                   type="button"
                   onClick={() => void loadConfig()}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[#c97b70] px-4 text-[12px] font-semibold text-[#8f2f24] transition-colors hover:bg-[#fbe8e5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a83d30] focus-visible:ring-offset-2"
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[#e5484d] px-4 text-[12px] font-semibold text-[#b42318] dark:text-[#f8a1a1] transition-colors hover:bg-[#fdf2f1] dark:hover:bg-[#ff6b5e]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5484d] focus-visible:ring-offset-2"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Retry
@@ -442,7 +442,7 @@ export default function UserAccessModal({
 
             {resolvedConfig && (
               <>
-                <div className="h-px bg-[#e8ecec]" />
+                <div className="h-px bg-[#e4e7ea] dark:bg-white/10" />
                 <AgencyScopeField
                   agencies={agencies}
                   canAssignAllAgencies={resolvedConfig.canAssignAllAgencies}
@@ -465,12 +465,12 @@ export default function UserAccessModal({
           </div>
         </div>
 
-        <DialogFooter className="flex shrink-0 flex-row gap-3 border-t border-[#e6eaea] bg-[#f8fafa] px-5 py-4 sm:px-7">
+        <DialogFooter className="flex shrink-0 flex-row gap-3 border-t border-[#e4e7ea] dark:border-white/10 bg-[#f4f5f6] dark:bg-white/5 px-5 py-4 sm:px-7">
           <button
             type="button"
             onClick={handleClose}
             disabled={isSaving}
-            className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-[#9ca3a5] bg-[#fdfefe] px-4 text-[14px] font-semibold text-[#4d5457] transition-colors hover:bg-[#eef2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-4 text-[14px] font-semibold text-[#4b535b] dark:text-[#9aa4a8] transition-colors hover:bg-[#f4f6f7] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
           </button>
@@ -478,7 +478,7 @@ export default function UserAccessModal({
             type="button"
             onClick={() => void handleSave()}
             disabled={saveIsDisabled}
-            className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#087f82] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#066d70] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#b8c3c3] disabled:text-[#f4f7f7]"
+            className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#003839] dark:bg-[#0f7e7d] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#e4e7ea] dark:disabled:bg-white/20 disabled:text-[#f4f7f7]"
           >
             {isSaving && (
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" />

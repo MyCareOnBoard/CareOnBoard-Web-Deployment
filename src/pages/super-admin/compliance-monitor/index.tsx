@@ -1,5 +1,6 @@
+import { AgencyPageHeader } from "@/components/agency/AgencyShell";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, ShieldCheck, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 
@@ -331,35 +332,29 @@ export default function ComplianceMonitor() {
   };
 
   return (
-    <main className="min-w-0 space-y-6 font-['Urbanist']">
-      <header>
-        <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[#00B4B8]">
-          Compliance operations
-        </p>
-        <h1 className="mt-1 text-[clamp(1.875rem,4vw,2.5rem)] font-bold leading-tight text-[#10141A]">
-          Compliance monitor
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6B7280]">
-          Review compliance issues and notify the right agency team.
-        </p>
-      </header>
+    <main className="min-w-0 space-y-6">
+      <AgencyPageHeader
+        icon={ShieldCheck}
+        title="Compliance monitor"
+        description="Review compliance issues and notify the right agency team."
+      />
 
       <section
         aria-label="Compliance filters"
-        className="rounded-2xl border border-[#E6EAEC] bg-white p-4 shadow-sm sm:p-5"
+        className="min-w-0"
       >
         <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,0.72fr)_auto] lg:items-end">
           <div className="min-w-0">
             <label
               htmlFor="compliance-search"
-              className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-[#6B7280]"
+              className="mb-1.5 block text-[12px] font-medium text-[#4b535b] dark:text-[#9aa4a8]"
             >
               Search issues
             </label>
             <div className="relative">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#808081]"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5b636b] dark:text-[#9aa4a8]"
               />
               <input
                 id="compliance-search"
@@ -372,14 +367,14 @@ export default function ComplianceMonitor() {
                   setExpandedIssueId(null);
                 }}
                 placeholder="Search by name, email, or agency"
-                className="h-12 w-full rounded-xl border border-[#DCE3E5] bg-[#F8FAFA] py-3 pl-10 pr-11 text-sm text-[#10141A] outline-none transition placeholder:text-[#9AA1A6] focus:border-[#00B4B8] focus:bg-white focus:ring-2 focus:ring-[#00B4B8]/15"
+                className="h-11 w-full rounded-[10px] border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#151c22] py-3 pl-10 pr-11 text-sm text-[#10141A] dark:text-[#f4f6f7] outline-none transition placeholder:text-[#5b636b] dark:placeholder:text-[#9aa4a8] focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:bg-white dark:focus:bg-[#1b232b] focus:ring-2 focus:ring-[#007679]/15"
               />
               {searchInput && (
                 <button
                   type="button"
                   aria-label="Clear compliance search"
                   onClick={clearSearch}
-                  className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-[#6B7280] transition hover:bg-[#E8F7F7] hover:text-[#007F83] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00B4B8]"
+                  className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-[#5b636b] dark:text-[#9aa4a8] transition hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20 hover:text-[#007679] dark:hover:text-[#7fd3d3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
@@ -388,7 +383,7 @@ export default function ComplianceMonitor() {
           </div>
 
           <div className="min-w-0">
-            <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-[#6B7280]">
+            <label className="mb-1.5 block text-[12px] font-medium text-[#4b535b] dark:text-[#9aa4a8]">
               Agency
             </label>
             <SearchSelect
@@ -403,26 +398,26 @@ export default function ComplianceMonitor() {
               disabled={agencyQuery.isLoading || agencyQuery.isError}
             />
             {agencyQuery.isError && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#A13D2D]">
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#b42318] dark:text-[#f8a1a1]">
                 <span>Couldn't load agencies.</span>
                 <button
                   type="button"
                   aria-label="Retry agency filter"
                   onClick={() => void agencyQuery.refetch()}
-                  className="font-semibold text-[#007F83] underline decoration-[#99E0E2] underline-offset-2"
+                  className="font-semibold text-[#007679] dark:text-[#7fd3d3] underline decoration-[#007679] dark:decoration-[#7fd3d3] underline-offset-2"
                 >
                   Retry
                 </button>
               </div>
             )}
             {urlAgencyValidationStatus === "error" && (
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#A13D2D]">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#b42318] dark:text-[#f8a1a1]">
                   <span>Couldn't verify the selected agency.</span>
                   <button
                     type="button"
                     aria-label="Retry selected agency validation"
                     onClick={() => void requestedAgencyQuery.refetch()}
-                    className="font-semibold text-[#007F83] underline decoration-[#99E0E2] underline-offset-2"
+                    className="font-semibold text-[#007679] dark:text-[#7fd3d3] underline decoration-[#007679] dark:decoration-[#7fd3d3] underline-offset-2"
                   >
                     Retry
                   </button>
@@ -435,7 +430,7 @@ export default function ComplianceMonitor() {
               type="button"
               variant="outline"
               onClick={clearFilters}
-              className="h-12 w-full border-[#CFE4E5] bg-white text-[#007F83] hover:bg-[#EDFAFA] lg:w-auto"
+              className="h-11 w-full rounded-[10px] border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-transparent text-[#007679] dark:text-[#7fd3d3] hover:bg-[#e0f3f3] dark:hover:bg-[#0f7e7d]/20 lg:w-auto"
             >
               <X aria-hidden="true" />
               Clear filters
@@ -444,14 +439,14 @@ export default function ComplianceMonitor() {
         </div>
 
         {agencyScope && (
-          <div className="mt-4 flex flex-col gap-3 border-t border-[#E6EAEC] pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-medium text-[#36595A]" aria-live="polite">
+          <div className="mt-4 flex flex-col gap-3 border-t border-[#e4e7ea] dark:border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-medium text-[#10141a] dark:text-[#f4f6f7]" aria-live="polite">
               Showing compliance issues for {agencyScope.agencyName}
             </p>
             <button
               type="button"
               onClick={clearAgencyScope}
-              className="w-fit text-sm font-semibold text-[#007F83] underline decoration-[#99E0E2] underline-offset-4"
+              className="w-fit text-sm font-semibold text-[#007679] dark:text-[#7fd3d3] underline decoration-[#007679] dark:decoration-[#7fd3d3] underline-offset-4"
             >
               Clear agency only
             </button>
@@ -461,7 +456,7 @@ export default function ComplianceMonitor() {
       <div
         role="tablist"
         aria-label="Compliance issue categories"
-        className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+        className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-[12px] bg-[#f4f5f6] p-1 dark:bg-white/5"
       >
         {CATEGORIES.map((category) => {
           const active = activeTab === category;
@@ -473,13 +468,13 @@ export default function ComplianceMonitor() {
               role="tab"
               aria-selected={active}
               aria-controls="compliance-results"
-              variant={active ? "default" : "outline"}
+              variant="ghost"
               onClick={() => handleTabChange(category)}
               className={
-                "h-11 shrink-0 " +
+                "h-9 shrink-0 rounded-[9px] px-3.5 text-[14px] " +
                 (active
-                  ? "border border-[#00B4B8]"
-                  : "border-[#E6EAEC] bg-white text-[#6B7280] hover:bg-[#F5F7F8] hover:text-[#10141A]")
+                  ? "bg-[#003839] font-medium text-white shadow-[0_1px_2px_rgba(16,20,26,0.12)] hover:bg-[#003839] hover:text-white dark:bg-[#0f7e7d] dark:hover:bg-[#0f7e7d]"
+                  : "font-normal text-[#4b535b] hover:bg-transparent hover:text-[#10141a] dark:text-[#9aa4a8] dark:hover:bg-transparent dark:hover:text-[#f4f6f7]")
               }
             >
               {CATEGORY_META[category].tab}
@@ -492,19 +487,19 @@ export default function ComplianceMonitor() {
         id="compliance-results"
         role="tabpanel"
         aria-labelledby={`compliance-tab-${activeTab}`}
-        className="rounded-[32px] border border-[#E8ECEF] bg-white/80 p-4 shadow-sm sm:p-6"
+        className="rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-4 sm:p-6"
       >
         <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-[22px] font-bold text-[#10141A]">
+            <h2 className="text-[18px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
               {categoryMeta.title}
             </h2>
-            <p className="mt-1 text-sm text-[#6B7280]">
+            <p className="mt-1 text-sm text-[#5b636b] dark:text-[#9aa4a8]">
               {categoryMeta.subtitle}
             </p>
           </div>
           {pagination && (
-            <span className="w-fit rounded-full bg-[#EDFAFA] px-3 py-1.5 text-xs font-semibold text-[#007F83]">
+            <span className="w-fit rounded-full bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 px-3 py-1.5 text-xs font-semibold text-[#007679] dark:text-[#7fd3d3]">
               {pagination.total} {pagination.total === 1 ? "issue" : "issues"}
             </span>
           )}
@@ -519,7 +514,7 @@ export default function ComplianceMonitor() {
             onRetry={() => void currentQuery.refetch()}
           />
         ) : currentData.length === 0 ? (
-          <div className="rounded-2xl border border-[#E6EAEC] bg-[#F5F7F8] p-6 text-center text-sm text-[#6B7280]">
+          <div className="rounded-2xl border border-[#e4e7ea] dark:border-white/10 bg-[#f4f5f6] dark:bg-white/5 p-6 text-center text-sm text-[#5b636b] dark:text-[#9aa4a8]">
             {categoryMeta.empty}
           </div>
         ) : (
@@ -556,13 +551,13 @@ export default function ComplianceMonitor() {
               aria-label="Previous compliance page"
               disabled={currentPage === 1}
               onClick={() => changePage(Math.max(1, currentPage - 1))}
-              className="border-[#E6EAEC] bg-white text-[#10141A]"
+              className="border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] text-[#10141A] dark:text-[#f4f6f7]"
             >
               <ChevronLeft aria-hidden="true" />
             </Button>
-            <p className="min-w-16 text-center text-sm font-semibold text-[#10141A]">
+            <p className="min-w-16 text-center text-sm font-semibold text-[#10141A] dark:text-[#f4f6f7]">
               {currentPage}{" "}
-              <span className="font-normal text-[#808081]">
+              <span className="font-normal text-[#5b636b] dark:text-[#9aa4a8]">
                 of {totalPages}
               </span>
             </p>
@@ -575,7 +570,7 @@ export default function ComplianceMonitor() {
               onClick={() =>
                 changePage(Math.min(totalPages, currentPage + 1))
               }
-              className="border-[#E6EAEC] bg-white text-[#10141A]"
+              className="border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] text-[#10141A] dark:text-[#f4f6f7]"
             >
               <ChevronRight aria-hidden="true" />
             </Button>

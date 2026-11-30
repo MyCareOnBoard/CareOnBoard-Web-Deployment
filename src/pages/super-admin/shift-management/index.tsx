@@ -41,34 +41,39 @@ function activeSorted(agencies: Iterable<OperationalAgencySummary>): Operational
 function ShiftWorkspaceSkeleton() {
   return (
     <div className="space-y-5 pb-6" aria-label="Loading shift workspace" aria-busy="true">
-      <div className="rounded-2xl border border-[#d9e4e4] bg-white p-5">
-        <Skeleton className="h-7 w-52 rounded" />
-        <Skeleton className="mt-2 h-4 w-80 max-w-full rounded" />
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Skeleton className="h-11 w-56 rounded-xl" />
-          <Skeleton className="h-11 w-64 rounded-xl" />
+      <div className="flex flex-col gap-4 border-b border-[#eceef0] pb-6 dark:border-white/10 xl:flex-row xl:items-end xl:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <Skeleton className="h-12 w-12 shrink-0 rounded-full" />
+          <div className="min-w-0">
+            <Skeleton className="h-8 w-52 rounded" />
+            <Skeleton className="mt-2 h-4 w-80 max-w-full rounded" />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Skeleton className="h-11 w-56 rounded-[10px]" />
+          <Skeleton className="h-11 w-64 rounded-[10px]" />
         </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
-        <div className="rounded-2xl border border-[#d9e4e4] bg-white p-5">
+        <div className="rounded-[16px] border border-[#e4e7ea] dark:border-white/10 bg-white dark:bg-[#1b232b] p-5">
           <Skeleton className="h-4 w-28 rounded" />
           <Skeleton className="mt-3 h-8 w-40 rounded" />
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} data-testid="shift-workspace-skeleton-card" className="rounded-xl border border-[#e4eaea] p-3">
+              <div key={index} data-testid="shift-workspace-skeleton-card" className="rounded-[12px] border border-[#e4e7ea] dark:border-white/10 p-3">
                 <Skeleton className="h-10 w-full rounded-lg" />
               </div>
             ))}
           </div>
         </div>
-        <div data-testid="shift-workspace-skeleton-card" className="rounded-2xl border border-[#efdedb] bg-white p-5">
-          <Skeleton className="h-11 w-11 rounded-xl" />
+        <div data-testid="shift-workspace-skeleton-card" className="rounded-[16px] border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-white dark:bg-[#1b232b] p-5">
+          <Skeleton className="h-11 w-11 rounded-[12px]" />
           <Skeleton className="mt-8 h-9 w-16 rounded" />
           <Skeleton className="mt-2 h-4 w-32 rounded" />
         </div>
       </div>
-      <Skeleton className="h-16 w-full rounded-xl" />
-      <Skeleton className="h-[28rem] w-full rounded-2xl" />
+      <Skeleton className="h-11 w-56 rounded-[12px]" />
+      <Skeleton className="h-[28rem] w-full rounded-[16px]" />
     </div>
   );
 }
@@ -221,9 +226,9 @@ export default function ShiftManagementWorkspace() {
 
   if (!isMaintenanceRoute && isError) {
     return (
-      <div className="rounded-2xl border border-[#efcbc6] bg-[#fff5f3] px-5 py-8 text-center" role="alert">
-        <AlertTriangle aria-hidden="true" className="mx-auto h-7 w-7 text-[#9a4038]" />
-        <p className="mt-2 text-sm font-semibold text-[#7e3029]">Could not load your agencies.</p>
+      <div className="rounded-[16px] border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 px-5 py-8 text-center" role="alert">
+        <AlertTriangle aria-hidden="true" className="mx-auto h-7 w-7 text-[#b42318] dark:text-[#f8a1a1]" />
+        <p className="mt-2 text-sm font-semibold text-[#b42318] dark:text-[#f8a1a1]">Could not load your agencies.</p>
         <Button type="button" variant="outline" className="mt-4 min-h-11" onClick={() => void refetch()}>Try again</Button>
       </div>
     );
@@ -257,7 +262,7 @@ export default function ShiftManagementWorkspace() {
 
       <nav
         aria-label="Shift workspace sections"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dce3e3] bg-white/70 p-2"
+        className="flex flex-wrap items-center justify-between gap-3"
       >
         <div className="flex min-w-0 flex-wrap gap-2">
           {[
@@ -273,9 +278,9 @@ export default function ShiftManagementWorkspace() {
               type="button"
               aria-current={active ? "page" : undefined}
               onClick={() => openSection(pathname)}
-              className={`min-h-11 rounded-lg px-4 text-sm font-semibold transition-colors cursor-pointer ${active
-                ? "bg-[#075b5d] text-white"
-                : "text-[#4d5a5c] hover:bg-[#edf5f5]"}`}
+              className={`h-10 cursor-pointer rounded-[10px] px-4 text-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] ${active
+                ? "bg-[#003839] text-white dark:bg-[#0f7e7d]"
+                : "text-[#4b535b] hover:bg-[#f4f6f7] dark:text-[#9aa4a8] dark:hover:bg-white/5"}`}
             >
               {label}
             </button>
@@ -285,7 +290,7 @@ export default function ShiftManagementWorkspace() {
         {isShiftsRoute ? (
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <ShiftCategoryFilter value={activeShiftCategory} onChange={changeShiftCategory} />
-            <div role="group" aria-label="Shift workspace view" className="grid grid-cols-2 rounded-lg bg-[#e9eeee] p-1">
+            <div role="group" aria-label="Shift workspace view" className="flex rounded-[12px] bg-[#f4f5f6] p-1 dark:bg-white/5">
             {([
               ["calendar", "Calendar", CalendarDays],
               ["list", "List", List],
@@ -296,9 +301,9 @@ export default function ShiftManagementWorkspace() {
                 aria-label={`${label} view`}
                 aria-pressed={workspace.view === view}
                 onClick={() => changeView(view)}
-                className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92] ${workspace.view === view
-                  ? "bg-white text-[#075b5d] shadow-[0_1px_2px_rgba(26,54,55,0.12)]"
-                  : "text-[#5e696b] hover:bg-white/60"}`}
+                className={`inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[9px] px-3 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#007679] ${workspace.view === view
+                  ? "bg-[#003839] font-medium text-white shadow-[0_1px_2px_rgba(16,20,26,0.12)] dark:bg-[#0f7e7d]"
+                  : "text-[#4b535b] hover:text-[#10141a] dark:text-[#9aa4a8] dark:hover:text-[#f4f6f7]"}`}
               >
                 <Icon aria-hidden="true" className="h-4 w-4" />
                 {label}
@@ -313,7 +318,7 @@ export default function ShiftManagementWorkspace() {
         <div
           role="status"
           aria-label="Selected operational agency"
-          className="rounded-xl border border-[#b9dfe0] bg-[#eefafa] px-4 py-3 text-sm text-[#234f50]"
+          className="rounded-[12px] border border-[#bfe3e2] dark:border-[#0f7e7d]/40 bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 px-4 py-3 text-sm text-[#4b535b] dark:text-[#9aa4a8]"
         >
           Operating in <strong>{selectedAgencies[0].name}</strong>
         </div>

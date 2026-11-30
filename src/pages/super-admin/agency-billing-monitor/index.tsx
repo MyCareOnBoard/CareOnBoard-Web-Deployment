@@ -98,7 +98,7 @@ export default function AgencyBillingMonitorPage() {
 		<div className="min-h-[calc(100vh-200px)]">
 			<AgencyBillingPageHeader view={view} onToggleView={toggleView} />
 
-			<div className="backdrop-blur-[20px] bg-white/30 border border-white/30 rounded-[30px] p-6 min-h-[600px]">
+			<div className="min-h-[480px] rounded-[16px] border border-[#e4e7ea] bg-white p-4 dark:border-white/10 dark:bg-[#1b232b] sm:p-5">
 				<AgencyBillingToolbar
 					view={view}
 					search={search}

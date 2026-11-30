@@ -1,4 +1,6 @@
+import { LifeBuoy } from "lucide-react";
 import { useParams, useSearchParams } from "react-router";
+import { AgencyPageHeader } from "@/components/agency/AgencyShell";
 import { MessagingPage } from "@/components/chat/MessagingPage";
 import { SupportDesk } from "@/components/support/SupportDesk";
 import { ViewSwitch } from "@/components/support/ViewSwitch";
@@ -13,7 +15,7 @@ export default function SuperAdminCorporateSupportPage() {
   const view = conversationId || searchParams.get("view") === "messages" ? "messages" : "cases";
   const switcher = (
     <ViewSwitch
-      label="Corporate Support views"
+      label="Corporate support views"
       value={view}
       options={[
         { value: "cases", label: "Agency cases", to: BASE },
@@ -24,24 +26,31 @@ export default function SuperAdminCorporateSupportPage() {
 
   if (view === "messages") {
     return (
-      <MessagingPage
-        pageTitle="Corporate Support"
-        basePath={BASE}
-        buttonColor="#00b8d4"
-        showFilterTabs={true}
-        showAgencyName={true}
-        headerSlot={switcher}
-      />
+      // The admin layout already pads the page, so cancel the messaging page's own gutters.
+      <div className="-mx-4 -mt-4 sm:-mx-6">
+        <MessagingPage
+          variant="agency"
+          pageTitle="Corporate support"
+          pageIcon={LifeBuoy}
+          pageDescription="Direct messages with agencies and their staff."
+          basePath={BASE}
+          showFilterTabs={true}
+          showAgencyName={true}
+          headerSlot={switcher}
+        />
+      </div>
     );
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-160px)] flex-col px-4 py-4 sm:px-6">
-      <div className="mb-4">
-        <h1 className="text-[24px] font-bold text-[#10141a] dark:text-[#f4f6f7] sm:text-[28px]">Corporate Support</h1>
-        <p className="mt-0.5 text-[13.5px] text-[#5d6b73] dark:text-[#9aa4a8]">Agencies&apos; questions. The assistant answers from platform articles first and hands the rest to the CareOnboard support team.</p>
-      </div>
-      <SupportDesk desk="corporate" headerSlot={switcher} />
+    <div className="flex min-h-[calc(100vh-160px)] flex-col gap-5 pb-6">
+      <AgencyPageHeader
+        icon={LifeBuoy}
+        title="Corporate support"
+        description="Agencies' questions. The assistant answers from platform articles first and hands the rest to the CareOnboard support team."
+        actions={switcher}
+      />
+      <SupportDesk desk="corporate" variant="agency" />
     </div>
   );
 }

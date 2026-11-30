@@ -210,26 +210,26 @@ export function UploadClientDocumentModal({
   return (
     <>
       <div
-        className="fixed inset-0 bg-transparent bg-opacity-40 backdrop-blur z-40"
+        className="fixed inset-0 bg-transparent bg-opacity-40 z-40"
         onClick={handleCancel}
       />
       {/* Modal */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-lg shadow-2xl w-full max-w-2xl relative animate-fadeIn p-6 max-h-[90vh] flex flex-col"
+          className="bg-white dark:bg-[#1b232b] rounded-lg shadow-2xl w-full max-w-2xl relative animate-fadeIn p-6 max-h-[90vh] flex flex-col"
         >
           {/* Header */}
           <div className="flex justify-between mb-3 flex-shrink-0">
             <div>
-              <h2 className="text-xl font-semibold text-gray-900">
+              <h2 className="text-xl font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                 {documentToEdit ? "Update Document" : "Upload Document"}
               </h2>
             </div>
             <button
               type="button"
               onClick={handleCancel}
-              className="cursor-pointer text-gray-400 hover:text-gray-600 transition-colors"
+              className="cursor-pointer text-[#5b636b] dark:text-[#9aa4a8] hover:text-[#4b535b] dark:hover:text-[#9aa4a8] transition-colors"
               aria-label="Close modal"
             >
               <X className="w-5 h-5" />
@@ -252,7 +252,7 @@ export function UploadClientDocumentModal({
                   })
                 }
               >
-                <SelectTrigger className="w-full h-[44px] rounded-[12px] border-[#cccccd] bg-white">
+                <SelectTrigger className="w-full h-[44px] rounded-[12px] border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b]">
                   <SelectValue placeholder="Select document type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -270,9 +270,9 @@ export function UploadClientDocumentModal({
               <>
                 <div className="mb-6">
                   <label className="text-sm mb-1 block">
-                    Document Name <span className="text-red-500">*</span>
+                    Document Name <span className="text-[#b42318] dark:text-[#f8a1a1]">*</span>
                   </label>
-                  <p className="text-xs text-[#808081] mb-2">
+                  <p className="text-xs text-[#5b636b] dark:text-[#9aa4a8] mb-2">
                     A unique identifier for this document type (e.g., "insurance-card", "medication-list")
                   </p>
                   <Input
@@ -280,7 +280,7 @@ export function UploadClientDocumentModal({
                     onChange={(e) =>
                       setFormData({ ...formData, customName: e.target.value })
                     }
-                    className="h-[44px] rounded-[12px] border-[#cccccd] bg-white"
+                    className="h-[44px] rounded-[12px] border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b]"
                     placeholder="Enter document name"
                     required
                   />
@@ -288,9 +288,9 @@ export function UploadClientDocumentModal({
 
                 <div className="mb-6">
                   <label className="text-sm mb-1 block">
-                    Document Title <span className="text-red-500">*</span>
+                    Document Title <span className="text-[#b42318] dark:text-[#f8a1a1]">*</span>
                   </label>
-                  <p className="text-xs text-[#808081] mb-2">
+                  <p className="text-xs text-[#5b636b] dark:text-[#9aa4a8] mb-2">
                     A descriptive title that will be displayed for this document (e.g., "Insurance Card", "Medication List")
                   </p>
                   <Input
@@ -298,7 +298,7 @@ export function UploadClientDocumentModal({
                     onChange={(e) =>
                       setFormData({ ...formData, customTitle: e.target.value })
                     }
-                    className="h-[44px] rounded-[12px] border-[#cccccd] bg-white"
+                    className="h-[44px] rounded-[12px] border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b]"
                     placeholder="Enter document title"
                     required
                   />
@@ -311,7 +311,7 @@ export function UploadClientDocumentModal({
               <Popover open={isIssuedDateOpen} onOpenChange={setIsIssuedDateOpen}>
                 <PopoverTrigger asChild>
                   <button type="button" className="w-full focus:outline-none">
-                    <InputGroup className="h-[44px] bg-white border border-[#cccccd] rounded-[12px] px-4">
+                    <InputGroup className="h-[44px] bg-white dark:bg-[#1b232b] border border-[#dcdfe2] dark:border-white/15 rounded-[12px] px-4">
                       <InputGroupInput
                         value={
                           formData.issuedOnDate
@@ -320,15 +320,15 @@ export function UploadClientDocumentModal({
                         }
                         placeholder="Select date"
                         readOnly
-                        className="text-[#10141a]"
+                        className="text-[#10141a] dark:text-[#f4f6f7]"
                       />
                       <InputGroupAddon align="inline-end">
-                        <CalendarDays className="h-5 w-5 text-[#10141a]" />
+                        <CalendarDays className="h-5 w-5 text-[#10141a] dark:text-[#f4f6f7]" />
                       </InputGroupAddon>
                     </InputGroup>
                   </button>
                 </PopoverTrigger>
-                <PopoverContent align="start" className="mt-3 w-auto border-none bg-white p-0 shadow-lg">
+                <PopoverContent align="start" className="mt-3 w-auto border-none bg-white dark:bg-[#1b232b] p-0 shadow-lg">
                   <Calendar
                     mode="single"
                     selected={formData.issuedOnDate || undefined}
@@ -361,22 +361,22 @@ export function UploadClientDocumentModal({
               <Popover open={isExpiryDateOpen} onOpenChange={setIsExpiryDateOpen}>
                 <PopoverTrigger asChild>
                   <button type="button" className="w-full focus:outline-none">
-                    <InputGroup className="h-[44px] bg-white border border-[#cccccd] rounded-[12px] px-4">
+                    <InputGroup className="h-[44px] bg-white dark:bg-[#1b232b] border border-[#dcdfe2] dark:border-white/15 rounded-[12px] px-4">
                       <InputGroupInput
                         value={
                           formData.expiryDate ? format(formData.expiryDate, "MMM d, yyyy") : ""
                         }
                         placeholder="Select date"
                         readOnly
-                        className="text-[#10141a]"
+                        className="text-[#10141a] dark:text-[#f4f6f7]"
                       />
                       <InputGroupAddon align="inline-end">
-                        <CalendarDays className="h-5 w-5 text-[#10141a]" />
+                        <CalendarDays className="h-5 w-5 text-[#10141a] dark:text-[#f4f6f7]" />
                       </InputGroupAddon>
                     </InputGroup>
                   </button>
                 </PopoverTrigger>
-                <PopoverContent align="start" className="mt-3 w-auto border-none bg-white p-0 shadow-lg">
+                <PopoverContent align="start" className="mt-3 w-auto border-none bg-white dark:bg-[#1b232b] p-0 shadow-lg">
                   <Calendar
                     mode="single"
                     selected={formData.expiryDate || undefined}
@@ -473,7 +473,7 @@ export function UploadClientDocumentModal({
                 !formData.documentType ||
                 (formData.documentType === "other" && (!formData.customName || !formData.customTitle))
               }
-              className="w-full px-6 text-white font-medium bg-[#00b4b8] hover:bg-[#00a0a4] rounded-[60px] transition-colors h-11 flex items-center justify-center gap-2"
+              className="w-full px-6 text-white font-medium bg-[#003839] dark:bg-[#0f7e7d] hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] rounded-[10px] transition-colors h-11 flex items-center justify-center gap-2"
             >
               {isUploading ? (
                 <>

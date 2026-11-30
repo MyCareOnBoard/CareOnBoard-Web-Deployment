@@ -44,10 +44,10 @@ export default function ShiftDateRangeControl({
           setDraft(value);
           setOpen(true);
         }}
-        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#cfd7d7] bg-white px-3.5 text-[13px] font-semibold text-[#20282a] hover:bg-[#edf5f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#008f92]"
+        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-3.5 text-[13px] font-semibold text-[#10141a] dark:text-[#f4f6f7] hover:bg-[#f4f6f7] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]"
       >
         <span>{dateRangeLabel(value)}</span>
-        <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-[#087f82]" />
+        <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-[#007679] dark:text-[#7fd3d3]" />
       </button>
       <BillingDateRangeModal
         open={open}

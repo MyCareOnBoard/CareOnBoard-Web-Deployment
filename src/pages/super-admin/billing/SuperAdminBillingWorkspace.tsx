@@ -71,11 +71,11 @@ function NetworkBillingBridge() {
       data-scope={workspace.scope.kind}
       data-mode={workspace.mode ?? "all"}
       data-date-range={`${workspace.startDate}:${workspace.endDate}`}
-      className="rounded-2xl border border-dashed border-[#cbd8d8] bg-[#f8fbfb] px-5 py-8"
+      className="rounded-2xl border border-dashed border-[#dcdfe2] dark:border-white/15 bg-[#f4f5f6] dark:bg-white/5 px-5 py-8"
     >
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5f7778]">Network scope</p>
-      <h2 className="mt-1 text-lg font-semibold text-[#20282a]">All authorized agencies</h2>
-      <p className="mt-2 max-w-2xl text-sm text-[#687173]">
+      <p className="text-[12px] font-medium text-[#4b535b] dark:text-[#9aa4a8]">Network scope</p>
+      <h2 className="mt-1 text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">All authorized agencies</h2>
+      <p className="mt-2 max-w-2xl text-sm text-[#4b535b] dark:text-[#9aa4a8]">
         Network billing totals for this date range are being prepared. Agency billing remains available from the scope selector.
       </p>
     </section>
@@ -177,9 +177,9 @@ function WorkspaceFrame({
         />
 
         {error ? (
-          <div role="alert" className="rounded-2xl border border-[#efcbc6] bg-[#fff5f3] px-5 py-8 text-center">
-            <AlertTriangle className="mx-auto size-7 text-[#9a4038]" aria-hidden="true" />
-            <p className="mt-2 text-sm font-semibold text-[#7e3029]">{error}</p>
+          <div role="alert" className="rounded-2xl border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 px-5 py-8 text-center">
+            <AlertTriangle className="mx-auto size-7 text-[#b42318] dark:text-[#f8a1a1]" aria-hidden="true" />
+            <p className="mt-2 text-sm font-semibold text-[#b42318] dark:text-[#f8a1a1]">{error}</p>
             <Button type="button" variant="outline" className="mt-4 min-h-11" onClick={onRetry}>
               Try again
             </Button>
@@ -280,7 +280,7 @@ function AuthorizedBillingWorkspace({
 
   if (!workspace) {
     return (
-      <p role="alert" className="rounded-2xl border border-[#efcbc6] bg-[#fff5f3] px-5 py-8 text-sm font-medium text-[#7e3029]">
+      <p role="alert" className="rounded-2xl border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 px-5 py-8 text-sm font-medium text-[#b42318] dark:text-[#f8a1a1]">
         {parsed.error}
       </p>
     );
@@ -327,7 +327,7 @@ export default function SuperAdminBillingWorkspace() {
   const accessList = user?.profile?.accessList ?? [];
   if (!accessList.includes("Billing Management")) {
     return (
-      <p role="alert" className="px-4 py-8 text-sm font-medium text-[#7e3029]">
+      <p role="alert" className="px-4 py-8 text-sm font-medium text-[#b42318] dark:text-[#f8a1a1]">
         You do not have Billing Management access.
       </p>
     );

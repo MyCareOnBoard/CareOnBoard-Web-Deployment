@@ -50,15 +50,15 @@ export default function Step8Branding(
         <div className="space-y-6 w-[50%]">
             {/* Upload Logo */}
             <div>
-                <Label className="mb-2 text-[14px] font-medium text-[#10141a] block">Upload Logo</Label>
+                <Label className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7] block">Upload Logo</Label>
                 <div
                     className={cn(
-                        "border-2 bg-white border-[#e5e5e6] rounded-[12px] h-[71px] flex items-center justify-center hover:border-[#00b4b8] transition-colors cursor-pointer",
-                        fieldsWithErrors.includes("logo") && "border-red-500"
+                        "border-2 bg-white dark:bg-[#1b232b] border-[#e4e7ea] dark:border-white/10 rounded-[12px] h-[71px] flex items-center justify-center hover:border-[#007679] dark:hover:border-[#7fd3d3] transition-colors cursor-pointer",
+                        fieldsWithErrors.includes("logo") && "border-[#e5484d]"
                     )}>
                     <label htmlFor="logo-upload" className="flex items-center gap-2 cursor-pointer">
-                        <Upload className="w-5 h-5 text-[#808081]"/>
-                        <span className="text-[14px] text-[#808081]">
+                        <Upload className="w-5 h-5 text-[#5b636b] dark:text-[#9aa4a8]"/>
+                        <span className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8]">
               {logoPreview ? "Change logo" : "Upload logo here"}
             </span>
                         <input
@@ -76,7 +76,7 @@ export default function Step8Branding(
                     </div>
                 )}
                 {fieldsWithErrors.includes("logo") && (
-                    <p className="text-red-500 mt-1 text-[12px]">
+                    <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">
                         Logo is required.
                     </p>
                 )}
@@ -84,7 +84,7 @@ export default function Step8Branding(
 
             {/* Theme */}
             <div>
-                <Label className="mb-2 text-[14px] font-medium text-[#10141a] block">Theme</Label>
+                <Label className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7] block">Theme</Label>
                 <div className="flex items-center gap-3">
                     {predefinedColors.map((color) => (
                         <button
@@ -93,13 +93,13 @@ export default function Step8Branding(
                             disabled={true}
                             onClick={() => onChange("themeColor", color)}
                             className={`w-6 h-6 rounded-full transition-all opacity-[0.2] ${
-                                formData.themeColor === color ? "ring-2 ring-offset-2 ring-[#00b4b8]" : ""
+                                formData.themeColor === color ? "ring-2 ring-offset-2 ring-[#007679]" : ""
                             }`}
                             style={{backgroundColor: color}}
                         />
                     ))}
                     <div className="flex items-center gap-2 ml-2">
-                        <span className="text-[14px] text-[#808081]">Custom</span>
+                        <span className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8]">Custom</span>
                         <div>
                             <input
                                 type="color"
@@ -116,34 +116,34 @@ export default function Step8Branding(
                             placeholder="#000000"
                             disabled={true}
                             className={cn(
-                                "text-[14px] font-mono text-[#10141a] bg-white py-1 px-4 border border-[#e5e5e6] rounded focus:border-[#00b4b8] focus:ring-1 focus:ring-[#00b4b8] outline-none w-28",
-                                fieldsWithErrors.includes("themeColor") && "border-red-500"
+                                "text-[14px] font-mono text-[#10141a] dark:text-[#f4f6f7] bg-white dark:bg-[#1b232b] py-1 px-4 border border-[#e4e7ea] dark:border-white/10 rounded focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-1 focus:ring-[#007679] outline-none w-28",
+                                fieldsWithErrors.includes("themeColor") && "border-[#e5484d]"
                             )}
                         />
                         {fieldsWithErrors.includes("themeColor") && (
-                            <p className="text-red-500 mt-1 text-[12px]">
+                            <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">
                                 Theme color is required.
                             </p>
                         )}
                     </div>
                 </div>
-                <p className="text-[14px] text-[#808081] mt-2">Choose preferred theme for the app.</p>
+                <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8] mt-2">Choose preferred theme for the app.</p>
             </div>
 
             {/* Letterhead / Footer for Reports */}
             <div>
-                <Label className="mb-2 text-[14px] font-medium text-[#10141a] block">
+                <Label className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7] block">
                     Letterhead / Footer for Reports
                 </Label>
                 <div
                     className={cn(
-                        "border-2 bg-white border-[#e5e5e6] rounded-[12px] h-[71px] flex items-center justify-center hover:border-[#00b4b8] transition-colors cursor-pointer",
-                        fieldsWithErrors.includes("letterhead") && "border-red-500"
+                        "border-2 bg-white dark:bg-[#1b232b] border-[#e4e7ea] dark:border-white/10 rounded-[12px] h-[71px] flex items-center justify-center hover:border-[#007679] dark:hover:border-[#7fd3d3] transition-colors cursor-pointer",
+                        fieldsWithErrors.includes("letterhead") && "border-[#e5484d]"
                     )}
                 >
                     <label htmlFor="letterhead-upload" className="flex items-center gap-2 pointer-events-none">
-                        <Upload className="w-5 h-5 text-[#808081] opacity-[0.2]"/>
-                        <span className="text-[14px] text-[#808081] opacity-[0.2]">
+                        <Upload className="w-5 h-5 text-[#5b636b] dark:text-[#9aa4a8] opacity-[0.2]"/>
+                        <span className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8] opacity-[0.2]">
               {letterheadPreview ? "Change letterhead" : "Upload here"}
             </span>
                         <input
@@ -162,7 +162,7 @@ export default function Step8Branding(
                     </div>
                 )}
                 {fieldsWithErrors.includes("letterhead") && (
-                    <p className="text-red-500 mt-1 text-[12px]">
+                    <p className="text-[#b42318] dark:text-[#f8a1a1] mt-1 text-[12px]">
                         Letterhead is required.
                     </p>
                 )}

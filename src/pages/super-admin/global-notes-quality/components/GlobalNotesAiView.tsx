@@ -39,7 +39,7 @@ export function GlobalNotesAiView({
 
       <div className="mt-16 flex flex-col items-center text-center">
         <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-transparent">
-          <Sparkles fill="black" className="size-5 text-black" />
+          <Sparkles fill="black" className="size-5 text-[#10141a] dark:text-[#f4f6f7]" />
         </div>
         <div className="text-base font-semibold text-foreground">Ask Care AI anything</div>
 
@@ -51,7 +51,7 @@ export function GlobalNotesAiView({
                 key={prompt}
                 type="button"
                 variant="outline"
-                className="h-11 justify-start rounded-xl border-none bg-[#f7fafa] font-normal"
+                className="h-11 justify-start rounded-xl border-none bg-[#f4f5f6] dark:bg-white/5 font-normal"
                 onClick={() => onAskAi(prompt)}
               >
                 {prompt}
@@ -61,7 +61,7 @@ export function GlobalNotesAiView({
 
           <div className="mt-4 flex w-[55%] items-center rounded-full mx-auto">
             <Input
-              className="w-full rounded-full border-none bg-[#f7fafa] p-7 focus:ring-[#00b4b8]"
+              className="w-full rounded-full border-none bg-[#f4f5f6] dark:bg-white/5 p-7 focus:ring-[#007679]"
               value={aiPrompt}
               onChange={(e) => onAiPromptChange(e.target.value)}
               placeholder="Ask Care AI"

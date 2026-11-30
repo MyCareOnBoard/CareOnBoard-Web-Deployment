@@ -2,9 +2,12 @@ import { useEffectiveAgencyMode } from '@/hooks/useEffectiveAgencyMode';
 import { useClientDocumentRefresh } from '@/pages/shared/client-details/hooks/useClientDocumentRefresh';
 import { showClientChecklist } from '@/pages/shared/client-details/components/ClientDocumentChecklist';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Phone, Edit, ArrowLeft } from "lucide-react";
+import { Loader2, Phone } from "lucide-react";
 import { useParams, useSearchParams, useNavigate } from "react-router";
 import { Routes } from "@/routes/constants";
+import { AgencySegmented, agencyPrimaryButton } from "@/components/agency/AgencyListKit";
+import { cn } from "@/lib/utils";
+import { AdminBackHeader } from "@/pages/super-admin/components/AdminBackHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
@@ -170,7 +173,7 @@ export default function ClientDetailsPage() {
       id: clientId ?? "",
       name: formatClientName,
       roleLabel: "Client",
-      ageLabel: calculateAge ? `${calculateAge} yrs old` : "Age not available",
+      ageLabel: calculateAge != null ? `${calculateAge} yrs old` : "Not available",
       avatarUrl: client?.profileImage,
     }),
     [clientId, formatClientName, calculateAge, client?.profileImage]
@@ -180,158 +183,97 @@ export default function ClientDetailsPage() {
     return (
       <div className="min-h-[calc(100vh-200px)] flex items-center justify-center">
         <div className="text-center">
-          <p className="text-[16px] font-medium text-red-600 mb-2">
+          <p className="text-[16px] font-medium text-[#b42318] dark:text-[#f8a1a1] mb-2">
             {error || "Client not found"}
           </p>
-          <p className="text-[14px] font-medium text-[#808081]">
+          <p className="text-[14px] font-medium text-[#5b636b] dark:text-[#9aa4a8]">
             Please check the client ID and try again.
           </p>
-          <Button type="button" variant="outline" onClick={() => void fetchClient()}>Retry</Button>
+          <Button type="button" variant="outline" className="mt-4" onClick={() => void fetchClient()}>Retry</Button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-200px)]">
-      {/* Page Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => navigate(Routes.superAdmin.clientDirectory)}
-            className="cursor-pointer flex items-center justify-center w-10 h-10 rounded-full bg-[rgba(255,255,255,0.5)] backdrop-blur-sm border border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.7)] transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5 text-[#10141a]" />
-          </button>
-          <h1 className="text-[40px] font-semibold leading-[1.6] text-[#10141a]">
-            Client Management
-          </h1>
-        </div>
-        {/* <Button
-          className="h-[44px] w-[180px] rounded-[60px] px-[11px] py-[12px] gap-2 bg-[#00b4b8] hover:bg-[#00a0a4] text-white flex items-center justify-center font-medium transition-colors"
-          onClick={() => navigate(Routes.superAdmin.editClient.replace(":clientId", clientId || ""))}
-        >
-          <Edit className="w-5 h-5 text-white" />
-          Edit Client
-        </Button> */}
-      </div>
+    <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
+      <AdminBackHeader
+        title="Client management"
+        description={client ? clientDisplay.name : undefined}
+        backLabel="Back to clients directory"
+        onBack={() => navigate(Routes.superAdmin.clientDirectory)}
+      />
 
-      {/* Header Block */}
-      <div className="flex items-start justify-between gap-6">
+      <section aria-label="Client summary" className="flex flex-col gap-5 rounded-[16px] border border-[#e4e7ea] bg-white p-5 dark:border-white/10 dark:bg-[#1b232b] sm:flex-row sm:items-center sm:justify-between">
         {isLoading || !client ? (
           <div
             aria-label="Loading client header"
             aria-busy="true"
-            className="flex items-start gap-6"
+            className="flex items-center gap-4"
           >
-            <Skeleton className="h-[145px] w-[127px] rounded-[12px]" />
-            <div className="flex flex-col gap-4 pt-1">
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-7 w-56 rounded" />
-                <Skeleton className="h-3 w-36 rounded" />
-                <Skeleton className="h-3 w-44 rounded" />
-              </div>
-              <Skeleton className="h-[44px] w-[180px] rounded-[60px]" />
+            <Skeleton className="h-[88px] w-[88px] rounded-[12px]" />
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-7 w-56 rounded" />
+              <Skeleton className="h-3 w-36 rounded" />
+              <Skeleton className="h-3 w-44 rounded" />
             </div>
           </div>
         ) : (
-          <div className="flex items-start gap-6">
-            <Avatar className="w-[127px] h-[145px] rounded-[12px]">
-              {clientDisplay.avatarUrl && (
-                <AvatarImage
-                  src={clientDisplay.avatarUrl}
-                  alt={clientDisplay.name}
-                  className="w-full h-full object-cover aspect-auto rounded-[12px]"
-                />
-              )}
-              <AvatarFallback className="w-full h-full rounded-[12px] bg-gradient-to-br from-[#00b4b8] to-[#0090a8] text-white text-xl font-semibold">
-                {clientDisplay.name
-                  .split(" ")
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map((w) => w[0]?.toUpperCase())
-                  .join("")}
-              </AvatarFallback>
-            </Avatar>
+          <>
+            <div className="flex min-w-0 items-center gap-4">
+              <Avatar className="h-[88px] w-[88px] shrink-0 rounded-[12px]">
+                {clientDisplay.avatarUrl && (
+                  <AvatarImage
+                    src={clientDisplay.avatarUrl}
+                    alt=""
+                    className="h-full w-full rounded-[12px] object-cover"
+                  />
+                )}
+                <AvatarFallback className="h-full w-full rounded-[12px] bg-[#003839] text-xl font-medium text-white dark:bg-[#0f7e7d]">
+                  {clientDisplay.name
+                    .split(" ")
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase())
+                    .join("")}
+                </AvatarFallback>
+              </Avatar>
 
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1">
-                <p className="text-[24px] font-semibold leading-[normal] text-[#10141a]">
+              <div className="min-w-0">
+                <h2 className="truncate text-[22px] font-semibold leading-tight text-[#10141a] dark:text-[#f4f6f7]">
                   {clientDisplay.name}
-                </p>
-                <div className="flex flex-col gap-1 text-[12px] font-medium text-[#808081]">
-                  <span>Age: <span className="font-normal ps-2">{clientDisplay.ageLabel}</span></span>
-                  <span>Medical ID: <span className="font-normal ps-2">{client.medicaidId}</span></span>
-                </div>
+                </h2>
+                <dl className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+                  <div className="flex gap-1.5"><dt className="text-[#6b737a] dark:text-[#9aa4a8]">Age</dt><dd className="font-medium text-[#10141a] dark:text-[#f4f6f7]">{clientDisplay.ageLabel}</dd></div>
+                  <div className="flex gap-1.5"><dt className="text-[#6b737a] dark:text-[#9aa4a8]">Medical ID</dt><dd className="font-medium text-[#10141a] dark:text-[#f4f6f7]">{client.medicaidId || "Not available"}</dd></div>
+                </dl>
               </div>
-
-              {client.phone && (
-                <a
-                  href={`tel:${client.phone.replace(/\D/g, "")}`}
-                  className="h-[44px] w-[180px] rounded-[60px] px-[11px] py-[12px] gap-2 bg-[#00b4b8] hover:bg-[#00a0a4] text-white flex items-center justify-center font-medium transition-colors"
-                >
-                  <Phone className="w-5 h-5 text-white" />
-                  Call
-                </a>
-              )}
             </div>
-          </div>
+
+            {client.phone && (
+              <a href={`tel:${client.phone.replace(/\D/g, "")}`} className={cn(agencyPrimaryButton, "shrink-0")}>
+                <Phone aria-hidden="true" className="h-4 w-4" />
+                Call
+              </a>
+            )}
+          </>
         )}
+      </section>
 
-        {/* Tabs */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handleTabChange("activity")}
-            className={[
-              "h-[36px] w-[80px] rounded-[60px] px-[16px] py-[8px] text-[12px] font-medium leading-[1.4] backdrop-blur-[22px] cursor-pointer",
-              activeTab === "activity"
-                ? "bg-[#00b4b8] border border-[#00b4b8] text-white"
-                : "border border-[#b2b2b3] text-[#b2b2b3]",
-            ].join(" ")}
-          >
-            Activity
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange("profile")}
-            className={[
-              "h-[36px] w-[80px] rounded-[200px] px-[16px] py-[8px] text-[12px] font-medium leading-[1.4] backdrop-blur-[22px] cursor-pointer",
-              activeTab === "profile"
-                ? "bg-[#00b4b8] border border-[#00b4b8] text-white"
-                : "border border-[#b2b2b3] text-[#b2b2b3]",
-            ].join(" ")}
-          >
-            Profile
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange("services")}
-            className={[
-              "h-[36px] w-[100px] rounded-[200px] px-[16px] py-[8px] text-[12px] font-medium leading-[1.4] backdrop-blur-[22px] cursor-pointer",
-              activeTab === "services"
-                ? "bg-[#00b4b8] border border-[#00b4b8] text-white"
-                : "border border-[#b2b2b3] text-[#b2b2b3]",
-            ].join(" ")}
-          >
-            Services
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange("documents")}
-            className={[
-              "h-[36px] w-[100px] rounded-[200px] px-[16px] py-[8px] text-[12px] font-medium leading-[1.4] backdrop-blur-[22px] cursor-pointer",
-              activeTab === "documents"
-                ? "bg-[#00b4b8] border border-[#00b4b8] text-white"
-                : "border border-[#b2b2b3] text-[#b2b2b3]",
-            ].join(" ")}
-          >
-            Documents
-          </button>
-        </div>
-      </div>
+      <AgencySegmented<ClientDetailsTab>
+        label="Client sections"
+        value={activeTab as ClientDetailsTab}
+        onChange={handleTabChange}
+        className="w-fit"
+        options={[
+          { value: "activity", label: "Activity" },
+          { value: "profile", label: "Profile" },
+          { value: "services", label: "Services" },
+          { value: "documents", label: "Documents" },
+        ]}
+      />
 
-      {isLoading && activeTab === 'documents' && <div role="status" className="rounded-[20px] p-6">Loading document checklist…</div>}
+      {isLoading && activeTab === 'documents' && <div role="status" className="rounded-[16px] p-6">Loading document checklist…</div>}
       {/* Tab Content */}
       {!isLoading && client && activeTab === "activity" && (
         <SuperAdminClientActivityShifts
@@ -400,7 +342,7 @@ export default function ClientDetailsPage() {
       )}
 
       <AlertDialog open={activate485Open} onOpenChange={setActivate485Open}>
-        <AlertDialogContent className="bg-white">
+        <AlertDialogContent className="bg-white dark:bg-[#1b232b]">
           <AlertDialogHeader>
             <AlertDialogTitle>Activate this client?</AlertDialogTitle>
             <AlertDialogDescription>

@@ -1,3 +1,5 @@
+import { AgencyPageHeader } from "@/components/agency/AgencyShell";
+import { FileCheck2 } from "lucide-react";
 import {useEffect, useMemo, useState} from "react";
 
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/components/ui/dialog";
@@ -284,10 +286,12 @@ export default function GlobalNotesQualityPage() {
 	};
 
 	return (
-		<div className="">
-			<div className="flex flex-col gap-2">
-				<h1 className="text-3xl font-semibold tracking-tight text-foreground">Global Notes Quality</h1>
-			</div>
+		<div className="space-y-6 pb-6">
+			<AgencyPageHeader
+				icon={FileCheck2}
+				title="Global notes quality"
+				description="How well notes are written across every agency."
+			/>
 
 			{view === "overview" ? (
 				<GlobalNotesAiView

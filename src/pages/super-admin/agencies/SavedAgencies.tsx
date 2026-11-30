@@ -1,10 +1,11 @@
-import React, {useState} from "react";
-import {Button} from "@/components/ui/button";
-import {Input} from "@/components/ui/input";
-import {Search, ChevronLeft, ChevronRight, Trash2, ArrowLeft} from "lucide-react";
+import {useState} from "react";
+import {AgencyListCard, AgencyPagination, AgencySearchField, agencyPrimaryButton} from "@/components/agency/AgencyListKit";
+import {Skeleton} from "@/components/ui/skeleton";
+import {Trash2} from "lucide-react";
 import {useNavigate} from "react-router";
 import {Routes} from "@/routes/constants";
-import {cn} from "@/lib/utils";
+import {AdminBackHeader} from "@/pages/super-admin/components/AdminBackHeader";
+import { adminDangerOutlineButton } from "@/pages/super-admin/components/adminStyles";
 import {
     useGetDraftAgenciesQuery,
     useDeleteDraftAgencyMutation
@@ -25,8 +26,10 @@ export default function SavedAgencies() {
 
     const [deleteDraftAgency] = useDeleteDraftAgencyMutation();
 
-    const totalPages = Math.ceil(filteredAgencies.length / itemsPerPage);
-    const startIndex = (currentPage - 1) * itemsPerPage;
+    const totalPages = Math.max(1, Math.ceil(filteredAgencies.length / itemsPerPage));
+    // Deleting the last draft on a page must not leave the list on a page that no longer exists.
+    const page = Math.min(currentPage, totalPages);
+    const startIndex = (page - 1) * itemsPerPage;
     const paginatedAgencies = filteredAgencies.slice(startIndex, startIndex + itemsPerPage);
 
     const handleEdit = (draftId: string) => {
@@ -40,129 +43,69 @@ export default function SavedAgencies() {
             refetch();
         } catch (error) {
             console.error(error);
+            toast.error("Could not delete the saved agency. Try again.");
         }
     };
 
     return (
-        <div className="min-h-screen sflex flex-col">
-            <div className="flex-1 flex flex-col">
-                {/* Header */}
-                <div className="sticky top-0 px-8 py-6 z-10">
-                    <div className="flex items-center justify-between max-w-7xl mx-auto w-full">
-                        <div className="flex items-center gap-4">
-                            <button
-                                onClick={() => navigate(Routes.superAdmin.agencies)}
-                                className="cursor-pointer flex items-center justify-center w-10 h-10 rounded-full bg-[rgba(255,255,255,0.5)] backdrop-blur-sm border border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.7)] transition-colors"
-                            >
-                                <ArrowLeft className="w-5 h-5 text-[#10141a]" />
-                            </button>
-                            <h2 className="text-4xl font-bold text-[#10141a]">Add new agency</h2>
-                        </div>
-                    </div>
-                </div>
+        <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
+            <AdminBackHeader
+                title="Saved agencies"
+                description="Agency applications saved to finish later."
+                backLabel="Back to agency directory"
+                onBack={() => navigate(Routes.superAdmin.agencies)}
+                actions={<AgencySearchField label="Search saved agencies" value={searchQuery} onChange={(value) => { setSearchQuery(value); setCurrentPage(1); }} className="w-full sm:w-[300px]" />}
+            />
 
-                {/* Content */}
-                <div
-                    className={cn(
-                        "flex-1 overflow-y-auto px-8 py-6 bg-[#FFFFFF4D] rounded-xl",
-                        (paginatedAgencies.length === 0 || isDraftingAgencies) && "min-h-[calc(100vh-200px)]"
-                    )}
-                >
-                    <div className="max-w-7xl mx-auto">
-                        {/* Saved Agencies Header */}
-                        <div className="mb-6">
-                            <div className="flex items-center justify-between mb-2">
-                                <div>
-                                    <h3 className="text-[20px] font-medium text-[#10141a]">Saved Agencies</h3>
-                                    <p className="text-[14px] text-[#808081]">These Are The Saved Applications</p>
-                                </div>
-                                <div className="relative w-[300px]">
-                                    <Search
-                                        className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#808081]"/>
-                                    <Input
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        placeholder="Search"
-                                        className="h-[44px] pl-10 rounded-[12px] border-[#e5e5e6] focus:border-[#00b4b8] focus:ring-[#00b4b8]"
-                                    />
-                                </div>
+            <AgencyListCard label="Saved agencies">
+                {isDraftingAgencies ? (
+                    <div aria-label="Loading saved agencies" aria-busy="true" className="divide-y divide-[#eceef0] dark:divide-white/10">
+                        {Array.from({length: 4}).map((_, index) => (
+                            <div key={index} className="flex items-center justify-between gap-4 px-4 py-4">
+                                <Skeleton className="h-5 w-48 rounded"/>
+                                <Skeleton className="h-9 w-56 rounded-[10px]"/>
                             </div>
-                        </div>
-
-                        {/* Saved Agencies List */}
-                        <div className="space-y-4">
-                            {!isDraftingAgencies && (
-                                paginatedAgencies.length > 0
-                                ? paginatedAgencies.map((agency) => (
-                                    <div
-                                        key={agency.id}
-                                        className="rounded-[20px] flex items-center justify-between border border-transparent transition-colors"
+                        ))}
+                    </div>
+                ) : paginatedAgencies.length > 0 ? (
+                    <ul className="divide-y divide-[#eceef0] dark:divide-white/10">
+                        {paginatedAgencies.map((agency) => (
+                            <li key={agency.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="min-w-0">
+                                    <p className="truncate text-[15px] font-medium text-[#10141a] dark:text-[#f4f6f7]">{agency.draftName}</p>
+                                    <p className="mt-0.5 text-[13px] text-[#4b535b] dark:text-[#9aa4a8]">{agency.createdAt ? `Saved on ${new Date(agency.createdAt).toDateString()}` : "Saved date not available"}</p>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-2">
+                                    <button type="button" onClick={() => handleEdit(agency.id)} className={agencyPrimaryButton}>Edit application</button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDelete(agency.id)}
+                                        aria-label={`Delete ${agency.draftName}`}
+                                        className={adminDangerOutlineButton}
                                     >
-                                        <div className="flex items-center gap-16">
-                                            <div className="flex flex-col">
-                                                <p className="text-[16px] font-semibold text-[#10141a]">{agency.draftName}</p>
-                                            </div>
-                                            <div className="text-[14px] font-medium">
-                                                <p className="text-[#808081] mb-0">Saved on</p>
-                                                <p className="text-[#10141a]">{agency.createdAt ? new Date(agency.createdAt)?.toDateString() : ""}</p>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <Button
-                                                onClick={() => handleEdit(agency.id)}
-                                                className="bg-[#00b4b8] hover:bg-[#009da1] text-white px-4 py-2 rounded-[60px] font-semibold text-[14px] h-[36px] w-[159px]"
-                                            >
-                                                Edit Application
-                                            </Button>
-                                            <Button
-                                                onClick={() => handleDelete(agency.id)}
-                                                className="bg-[#f04438] hover:bg-[#d63b2f] text-white px-4 py-2 rounded-[60px] font-semibold text-[14px] h-[36px]"
-                                            >
-                                                <Trash2 className="w-4 h-4 mr-2"/>
-                                                Delete
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ))
-                                : (
-                                    <div className="mt-20 flex items-center justify-center">
-                                        <p>No saved agencies found</p>
-                                    </div>
-                                )
-                            )}
-                            {isDraftingAgencies && (
-                                <div className="mt-20 flex items-center justify-center">
-                                    <p>Loading...</p>
+                                        <Trash2 aria-hidden="true" className="h-4 w-4"/>
+                                        Delete
+                                    </button>
                                 </div>
-                            )}
-                        </div>
-
-                        {/* Pagination */}
-                        {totalPages > 1 && (
-                            <div className="flex items-center justify-center gap-2 mt-8">
-                                <p className="text-[16px] font-medium text-[#10141a]">
-                                    {currentPage}
-                                    <span className="text-[14px] text-[#808081]">/{totalPages}</span>
-                                </p>
-                                <Button
-                                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                                    disabled={currentPage === 1}
-                                    className="bg-white/50 backdrop-blur border border-white/30 p-[6px] rounded-full hover:bg-white/70 disabled:opacity-50"
-                                >
-                                    <ChevronLeft className="w-5 h-5 text-[#10141a]"/>
-                                </Button>
-                                <Button
-                                    onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                                    disabled={currentPage === totalPages}
-                                    className="bg-white/50 backdrop-blur border border-white/30 p-[6px] rounded-full hover:bg-white/70 disabled:opacity-50"
-                                >
-                                    <ChevronRight className="w-5 h-5 text-[#10141a]"/>
-                                </Button>
-                            </div>
-                        )}
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <div className="px-6 py-14 text-center">
+                        <p className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">No saved agencies found</p>
+                        <p className="mt-1 text-[13px] text-[#4b535b] dark:text-[#9aa4a8]">{searchQuery ? "Try another search." : "Applications you save while adding an agency appear here."}</p>
                     </div>
-                </div>
-            </div>
+                )}
+
+                {!isDraftingAgencies && filteredAgencies.length > 0 && (
+                    <AgencyPagination
+                        summary={`Showing ${paginatedAgencies.length} of ${filteredAgencies.length} saved ${filteredAgencies.length === 1 ? "agency" : "agencies"}`}
+                        page={page}
+                        pages={totalPages}
+                        onPage={setCurrentPage}
+                    />
+                )}
+            </AgencyListCard>
         </div>
     );
 }

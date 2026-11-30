@@ -215,13 +215,13 @@ export function AgencyNotesDetailModal({
 
 	const iconForKey = (key: string) => {
 		if (PERSON_ID_KEYS.has(key))
-			return <User className="size-3.5 text-[#00b4b8] shrink-0" />;
+			return <User className="size-3.5 text-[#007679] dark:text-[#7fd3d3] shrink-0" />;
 		if (AGENCY_ID_KEYS.has(key))
 			return <Building2 className="size-3.5 text-indigo-500 shrink-0" />;
 		if (DATE_KEYS.has(key))
-			return <Calendar className="size-3.5 text-amber-500 shrink-0" />;
+			return <Calendar className="size-3.5 text-[#7a5800] dark:text-[#f0cf6b] shrink-0" />;
 		if (key === "noteCount")
-			return <Hash className="size-3.5 text-blue-500 shrink-0" />;
+			return <Hash className="size-3.5 text-[#2a3a52] dark:text-[#a9bdf5] shrink-0" />;
 		if (ARRAY_ID_KEYS.has(key))
 			return <ClipboardList className="size-3.5 text-purple-500 shrink-0" />;
 		return null;
@@ -242,7 +242,7 @@ export function AgencyNotesDetailModal({
 										className="h-full w-full rounded-xl object-cover"
 									/>
 								) : null}
-								<AvatarFallback className="rounded-xl bg-primary/10 text-xs font-semibold text-[#00b4b8]">
+								<AvatarFallback className="rounded-xl bg-primary/10 text-xs font-semibold text-[#007679] dark:text-[#7fd3d3]">
 									{getInitials(agency?.name ?? "")}
 								</AvatarFallback>
 							</Avatar>
@@ -260,7 +260,7 @@ export function AgencyNotesDetailModal({
 
 				{/* ── Summary chips ───────────────────── */}
 				{agency && (
-					<div className="flex flex-wrap gap-3 px-6 py-3 border-b bg-[#f7fafa]">
+					<div className="flex flex-wrap gap-3 px-6 py-3 border-b bg-[#f4f5f6] dark:bg-white/5">
 						<SummaryChip label="Total Notes" value={agency.totalNotes} />
 						<SummaryChip label="Missing Fields" value={agency.missingRequiredFields} warn />
 						<SummaryChip label="Poor Goal Doc" value={agency.poorGoalDocumentation} warn />
@@ -277,7 +277,7 @@ export function AgencyNotesDetailModal({
 					)}
 
 					{!loading && error && (
-						<div className="flex flex-col items-center gap-2 py-10 text-sm text-red-600">
+						<div className="flex flex-col items-center gap-2 py-10 text-sm text-[#b42318] dark:text-[#f8a1a1]">
 							<AlertCircle className="size-6" />
 							{error}
 						</div>
@@ -309,16 +309,16 @@ export function AgencyNotesDetailModal({
 							return (
 								<div
 									key={note.id}
-									className="rounded-2xl border bg-white shadow-sm overflow-hidden"
+									className="rounded-2xl border bg-white dark:bg-[#1b232b] overflow-hidden"
 								>
 									{/* Card header */}
 									<div className="flex items-center gap-2 bg-linear-to-r from-[#f0fafa] to-white px-5 py-3 border-b">
-										<FileText className="size-4 text-[#00b4b8]" />
+										<FileText className="size-4 text-[#007679] dark:text-[#7fd3d3]" />
 										<span className="text-sm font-semibold text-foreground truncate">
 											{note.id as string}
 										</span>
 										{typeof note.noteCount === "number" && (
-											<span className="ml-auto shrink-0 rounded-full bg-[#00b4b8]/10 text-[#00b4b8] px-2.5 py-0.5 text-[11px] font-semibold">
+											<span className="ml-auto shrink-0 rounded-full bg-[#e0f3f3] dark:bg-[#0f7e7d]/20 text-[#007679] dark:text-[#7fd3d3] px-2.5 py-0.5 text-[11px] font-semibold">
 												{note.noteCount} note{(note.noteCount as number) !== 1 ? "s" : ""}
 											</span>
 										)}
@@ -356,16 +356,16 @@ export function AgencyNotesDetailModal({
 															return (
 																<FieldRow
 																	key={key}
-																	icon={<Calendar className="size-3.5 text-amber-500 shrink-0" />}
+																	icon={<Calendar className="size-3.5 text-[#7a5800] dark:text-[#f0cf6b] shrink-0" />}
 																	label={formatLabel(key)}
 																	value="—"
 																/>
 															);
 														return (
 															<div key={key} className="flex items-start gap-2">
-																<Calendar className="mt-0.5 size-3.5 text-amber-500 shrink-0" />
+																<Calendar className="mt-0.5 size-3.5 text-[#7a5800] dark:text-[#f0cf6b] shrink-0" />
 																<div>
-																	<p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+																	<p className="text-[12px] font-medium text-muted-foreground">
 																		{formatLabel(key)}
 																	</p>
 																	<p className="text-sm font-medium text-foreground">
@@ -430,12 +430,12 @@ function FieldRow({
 		<div className="flex items-start gap-2 min-w-0">
 			{icon && <span className="mt-0.5">{icon}</span>}
 			<div className="min-w-0">
-				<p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+				<p className="text-[12px] font-medium text-muted-foreground">
 					{label}
 				</p>
 				<p
 					className={`text-sm font-medium break-all ${
-						isResolved ? "text-[#00b4b8]" : "text-foreground"
+						isResolved ? "text-[#007679] dark:text-[#7fd3d3]" : "text-foreground"
 					}`}
 				>
 					{value}
@@ -456,12 +456,12 @@ function SummaryChip({
 }) {
 	const display = typeof value === "number" ? value.toLocaleString() : "—";
 	return (
-		<div className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs shadow-sm border">
+		<div className="flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#1b232b] px-3 py-1.5 text-xs border">
 			<span className="text-muted-foreground">{label}:</span>
 			<span
 				className={`font-semibold ${
 					warn && typeof value === "number" && value > 0
-						? "text-red-600"
+						? "text-[#b42318] dark:text-[#f8a1a1]"
 						: "text-foreground"
 				}`}
 			>

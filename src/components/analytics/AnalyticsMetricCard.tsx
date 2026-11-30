@@ -26,22 +26,22 @@ export function AnalyticsMetricCardSkeleton({
   return (
     <div
       data-testid="analytics-metric-skeleton"
-      className="animate-pulse rounded-2xl border border-[#E6EAEC] bg-white/80 px-5 py-4 shadow-[0_2px_10px_rgba(15,23,42,0.02)]"
+      className="animate-pulse rounded-2xl border border-[#E6EAEC] bg-white/80 dark:border-white/10 dark:bg-[#1b232b] px-5 py-4 shadow-[0_2px_10px_rgba(15,23,42,0.02)]"
     >
       <div className="flex min-h-[72px] items-start justify-between gap-4">
         <div className="flex-1 space-y-3">
-          <div className="h-7 w-24 rounded bg-gray-100" />
-          <div className="h-4 w-32 rounded bg-gray-100" />
+          <div className="h-7 w-24 rounded bg-gray-100 dark:bg-white/10" />
+          <div className="h-4 w-32 rounded bg-gray-100 dark:bg-white/10" />
           {withHelper ? (
             <div
               data-testid="analytics-metric-helper-skeleton"
-              className="h-3 w-40 rounded bg-gray-100"
+              className="h-3 w-40 rounded bg-gray-100 dark:bg-white/10"
             />
           ) : null}
         </div>
         <div
           data-testid="analytics-metric-graph-skeleton"
-          className="h-[52px] w-[92px] rounded bg-gray-100"
+          className="h-[52px] w-[92px] rounded bg-gray-100 dark:bg-white/10"
         />
       </div>
     </div>
@@ -65,11 +65,11 @@ export default function AnalyticsMetricCard({
   const DirectionIcon = trendValue > 0 ? ArrowUp : trendValue < 0 ? ArrowDown : null;
 
   return (
-    <div className="rounded-2xl border border-[#E6EAEC] bg-white/80 px-5 py-4 shadow-[0_2px_10px_rgba(15,23,42,0.02)]">
+    <div className="rounded-2xl border border-[#E6EAEC] bg-white/80 dark:border-white/10 dark:bg-[#1b232b] px-5 py-4 shadow-[0_2px_10px_rgba(15,23,42,0.02)]">
       <div className="flex min-h-[72px] items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[28px] font-semibold leading-none tracking-[-1px] text-[#111827]">
+            <h3 className="text-[28px] font-semibold leading-none tracking-[-1px] text-[#111827] dark:text-[#f4f6f7]">
               {value}
             </h3>
             {showTrend && <span
@@ -82,11 +82,11 @@ export default function AnalyticsMetricCard({
               {Math.abs(trendValue)}%
             </span>}
           </div>
-          <p className="mt-3 text-[13px] font-semibold leading-[18px] text-[#111827]">
+          <p className="mt-3 text-[13px] font-semibold leading-[18px] text-[#111827] dark:text-[#f4f6f7]">
             {label}
           </p>
           {helper ? (
-            <p className="mt-2 text-xs leading-5 text-[#808081]">{helper}</p>
+            <p className="mt-2 text-xs leading-5 text-[#808081] dark:text-[#9aa4a8]">{helper}</p>
           ) : null}
         </div>
         <div aria-hidden="true" className="shrink-0">

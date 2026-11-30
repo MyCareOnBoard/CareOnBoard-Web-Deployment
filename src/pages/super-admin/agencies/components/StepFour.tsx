@@ -17,8 +17,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
             <div className="space-y-6 grid grid-cols-3 gap-6">
                 <div className="space-y-4">
                     {/* AI Notes Review */}
-                    <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                        <Label className="text-[14px] font-medium text-[#10141a]">AI Notes Review</Label>
+                    <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                        <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">AI Notes Review</Label>
                         <ToggleSwitch
                             checked={formData.aiNotesReview}
                             onChange={() => onChange("aiNotesReview", !formData.aiNotesReview)}
@@ -26,8 +26,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                     </div>
 
                     {/* AI Plan of Care Builder */}
-                    <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                        <Label className="text-[14px] font-medium text-[#10141a]">AI Plan of Care Builder</Label>
+                    <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                        <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">AI Plan of Care Builder</Label>
                         <ToggleSwitch
                             checked={formData.aiPlanOfCareBuilder}
                             onChange={() => onChange("aiPlanOfCareBuilder", !formData.aiPlanOfCareBuilder)}
@@ -35,8 +35,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                     </div>
 
                     {/* AI Schedule Optimizer */}
-                    <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                        <Label className="text-[14px] font-medium text-[#10141a]">AI Schedule Optimizer</Label>
+                    <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                        <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">AI Schedule Optimizer</Label>
                         <ToggleSwitch
                             checked={formData.aiScheduleOptimizer}
                             onChange={() => onChange("aiScheduleOptimizer", !formData.aiScheduleOptimizer)}
@@ -44,8 +44,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                     </div>
 
                     {/* AI Data Cleaner & Compliance Alerts */}
-                    <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                        <Label className="text-[14px] font-medium text-[#10141a]">
+                    <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                        <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                             AI Data Cleaner & Compliance Alerts
                         </Label>
                         <ToggleSwitch
@@ -56,7 +56,7 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
 
                     {/* AI Billing Validator */}
                     <div className="flex items-center justify-between py-3">
-                        <Label className="text-[14px] font-medium text-[#10141a]">AI Billing Validator</Label>
+                        <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">AI Billing Validator</Label>
                         <ToggleSwitch
                             checked={formData.aiBillingValidator}
                             onChange={() => onChange("aiBillingValidator", !formData.aiBillingValidator)}
@@ -66,10 +66,10 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
             </div>
             <div className={"mt-8"}>
                 <div className="mt-2">
-                    <p className="text-[16px] font-semibold text-[#10141a]">
+                    <p className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                         7. Document Requirements
                     </p>
-                    <p className="text-[14px] text-[#808081] mt-1">
+                    <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8] mt-1">
                         What documents DSPs must upload before being cleared.
                     </p>
                 </div>
@@ -77,8 +77,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                     <div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {/* IDs */}
-                            <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                                <Label className="text-[14px] font-medium text-[#10141a]">IDs</Label>
+                            <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">IDs</Label>
                                 <ToggleSwitch
                                     checked={formData.requireIds}
                                     onChange={() => onChange("requireIds", !formData.requireIds)}
@@ -86,8 +86,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                             </div>
 
                             {/* Clearances */}
-                            <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                                <Label className="text-[14px] font-medium text-[#10141a]">
+                            <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                                     Clearances (background, drug test, fingerprint, etc.)
                                 </Label>
                                 <ToggleSwitch
@@ -97,8 +97,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                             </div>
 
                             {/* SSN */}
-                            <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                                <Label className="text-[14px] font-medium text-[#10141a]">SSN</Label>
+                            <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">SSN</Label>
                                 <ToggleSwitch
                                     checked={formData.requireSsn}
                                     onChange={() => onChange("requireSsn", !formData.requireSsn)}
@@ -106,8 +106,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                             </div>
 
                             {/* Expiry rules */}
-                            <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                                <Label className="text-[14px] font-medium text-[#10141a]">
+                            <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
                                     Expiry rules (e.g., training expires annually)
                                 </Label>
                                 <ToggleSwitch
@@ -117,8 +117,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                             </div>
 
                             {/* Resume */}
-                            <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                                <Label className="text-[14px] font-medium text-[#10141a]">Resume</Label>
+                            <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">Resume</Label>
                                 <ToggleSwitch
                                     checked={formData.requireResume}
                                     onChange={() => onChange("requireResume", !formData.requireResume)}
@@ -126,8 +126,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                             </div>
 
                             {/* Auto-reminder settings */}
-                            <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                                <Label className="text-[14px] font-medium text-[#10141a]">Auto-reminder settings</Label>
+                            <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">Auto-reminder settings</Label>
                                 <ToggleSwitch
                                     checked={formData.autoReminders}
                                     onChange={() => onChange("autoReminders", !formData.autoReminders)}
@@ -135,8 +135,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                             </div>
 
                             {/* Certificates */}
-                            <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                                <Label className="text-[14px] font-medium text-[#10141a]">Certificates</Label>
+                            <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">Certificates</Label>
                                 <ToggleSwitch
                                     checked={formData.requireCertificates}
                                     onChange={() => onChange("requireCertificates", !formData.requireCertificates)}
@@ -144,8 +144,8 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
                             </div>
 
                             {/* Reminder frequency */}
-                            <div className="flex items-center justify-between py-3 border-b border-[#e5e5e6]">
-                                <Label className="text-[14px] font-medium text-[#10141a]">Reminder frequency</Label>
+                            <div className="flex items-center justify-between py-3 border-b border-[#e4e7ea] dark:border-white/10">
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">Reminder frequency</Label>
                                 <ToggleSwitch
                                     checked={formData.reminderFrequency !== ""}
                                     onChange={() => onChange("reminderFrequency", formData.reminderFrequency ? "" : "monthly")}
@@ -154,7 +154,7 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
 
                             {/* Trainings */}
                             <div className="flex items-center justify-between py-3">
-                                <Label className="text-[14px] font-medium text-[#10141a]">Trainings</Label>
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">Trainings</Label>
                                 <ToggleSwitch
                                     checked={formData.requireTrainings}
                                     onChange={() => onChange("requireTrainings", !formData.requireTrainings)}
@@ -163,7 +163,7 @@ export default function Step6AISettings({formData, onChange, fieldsWithErrors}: 
 
                             {/* Who receives them */}
                             <div className="flex items-center justify-between py-3">
-                                <Label className="text-[14px] font-medium text-[#10141a]">Who receives them</Label>
+                                <Label className="text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">Who receives them</Label>
                                 <ToggleSwitch
                                     checked={formData.whoReceivesReminders !== ""}
                                     onChange={() => onChange("whoReceivesReminders", formData.whoReceivesReminders ? "" : "admin")}

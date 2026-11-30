@@ -123,7 +123,7 @@ describe("AddAgencyWizard agency onboarding", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
     const dialog = screen.getByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Save Name"), "Blank payroll draft");
+    await user.type(within(dialog).getByLabelText("Save name"), "Blank payroll draft");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(mocks.draft).toHaveBeenCalledTimes(1));
@@ -245,7 +245,7 @@ describe("AddAgencyWizard agency onboarding", () => {
     expect(screen.getByLabelText("Time zone")).toHaveValue("Eastern Time (New York)");
     await user.click(screen.getByRole("button", { name: "Save" }));
     const dialog = screen.getByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Save Name"), "Draft with timezone");
+    await user.type(within(dialog).getByLabelText("Save name"), "Draft with timezone");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(mocks.draft).toHaveBeenCalledTimes(1));
@@ -326,7 +326,7 @@ describe("AddAgencyWizard agency onboarding", () => {
     await user.click(screen.getByRole("button", { name: "Fill branding" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     const dialog = screen.getByRole("dialog");
-    await user.type(within(dialog).getByLabelText("Save Name"), "Branding draft");
+    await user.type(within(dialog).getByLabelText("Save name"), "Branding draft");
     await user.click(within(dialog).getByRole("button", {name: "Save"}));
     await waitFor(() => expect(mocks.draft).toHaveBeenCalledTimes(1));
     expect(mocks.draft.mock.calls[0][0].agency.logo).toBe("");

@@ -19,7 +19,7 @@ import {
 import type { Service, CreateServiceRequest } from "@/lib/api/services";
 
 const INPUT_CLASS =
-  "h-[44px] rounded-[12px] border border-[#cccccd] bg-white px-[16px] text-[14px] font-normal text-black placeholder:text-[#525253] focus-visible:ring-1 focus-visible:ring-[#00b4b8] disabled:opacity-50 disabled:cursor-not-allowed";
+  "h-[44px] rounded-[12px] border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-[16px] text-[14px] font-normal text-[#10141a] dark:text-[#f4f6f7] placeholder:text-[#4b535b] dark:placeholder:text-[#9aa4a8] focus-visible:ring-1 focus-visible:ring-[#007679] disabled:opacity-50 disabled:cursor-not-allowed";
 
 interface ServiceModalProps {
   open: boolean;
@@ -125,37 +125,37 @@ function ServiceModalInner({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="w-[min(490px,95vw)] p-[20px] backdrop-blur bg-white border border-[rgba(255,255,255,0.3)] rounded-[30px] flex flex-col gap-[18px]"
+        className="w-[min(490px,95vw)] p-[20px] bg-white dark:bg-[#1b232b] border border-[#e4e7ea] rounded-[16px] flex flex-col gap-[18px]"
         showCloseButton={false}
       >
         {/* Header */}
         <div className="flex items-center justify-between w-full h-[44px] shrink-0">
-          <DialogTitle className="text-[20px] font-medium leading-[1.6] text-[#10141a]">
+          <DialogTitle className="text-[20px] font-medium leading-[1.6] text-[#10141a] dark:text-[#f4f6f7]">
             {mode === "create" ? "Add service" : "Edit service"}
           </DialogTitle>
           <button
             onClick={() => onOpenChange(false)}
             disabled={isSaving}
-            className="flex items-center justify-center p-[8px] rounded-[200px] bg-[#eff2f3] backdrop-blur-sm border border-[rgba(255,255,255,0.3)] hover:bg-[#e0e3e4] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center justify-center p-[8px] rounded-[200px] bg-[#f4f5f6] dark:bg-white/5 backdrop-blur-sm border border-[#e4e7ea] hover:bg-[#e4e7ea] dark:hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             aria-label="Close"
           >
-            <X className="w-4 h-4 text-[#10141a]" />
+            <X className="w-4 h-4 text-[#10141a] dark:text-[#f4f6f7]" />
           </button>
         </div>
 
         {/* Form */}
         <div className="flex flex-col gap-[20px] w-full">
           {error && (
-            <p className="text-[14px] text-[#d53411] bg-[#fff5f5] border border-[#fecaca] rounded-[12px] px-[16px] py-[12px]">
+            <p className="text-[14px] text-[#b42318] dark:text-[#f8a1a1] bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 border border-[#f5c2c0] dark:border-[#ff6b5e]/30 rounded-[12px] px-[16px] py-[12px]">
               {error}
             </p>
           )}
           <div className="flex flex-col gap-[4px] w-full">
-            <Label className="text-[12px] font-normal leading-[normal] text-[#10141a]">
+            <Label className="text-[12px] font-normal leading-[normal] text-[#10141a] dark:text-[#f4f6f7]">
               Program
             </Label>
             <Select value={program} onValueChange={(v) => setProgram(v as "ddd" | "hha" | "sc")}>
-              <SelectTrigger className="h-[44px] rounded-[12px] border border-[#cccccd] bg-white px-[16px] text-[14px] font-normal text-black focus-visible:ring-1 focus-visible:ring-[#00b4b8]">
+              <SelectTrigger className="h-[44px] rounded-[12px] border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-[16px] text-[14px] font-normal text-[#10141a] dark:text-[#f4f6f7] focus-visible:ring-1 focus-visible:ring-[#007679]">
                 <SelectValue placeholder="Select program" />
               </SelectTrigger>
               <SelectContent>
@@ -166,7 +166,7 @@ function ServiceModalInner({
             </Select>
           </div>
           <div className="flex flex-col gap-[4px] w-full">
-            <Label className="text-[12px] font-normal leading-[normal] text-[#10141a]">
+            <Label className="text-[12px] font-normal leading-[normal] text-[#10141a] dark:text-[#f4f6f7]">
               Service type
             </Label>
             {typeOptions.length > 0 && !useCustomType ? (
@@ -178,7 +178,7 @@ function ServiceModalInner({
                     setUseCustomType(false);
                   }}
                 >
-                  <SelectTrigger className="flex-1 h-[44px] min-w-0 rounded-[12px] border border-[#cccccd] bg-white px-[16px] text-[14px] font-normal text-black focus-visible:ring-1 focus-visible:ring-[#00b4b8]">
+                  <SelectTrigger className="flex-1 h-[44px] min-w-0 rounded-[12px] border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-[16px] text-[14px] font-normal text-[#10141a] dark:text-[#f4f6f7] focus-visible:ring-1 focus-visible:ring-[#007679]">
                     <SelectValue placeholder="Choose a type (e.g. Individual Supports)" />
                   </SelectTrigger>
                   <SelectContent>
@@ -195,7 +195,7 @@ function ServiceModalInner({
                   size="sm"
                   onClick={() => setUseCustomType(true)}
                   disabled={isSaving}
-                  className="h-[44px] px-[16px] rounded-[12px] border-[#cccccd] text-[14px] font-medium text-[#10141a] hover:bg-[#f5f5f5] shrink-0"
+                  className="h-[44px] px-[16px] rounded-[12px] border-[#dcdfe2] dark:border-white/15 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7] hover:bg-[#f4f6f7] dark:hover:bg-white/5 shrink-0"
                 >
                   Custom type
                 </Button>
@@ -217,7 +217,7 @@ function ServiceModalInner({
             )}
           </div>
           <div className="flex flex-col gap-[4px] w-full">
-            <Label htmlFor="service-name" className="text-[12px] font-normal leading-[normal] text-[#10141a]">
+            <Label htmlFor="service-name" className="text-[12px] font-normal leading-[normal] text-[#10141a] dark:text-[#f4f6f7]">
               Service name
             </Label>
             <Input
@@ -230,7 +230,7 @@ function ServiceModalInner({
             />
           </div>
           <div className="flex flex-col gap-[4px] w-full">
-            <Label htmlFor="service-code" className="text-[12px] font-normal leading-[normal] text-[#10141a]">
+            <Label htmlFor="service-code" className="text-[12px] font-normal leading-[normal] text-[#10141a] dark:text-[#f4f6f7]">
               Service code
             </Label>
             <Input
@@ -241,14 +241,14 @@ function ServiceModalInner({
               disabled={isSaving}
               className={INPUT_CLASS}
             />
-            <p className="text-[12px] font-normal text-[#808081]">
+            <p className="text-[12px] font-normal text-[#5b636b] dark:text-[#9aa4a8]">
               Use the format from your funding source. Codes are used for billing and reporting.
             </p>
           </div>
           {program === "hha" ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="flex flex-col gap-[4px]">
-                <Label htmlFor="service-unit-type" className="text-[12px] font-normal leading-[normal] text-[#10141a]">
+                <Label htmlFor="service-unit-type" className="text-[12px] font-normal leading-[normal] text-[#10141a] dark:text-[#f4f6f7]">
                   Unit type
                 </Label>
                 <Input
@@ -261,7 +261,7 @@ function ServiceModalInner({
                 />
               </div>
               <div className="flex flex-col gap-[4px]">
-                <Label htmlFor="service-default-rate" className="text-[12px] font-normal leading-[normal] text-[#10141a]">
+                <Label htmlFor="service-default-rate" className="text-[12px] font-normal leading-[normal] text-[#10141a] dark:text-[#f4f6f7]">
                   Default rate
                 </Label>
                 <Input
@@ -274,7 +274,7 @@ function ServiceModalInner({
                 />
               </div>
               <div className="flex flex-col gap-[4px]">
-                <Label htmlFor="service-modifier" className="text-[12px] font-normal leading-[normal] text-[#10141a]">
+                <Label htmlFor="service-modifier" className="text-[12px] font-normal leading-[normal] text-[#10141a] dark:text-[#f4f6f7]">
                   Modifier
                 </Label>
                 <Input
@@ -295,7 +295,7 @@ function ServiceModalInner({
             variant="outline"
             onClick={() => onOpenChange(false)}
             disabled={isSaving}
-            className="rounded-[60px] border-[#cccccd] text-[#10141a] hover:bg-[#f5f5f5]"
+            className="rounded-[10px] border-[#dcdfe2] dark:border-white/15 text-[#10141a] dark:text-[#f4f6f7] hover:bg-[#f4f6f7] dark:hover:bg-white/5"
           >
             Cancel
           </Button>
@@ -303,7 +303,7 @@ function ServiceModalInner({
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="rounded-[60px] bg-[#00b4b8] text-white hover:bg-[#009da1]"
+            className="rounded-[10px] bg-[#003839] dark:bg-[#0f7e7d] text-white hover:bg-[#0b4c4d] dark:hover:bg-[#13908f]"
           >
             {isSaving ? "Saving..." : mode === "create" ? "Add service" : "Save changes"}
           </Button>

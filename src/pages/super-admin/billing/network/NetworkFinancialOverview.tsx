@@ -168,7 +168,7 @@ function PartialFailure({
 }) {
   if (messages.length === 0) return null;
   return (
-    <div role="alert" className="mt-3 flex flex-col gap-2 rounded-xl border border-[#f1d5c7] bg-[#fff9f4] px-4 py-3 text-sm text-[#7e4a2d] sm:flex-row sm:items-center sm:justify-between">
+    <div role="alert" className="mt-3 flex flex-col gap-2 rounded-xl border border-[#ecd58a] dark:border-[#e0b400]/30 bg-[#fcf5dc] dark:bg-[#e0b400]/15 px-4 py-3 text-sm text-[#7a5800] dark:text-[#f0cf6b] sm:flex-row sm:items-center sm:justify-between">
       <div className="space-y-1">
         {messages.map((message) => <p key={message}>{message}</p>)}
       </div>
@@ -262,9 +262,9 @@ export default function NetworkFinancialOverview() {
     return (
       <section
         aria-label="Network financial overview"
-        className="rounded-2xl border border-[#efcbc6] bg-[#fff5f3] px-5 py-8 text-center"
+        className="rounded-2xl border border-[#f5c2c0] dark:border-[#ff6b5e]/30 bg-[#fdf2f1] dark:bg-[#ff6b5e]/10 px-5 py-8 text-center"
       >
-        <div role="alert" className="mx-auto max-w-lg text-sm text-[#7e3029]">
+        <div role="alert" className="mx-auto max-w-lg text-sm text-[#b42318] dark:text-[#f8a1a1]">
           <p className="font-semibold">Couldn't load network financial overview.</p>
           <p className="mt-1">Your authorized billing data is still unavailable. Try again to refresh it.</p>
         </div>
