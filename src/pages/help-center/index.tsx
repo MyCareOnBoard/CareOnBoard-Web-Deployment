@@ -30,31 +30,32 @@ const faqData = [
   },
 ];
 
+// The user panel's card look; the border keeps the cards visible inside the agency's white page too.
+const CARD = "rounded-[20px] border border-[#e8edef] bg-white p-4 shadow-[0_1px_2px_rgba(16,40,44,0.06)] sm:p-6 dark:border-white/10 dark:bg-[#1b232b]";
+
 export default function HelpCenterPage() {
   const { pathname } = useLocation();
   return (
-    <div className="mx-auto max-w-[1147px]">
+    <div className="mx-auto flex max-w-[1147px] flex-col gap-4 pb-6">
       {/* Page Title */}
-      <div className="mb-12">
-        <h1 className="text-[40px] font-bold leading-[1.4] text-[#10141a]">Help Center</h1>
-      </div>
+      <h1 className="text-[24px] font-semibold leading-tight text-[#10141a] sm:text-[26px] dark:text-[#f4f6f7]">Help Center</h1>
 
       {/* FAQ Accordion */}
-      <div className="mb-16">
+      <section className={CARD}>
         <Accordion type="single" collapsible defaultValue="item-0" className="w-full">
           {faqData.map((faq, index) => (
-            <AccordionItem key={index} value={`item-${index}`}>
-              <AccordionTrigger>{faq.question}</AccordionTrigger>
-              <AccordionContent>{faq.answer}</AccordionContent>
+            <AccordionItem key={index} value={`item-${index}`} className="border-[#edf1f2] last:border-b-0 dark:border-white/10">
+              <AccordionTrigger className="cursor-pointer py-4 text-[15px] text-[#10141a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] dark:text-[#f4f6f7]">{faq.question}</AccordionTrigger>
+              <AccordionContent className="pb-4 text-[14px] leading-relaxed text-[#34434c] dark:text-[#c9d3d6]">{faq.answer}</AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>
-      </div>
+      </section>
 
       {/* Ask support: the assistant answers first, then a person. */}
-      <section aria-labelledby="help-center-ask" className="mb-16">
-        <h2 id="help-center-ask" className="mb-1 text-[20px] font-semibold text-[#111111]">Still have questions?</h2>
-        <p className="mb-4 text-[14px] text-[#5d6b73]">Ask below. Our assistant answers right away when it can, and passes your question to a person when it can&apos;t.</p>
+      <section aria-labelledby="help-center-ask" className={CARD}>
+        <h2 id="help-center-ask" className="mb-1 text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">Still have questions?</h2>
+        <p className="mb-4 text-[14px] text-[#5d6b73] dark:text-[#9aa4a8]">Ask below. Our assistant answers right away when it can, and passes your question to a person when it can&apos;t.</p>
         <div className="flex h-[620px] flex-col">
           <AskSupportPanel
             deskName="the support team"

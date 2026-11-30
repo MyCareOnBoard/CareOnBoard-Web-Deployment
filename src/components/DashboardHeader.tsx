@@ -318,7 +318,7 @@ export default function DashboardHeader(
                     onClick={() => markAllAsRead().catch(() => {
                       // Error already logged in hook, UI rolled back optimistically
                     })}
-                    className="text-[12px] font-medium text-[#00b4b8] cursor-pointer hover:underline disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline"
+                    className="text-[12px] font-semibold text-[#007679] cursor-pointer hover:underline disabled:opacity-50 disabled:cursor-not-allowed disabled:no-underline dark:text-[#7fe0e2]"
                   >
                     Mark all as read
                   </button>
@@ -330,8 +330,8 @@ export default function DashboardHeader(
                     /* Loading State */
                     <div className="px-4 py-12 text-center">
                       <div className="flex flex-col items-center gap-3">
-                        <Loader2 className="w-8 h-8 text-[#00b4b8] animate-spin" />
-                        <p className="text-[12px] font-medium text-[#808081] dark:text-[#9aa4a8]">Loading notifications...</p>
+                        <Loader2 className="w-8 h-8 text-[#007679] animate-spin dark:text-[#7fe0e2]" />
+                        <p className="text-[12px] font-medium text-[#5d6b73] dark:text-[#9aa4a8]">Loading notifications...</p>
                       </div>
                     </div>
                   ) : error ? (
@@ -343,7 +343,7 @@ export default function DashboardHeader(
                         </div>
                         <div className="space-y-1">
                           <p className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Failed to load notifications</p>
-                          <p className="text-[12px] font-medium text-[#808081] dark:text-[#9aa4a8]">Please try again later</p>
+                          <p className="text-[12px] font-medium text-[#5d6b73] dark:text-[#9aa4a8]">Please try again later</p>
                         </div>
                       </div>
                     </div>
@@ -368,7 +368,7 @@ export default function DashboardHeader(
                         </div>
                         <div className="space-y-1">
                           <p className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">No notifications yet</p>
-                          <p className="text-[12px] font-medium text-[#808081] dark:text-[#9aa4a8]">You'll see updates here when there's activity</p>
+                          <p className="text-[12px] font-medium text-[#5d6b73] dark:text-[#9aa4a8]">You'll see updates here when there's activity</p>
                         </div>
                       </div>
                     </div>

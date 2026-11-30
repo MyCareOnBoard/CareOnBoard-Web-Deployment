@@ -18,10 +18,14 @@ import { Routes } from "@/routes/constants";
 import { useToast } from "@/hooks/use-toast";
 import { removeUserData } from "@/utils/auth/services/authService";
 import { cn } from "@/lib/utils";
+import { useSettingsFlat } from "./settingsLayout";
 import {
   settingsActionBtnClass,
   settingsAlertErrorClass,
   settingsCardShellClass,
+  settingsFlatSectionClass,
+  settingsPrimaryBtnClass,
+  settingsSwitchClass,
 } from "./settingsCardStyles";
 
 const LOCATION_STORAGE_KEY = "user_location_access";
@@ -37,6 +41,7 @@ interface AccountFormValues {
 }
 
 export default function AccountSettingsTab() {
+  const flat = useSettingsFlat();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -314,24 +319,25 @@ export default function AccountSettingsTab() {
       )}
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(handleSave)} className="flex flex-col gap-4">
+        <form onSubmit={form.handleSubmit(handleSave)} className={cn("flex flex-col", flat ? "gap-6" : "gap-4")}>
           <SettingsSectionCard
             title="Profile picture"
             subtitle="Upload a photo so your team can recognize you."
           >
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full ring-2 ring-[#eef0f2] ring-offset-2">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#f3f5f6] ring-2 ring-[#edf1f2] ring-offset-2 dark:bg-white/5 dark:ring-white/10 dark:ring-offset-[#1b232b]">
                 {displayImage ? (
                   <img src={displayImage} alt="Profile" className="h-14 w-14 object-cover" />
                 ) : (
-                  <User className="h-6 w-6 text-[#a3a3a4]" />
+                  <User className="h-6 w-6 text-[#8a979d]" />
                 )}
               </div>
               <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
                 <label
                   className={cn(
                     settingsActionBtnClass,
-                    "inline-flex cursor-pointer items-center border border-[#00b4b8] bg-[#00b4b8] px-4 text-white hover:bg-[#00a0a4]",
+                    "inline-flex cursor-pointer items-center px-4",
+                    settingsPrimaryBtnClass,
                   )}
                 >
                   {saving ? "Uploading..." : displayImage ? "Change image" : "Upload image"}
@@ -353,12 +359,12 @@ export default function AccountSettingsTab() {
                       setImageFile(null);
                     }}
                     disabled={saving}
-                    className="text-sm text-red-600 hover:underline"
+                    className="cursor-pointer text-sm font-semibold text-[#d0202b] hover:underline dark:text-[#f38b8f]"
                   >
                     Remove
                   </button>
                 )}
-                <p className="text-[13px] text-[#808081]">JPG/PNG, max 2MB</p>
+                <p className="text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">JPG/PNG, max 2MB</p>
               </div>
             </div>
           </SettingsSectionCard>
@@ -405,7 +411,7 @@ export default function AccountSettingsTab() {
                         {...field}
                         disabled
                         readOnly
-                        className="cursor-not-allowed bg-[#fafbfc]"
+                        className="cursor-not-allowed bg-[#f3f5f6] dark:bg-white/5"
                       />
                     </FormControl>
                     <FormMessage />
@@ -423,7 +429,7 @@ export default function AccountSettingsTab() {
               switchRow
               title={
                 <span className="inline-flex items-center gap-2 normal-case">
-                  <MapPin className="h-4 w-4 text-[#00b4b8]" />
+                  <MapPin className="h-4 w-4 text-[#007679] dark:text-[#7fe0e2]" />
                   <h4>Enable location</h4>
                 </span>
               }
@@ -432,9 +438,9 @@ export default function AccountSettingsTab() {
                   <span
                     className={
                       locationStatus.tone === "success"
-                        ? "text-emerald-700"
+                        ? "text-emerald-700 dark:text-[#7fd6a3]"
                         : locationStatus.tone === "error"
-                          ? "text-red-700"
+                          ? "text-red-700 dark:text-[#f3a08c]"
                           : undefined
                     }
                   >
@@ -450,35 +456,36 @@ export default function AccountSettingsTab() {
                 checked={locationEnabled}
                 disabled={locationPending}
                 onCheckedChange={handleLocationToggle}
+                className={settingsSwitchClass}
               />
             </SettingsFormFieldRow>
           </SettingsSectionCard>
 
           <section
-            className={cn(
+            className={flat ? settingsFlatSectionClass : cn(
               settingsCardShellClass,
-              "border-red-200/80 bg-red-50/30",
+              "border-[#f6c9c6] bg-[#fdecec]/40 dark:border-[#e5484d]/30 dark:bg-[#e5484d]/5",
             )}
           >
-            <header className="border-b border-red-100 px-5 py-4 sm:px-6">
-              <h2 className="flex items-center gap-2 text-[17px] font-semibold text-red-600">
-                <AlertCircle className="h-5 w-5" />
+            <header className={flat ? "mb-3" : "border-b border-[#f6c9c6] px-5 py-4 sm:px-6 dark:border-[#e5484d]/20"}>
+              <h2 className={cn("flex items-center gap-2 font-semibold text-[#b42318] dark:text-[#f38b8f]", flat ? "text-[15px]" : "text-lg")}>
+                <AlertCircle className={flat ? "h-4 w-4" : "h-5 w-5"} />
                 Danger zone
               </h2>
-              <p className="mt-0.5 text-[13px] text-[#808081]">
+              <p className="mt-0.5 text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">
                 Permanently delete your account and all associated data.
               </p>
             </header>
-            <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
-              <p className="text-[14px] text-[#525253]">
+            <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between", !flat && "px-5 py-4 sm:px-6 sm:py-5")}>
+              <p className="text-[14px] text-[#34434c] dark:text-[#c9d3d6]">
                 Once you delete your account, there is no going back. Please be certain.
               </p>
               <Button
                 type="button"
                 onClick={() => setShowDeleteConfirm(true)}
-                variant="destructive"
+                variant={flat ? "outline" : "destructive"}
                 disabled={deleting}
-                className={cn(settingsActionBtnClass, "gap-1.5 bg-[#d93c24] hover:bg-[#c52d16]")}
+                className={cn(settingsActionBtnClass, "gap-1.5", flat && "border-[#f1c4c4] text-[#c03636] hover:bg-[#fdf1f1] hover:text-[#c03636] dark:border-[#e5484d]/40 dark:text-[#f38b8f] dark:hover:bg-[#e5484d]/10")}
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {deleting ? "Deleting..." : "Delete account"}

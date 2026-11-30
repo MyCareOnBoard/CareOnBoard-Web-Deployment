@@ -9,6 +9,7 @@ import {
   TabPanel,
   type SettingsTabItem,
 } from "@/pages/shared/settings";
+import { SettingsFlatProvider } from "@/pages/shared/settings/settingsLayout";
 
 const NotificationPreferencesTab = lazy(
   () => import("@/pages/shared/settings/NotificationPreferencesTab"),
@@ -64,20 +65,22 @@ export default function SettingsPage() {
   }, [requestedTab, searchParams, setSearchParams, tabs, user]);
 
   return (
-    <div className="min-w-0">
-      <div className="mb-6">
-        <h1 className="text-[40px] font-semibold leading-[1.4] text-[#10141a]">Settings</h1>
-        <p className="mt-1 text-[14px] text-[#808081]">{subtitle}</p>
+    // One white card holding the title, tabs and flat sections, as on the user panel's Profile & settings.
+    <div className="flex min-h-[calc(100vh-200px)] min-w-0 flex-col">
+    <div className="flex min-w-0 flex-1 flex-col gap-5 rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(16,40,44,0.06)] sm:p-6 dark:bg-[#1b232b]">
+      <div>
+        <h1 className="text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">Settings</h1>
+        <p className="mt-1 text-[14px] text-[#5d6b73] dark:text-[#9aa4a8]">{subtitle}</p>
       </div>
 
       <SettingsTabNav
         tabs={tabs}
         activeTab={activeTab}
         onChange={handleTabChange}
-        className="mb-6"
       />
 
-      <div className="mt-6 flex min-w-0 flex-col gap-4">
+      <SettingsFlatProvider>
+      <div className="mt-1 flex min-w-0 flex-col gap-4">
         <TabPanel tabId="account" activeTab={activeTab}>
           <AccountSettingsTab />
         </TabPanel>
@@ -106,6 +109,8 @@ export default function SettingsPage() {
           </TabPanel>
         )}
       </div>
+      </SettingsFlatProvider>
+    </div>
     </div>
   );
 }

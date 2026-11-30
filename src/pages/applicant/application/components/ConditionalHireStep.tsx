@@ -10,6 +10,8 @@ import {
 import { useAuth } from "@/utils/auth";
 import { toast } from "sonner";
 import { getConditionalHireLetterContent } from "@/pages/applicant/application/conditionalHireLetterContent";
+import { cn } from "@/lib/utils";
+import { applicantModalClose, applicantModalPanel, applicantPrimaryButton, applicantSecondaryButton } from "@/pages/applicant/applicantStyles";
 
 interface ConditionalHireStepProps {
   onBack?: () => void;
@@ -154,19 +156,19 @@ export default function ConditionalHireStep({
       {showLetterModal && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-white/30 backdrop-blur-sm"
+            className="fixed inset-0 z-40 bg-[#10141a]/30 backdrop-blur-sm"
             onClick={handleReject}
           />
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className={cn("w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col", applicantModalPanel)}>
               {/* Modal Header */}
-              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-                <h2 className="text-xl font-semibold text-gray-900">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-[#edf1f2] dark:border-white/10">
+                <h2 className="text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                   Conditional Hire Letter
                 </h2>
                 <button
                   onClick={handleReject}
-                  className="text-gray-400 transition-colors hover:text-gray-600"
+                  className={applicantModalClose}
                   aria-label="Close modal"
                 >
                   <X className="w-5 h-5" />
@@ -178,27 +180,27 @@ export default function ConditionalHireStep({
                 <div className="space-y-4 text-sm">
                   {/* Letter Header */}
                   <div>
-                    <h3 className="mb-3 text-base font-bold text-gray-900">
+                    <h3 className="mb-3 text-base font-bold text-[#10141a] dark:text-[#f4f6f7]">
                       CONDITIONAL HIRE & CONSENT LETTER
                     </h3>
-                    <p className="mb-2 text-green-700">
+                    <p className="mb-2 text-green-700 dark:text-[#7fd6a3]">
                       Dear{" "}
-                      <span className="border-b border-green-600">
+                      <span className="border-b border-green-600 dark:border-[#7fd6a3]">
                         {userName}
                       </span>
                       ,
                     </p>
-                    <p className="leading-relaxed text-green-700">
+                    <p className="leading-relaxed text-green-700 dark:text-[#7fd6a3]">
                       We are pleased to inform you that you have been{" "}
-                      <span className="font-semibold text-green-700">
+                      <span className="font-semibold text-green-700 dark:text-[#7fd6a3]">
                         conditionally selected for employment
                       </span>{" "}
                       with{" "}
-                      <span className="font-semibold text-green-700">
+                      <span className="font-semibold text-green-700 dark:text-[#7fd6a3]">
                         {agency}
                       </span>{" "}
                       as a{" "}
-                      <span className="font-semibold text-green-700">
+                      <span className="font-semibold text-green-700 dark:text-[#7fd6a3]">
                         {letter.roleWording}.
                       </span>{" "} Your employment is conditional upon the
                       successful completion of all pre-employment requirements
@@ -208,10 +210,10 @@ export default function ConditionalHireStep({
 
                   {/* Conditions Section */}
                   <div>
-                    <h4 className="mb-2 text-sm font-bold text-gray-900">
+                    <h4 className="mb-2 text-sm font-bold text-[#10141a] dark:text-[#f4f6f7]">
                       CONDITIONS OF EMPLOYMENT
                     </h4>
-                    <p className="mb-2 text-green-700">
+                    <p className="mb-2 text-green-700 dark:text-[#7fd6a3]">
                       As a condition of your hire, you must complete the
                       following:
                     </p>
@@ -219,21 +221,21 @@ export default function ConditionalHireStep({
                     <div className="space-y-3">
                       {letter.conditions.map((section, idx) => (
                         <div key={idx}>
-                          <p className="font-semibold text-gray-900 mb-1.5">
+                          <p className="font-semibold text-[#10141a] dark:text-[#f4f6f7] mb-1.5">
                             {section.heading}
                           </p>
                           {section.intro && (
-                            <p className="text-green-700 text-xs mb-1.5">
+                            <p className="text-green-700 dark:text-[#7fd6a3] text-xs mb-1.5">
                               {section.intro}
                             </p>
                           )}
                           {section.body ? (
-                            <p className="text-xs text-green-700">
+                            <p className="text-xs text-green-700 dark:text-[#7fd6a3]">
                               {section.body.split("{agency}").map((part, i, arr) => (
                                 <span key={i}>
                                   {part}
                                   {i < arr.length - 1 && (
-                                    <span className="font-semibold text-green-700">
+                                    <span className="font-semibold text-green-700 dark:text-[#7fd6a3]">
                                       {agency}
                                     </span>
                                   )}
@@ -241,7 +243,7 @@ export default function ConditionalHireStep({
                               ))}
                             </p>
                           ) : (
-                            <ul className="ml-4 space-y-1 text-xs text-green-700 list-none">
+                            <ul className="ml-4 space-y-1 text-xs text-green-700 dark:text-[#7fd6a3] list-none">
                               {section.items.map((item, i) => (
                                 <li key={i} className="flex items-start">
                                   <span className="mr-2">○</span>
@@ -257,13 +259,13 @@ export default function ConditionalHireStep({
 
                   {/* Consent Section */}
                   <div>
-                    <h4 className="mb-2 text-sm font-bold text-gray-900">
+                    <h4 className="mb-2 text-sm font-bold text-[#10141a] dark:text-[#f4f6f7]">
                       CONSENT FOR PRE-EMPLOYMENT CHECKS
                     </h4>
-                    <p className="mb-2 text-xs text-green-700">
+                    <p className="mb-2 text-xs text-green-700 dark:text-[#7fd6a3]">
                       By signing this letter, you consent to the following:
                     </p>
-                    <ul className="ml-4 space-y-1 text-xs text-green-700 list-none">
+                    <ul className="ml-4 space-y-1 text-xs text-green-700 dark:text-[#7fd6a3] list-none">
                       {letter.consentItems.map((item, i) => (
                         <li key={i} className="flex items-start">
                           <span className="mr-2">•</span>
@@ -274,12 +276,12 @@ export default function ConditionalHireStep({
                   </div>
 
                   {/* Warning Section */}
-                  <div className="p-3 border-l-4 border-red-500 bg-red-50">
-                    <p className="mb-2 text-sm font-bold text-red-900">
+                  <div className="p-3 border-l-4 border-red-500 bg-red-50 dark:bg-[#e5484d]/10">
+                    <p className="mb-2 text-sm font-bold text-red-900 dark:text-[#f3a08c]">
                       You also acknowledge that your employment is at-will and
                       may be rescinded if:
                     </p>
-                    <ul className="ml-4 space-y-1 text-xs text-red-800 list-none">
+                    <ul className="ml-4 space-y-1 text-xs text-red-800 list-none dark:text-[#f3a08c]">
                       {letter.warningItems.map((item, i) => (
                         <li key={i} className="flex items-start">
                           <span className="mr-2">•</span>
@@ -291,14 +293,14 @@ export default function ConditionalHireStep({
 
                   {/* Next Steps */}
                   <div>
-                    <p className="text-xs leading-relaxed text-green-700">
+                    <p className="text-xs leading-relaxed text-green-700 dark:text-[#7fd6a3]">
                       We are excited to have you on our team and look forward to
                       supporting you in your professional growth as a{" "}
                       {letter.roleWording} of <span className="font-semibold">
                         {agency}
                       </span>
                     </p>
-                    <p className="mt-2 text-xs leading-relaxed text-green-700">
+                    <p className="mt-2 text-xs leading-relaxed text-green-700 dark:text-[#7fd6a3]">
                       Please indicate your agreement to the above conditions by
                       signing or accepting or rejecting.
                     </p>
@@ -307,17 +309,17 @@ export default function ConditionalHireStep({
               </div>
 
               {/* Modal Footer */}
-              <div className="flex items-center justify-between px-6 py-3 border-t border-gray-200">
+              <div className="flex items-center justify-between px-6 py-3 border-t border-[#edf1f2] dark:border-white/10">
                 <Button
                   onClick={handleReject}
-                  className="px-6 bg-[#B2B2B3] hover:bg-gray-400 text-white rounded-full"
+                  className={applicantSecondaryButton}
                 >
                   Cancel
                 </Button>
                 <Button
                   onClick={handleAccept}
                   disabled={isSubmitting}
-                  className="px-6 text-white bg-teal-500 rounded-full hover:bg-teal-600"
+                  className={applicantPrimaryButton}
                 >
                   {isSubmitting ? "Submitting..." : "Sign Digitally"}
                 </Button>

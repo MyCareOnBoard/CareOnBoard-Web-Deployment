@@ -103,7 +103,7 @@ export default function AnnouncementBanner({
           {extraCount > 0 && (
             <Link
               to={viewAllPath}
-              className="mt-0.5 inline-block text-[11px] font-medium text-[#00B4B8] hover:underline dark:text-[#7fe0e2]"
+              className="mt-0.5 inline-block text-[11px] font-semibold text-[#007679] hover:underline dark:text-[#7fe0e2]"
             >
               +{extraCount} more announcement{extraCount > 1 ? "s" : ""} →
             </Link>

@@ -12,7 +12,7 @@ type SettingsTabSkeletonProps = {
 function FormCardSkeleton() {
   return (
     <div className={cn(settingsCardShellClass, "min-h-[180px]")}>
-      <div className="border-b border-[#eef0f2] px-5 py-4 sm:px-6">
+      <div className="border-b border-[#edf1f2] px-5 py-4 sm:px-6 dark:border-white/10">
         <Skeleton className="h-5 w-40 rounded-md" />
         <Skeleton className="mt-2 h-3 w-64 max-w-full rounded-md" />
       </div>

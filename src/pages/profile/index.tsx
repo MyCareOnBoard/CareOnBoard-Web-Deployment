@@ -420,8 +420,8 @@ export default function ProfilePage() {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <div className="w-12 h-12 mx-auto mb-4 border-2 border-gray-300 rounded-full animate-spin border-t-[#00B4B8]"></div>
-          <p className="text-gray-600">Loading profile...</p>
+          <div className="w-12 h-12 mx-auto mb-4 border-2 border-[#e3e8ea] rounded-full animate-spin border-t-[#007679] dark:border-white/15 dark:border-t-[#7fe0e2]"></div>
+          <p className="text-[#5d6b73] dark:text-[#9aa4a8]">Loading profile...</p>
         </div>
       </div>
     )
@@ -431,7 +431,7 @@ export default function ProfilePage() {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="max-w-md text-center">
-          <div className="p-6 mb-4 text-red-600 bg-red-50 rounded-xl">
+          <div className="p-6 mb-4 rounded-[12px] border border-[#f6c9c6] bg-[#fdecec] text-[#a62b20] dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10 dark:text-[#f3a08c]">
             <h3 className="mb-2 text-lg font-semibold">Error Loading Profile</h3>
             <p className="text-sm">{error}</p>
           </div>
@@ -455,10 +455,10 @@ export default function ProfilePage() {
       : formData.address?.address || ""
 
   return (
-    <div className="bg-[#EEF5F6] rounded-2xl min-h-[calc(100vh-100px)]">
+    <div className="min-h-[calc(100vh-200px)] pb-6">
       <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
-          <h2 className="text-3xl font-semibold text-gray-800">Profile</h2>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-[24px] font-semibold leading-tight sm:text-[26px] text-[#10141a] dark:text-[#f4f6f7]">Profile</h2>
           {/* <Button
             onClick={() => navigate(Routes.applicant.application)}
             className="rounded-full bg-[#00B4B8] hover:bg-[#00a0a4] px-4 py-2 h-10 text-white gap-2"
@@ -470,17 +470,17 @@ export default function ProfilePage() {
 
         {/* Error Message */}
         {error && (
-          <div className="p-4 mb-6 text-red-600 bg-red-50 rounded-xl" role="alert">
+          <div className="p-4 mb-4 rounded-[10px] border border-[#f6c9c6] bg-[#fdecec] text-[#a62b20] dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10 dark:text-[#f3a08c]" role="alert">
             {error}
           </div>
         )}
 
         {/* Profile Card */}
-        <div className="relative p-6 md:p-8 rounded-3xl bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] ring-1 ring-gray-100">
+        <div className="relative p-4 sm:p-6 md:p-8 rounded-[20px] border border-[#e8edef] bg-white shadow-[0_1px_2px_rgba(16,40,44,0.06)] dark:border-white/10 dark:bg-[#1b232b]">
           {/* Edit Button */}
           <button
             title="Edit Profile"
-            className="absolute cursor-pointer top-5 right-5 bg-[#0F172A] text-white rounded-full hover:bg-[#1f2937] transition"
+            className="absolute cursor-pointer top-5 right-5 bg-[#003839] text-white rounded-full hover:bg-[#00494a] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] dark:bg-[#00a3a7] dark:hover:bg-[#19b5b8]"
             onClick={handleEditClick}
           >
             <img
@@ -498,27 +498,27 @@ export default function ProfilePage() {
                 <img
                   src={photoPreview}
                   alt="Profile"
-                  className="object-cover border border-gray-100 w-28 h-28 md:w-32 md:h-32 rounded-2xl"
+                  className="object-cover border border-[#e8edef] w-28 h-28 md:w-32 md:h-32 rounded-[16px] dark:border-white/10"
                   onError={() => {
                     console.error("❌ Image failed to load:", photoPreview)
                     setPhotoPreview("")
                   }}
                 />
               ) : (
-                <div className="flex items-center justify-center bg-gray-100 border border-gray-200 w-28 h-28 md:w-32 md:h-32 rounded-2xl">
-                  <User size={48} className="text-gray-400" />
+                <div className="flex items-center justify-center bg-[#f3f5f6] border border-[#e8edef] w-28 h-28 md:w-32 md:h-32 rounded-[16px] dark:border-white/10 dark:bg-white/5">
+                  <User size={48} className="text-[#8a979d]" />
                 </div>
               )}
             </div>
 
             <div className="flex-1">
-              <span className="inline-block px-3 py-1 text-xs font-medium text-green-700 border border-green-300 rounded-full bg-green-50">
+              {/* <span className="inline-block px-2.5 py-0.5 text-[12px] font-semibold rounded-full bg-[#e6f6ed] text-[#16924f] dark:bg-[#20a35c]/15 dark:text-[#7fd6a3]">
                 Application Submitted
-              </span>
-              <h3 className="mt-2 text-2xl font-bold text-gray-900 md:text-3xl">
+              </span> */}
+              <h3 className="mt-2 text-2xl font-semibold md:text-3xl text-[#10141a] dark:text-[#f4f6f7]">
                 {profile.fullName || "User"}
               </h3>
-              <p className="text-sm text-gray-500 md:text-base">
+              <p className="text-sm md:text-base text-[#5d6b73] dark:text-[#9aa4a8]">
                 {profile.role || "DSP"}{age ? ` • ${age} yrs old` : ""}
               </p>
             </div>
@@ -542,14 +542,14 @@ export default function ProfilePage() {
             <InfoRow icon={<User size={18} />} label="Gender" value={profile.gender || "Not specified"} />
 
             {/* Professional Summary */}
-            <div className="rounded-2xl bg-[#F4F8F8] ring-1 ring-gray-100 p-4">
-              <div className="flex items-center gap-2 mb-3 text-gray-600">
-                <span className="inline-flex items-center justify-center bg-white rounded-full w-9 h-9 ring-1 ring-gray-200">
+            <div className="rounded-[12px] border border-[#e8edef] bg-[#f8fafb] p-4 dark:border-white/10 dark:bg-white/5">
+              <div className="flex items-center gap-2 mb-3 text-[#5d6b73] dark:text-[#9aa4a8]">
+                <span className="inline-flex items-center justify-center rounded-full w-9 h-9 bg-[#e3f6f6] text-[#007679] dark:bg-[#00a3a7]/15 dark:text-[#7fe0e2]">
                   <Briefcase size={18} />
                 </span>
                 <span className="text-sm font-medium">Professional summary</span>
               </div>
-              <p className="text-sm leading-relaxed text-gray-800 md:text-base">
+              <p className="text-sm leading-relaxed md:text-base text-[#10141a] dark:text-[#f4f6f7]">
                 {profile.summary || "No professional summary added yet. Click edit to add one."}
               </p>
             </div>
@@ -561,7 +561,7 @@ export default function ProfilePage() {
               onClick={handleDeleteClick}
               variant="destructive"
               disabled={deleting}
-              className="flex items-center gap-2 bg-[#d93c24] hover:bg-[#c52d16]"
+              className="flex h-10 items-center gap-2 rounded-[6px] px-4"
             >
               <Trash2 size={16} />
               {deleting ? "Deleting..." : "Delete Account"}
@@ -577,7 +577,7 @@ export default function ProfilePage() {
             <VoiceInputButton className="z-[60]" />
             <>
             <motion.div
-              className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
+              className="fixed inset-0 z-40 bg-[#10141a]/30 backdrop-blur-sm"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -591,22 +591,23 @@ export default function ProfilePage() {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="fixed top-0 bottom-0 right-0 z-50 w-full max-w-md overflow-y-auto bg-white shadow-2xl rounded-l-2xl">
+              className="fixed top-0 bottom-0 right-0 z-50 w-full max-w-md overflow-y-auto bg-white shadow-2xl rounded-l-[16px] text-[#10141a] dark:text-[#f4f6f7] dark:bg-[#1b232b]">
               <div className="p-8 pb-24">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xl font-semibold">Update Profile</h3>
+                  <h3 className="text-lg font-semibold">Update Profile</h3>
                   <button
                     onClick={() => {
                       setShowEdit(false)
                       setError("")
                     }}
-                    className="text-gray-400 hover:text-gray-600">
+                    aria-label="Close"
+                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full text-[#5d6b73] transition-colors hover:bg-[#f3f5f6] hover:text-[#10141a] dark:text-[#9aa4a8] dark:hover:bg-white/5 dark:hover:text-white">
                     <X size={20} />
                   </button>
                 </div>
 
                 {error && (
-                  <div className="p-3 mb-4 text-sm text-red-600 bg-red-50 rounded-xl" role="alert">
+                  <div className="p-3 mb-4 text-sm rounded-[10px] border border-[#f6c9c6] bg-[#fdecec] text-[#a62b20] dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10 dark:text-[#f3a08c]" role="alert">
                     {error}
                   </div>
                 )}
@@ -614,7 +615,7 @@ export default function ProfilePage() {
                 <div className="space-y-5">
                   {/* Profile Picture Upload */}
                   <div>
-                    <label className="block mb-2 text-sm font-medium text-gray-700">
+                    <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                       Profile Picture
                     </label>
                     <div className="flex items-center gap-4">
@@ -623,17 +624,17 @@ export default function ProfilePage() {
                           <img
                             src={photoPreview}
                             alt="Profile preview"
-                            className="object-cover w-20 h-20 border border-gray-200 rounded-xl"
+                            className="object-cover w-20 h-20 border border-[#e8edef] rounded-[12px] dark:border-white/10"
                           />
                         ) : (
-                          <div className="flex items-center justify-center w-20 h-20 bg-gray-100 border border-gray-200 rounded-xl">
-                            <User size={32} className="text-gray-400" />
+                          <div className="flex items-center justify-center w-20 h-20 bg-[#f3f5f6] border border-[#e8edef] rounded-[12px] dark:border-white/10 dark:bg-white/5">
+                            <User size={32} className="text-[#8a979d]" />
                           </div>
                         )}
                         <button
                           type="button"
                           onClick={handleImageClick}
-                          className="absolute inset-0 flex items-center justify-center transition-opacity opacity-0 bg-black/50 rounded-xl group-hover:opacity-100"
+                          className="absolute inset-0 flex items-center justify-center transition-opacity opacity-0 bg-black/50 rounded-[12px] group-hover:opacity-100"
                         >
                           <Camera size={24} className="text-white" />
                         </button>
@@ -648,7 +649,7 @@ export default function ProfilePage() {
                           <Camera size={16} className="mr-2" />
                           {photoPreview ? "Change Picture" : "Upload Picture"}
                         </Button>
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-1 text-xs text-[#5d6b73] dark:text-[#9aa4a8]">
                           Max size: 2MB • JPG, PNG
                         </p>
                       </div>
@@ -664,7 +665,7 @@ export default function ProfilePage() {
 
                   {/* Full Name */}
                   <div>
-                    <label className="block mb-2 text-sm font-medium text-gray-700">
+                    <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                       Full Name
                     </label>
                     <Input
@@ -676,7 +677,7 @@ export default function ProfilePage() {
 
                   {/* Email - Read Only */}
                   <div>
-                    <label className="block mb-2 text-sm font-medium text-gray-700">
+                    <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                       Email Address
                     </label>
                     <Input
@@ -684,16 +685,16 @@ export default function ProfilePage() {
                       value={formData.email || ''}
                       disabled
                       readOnly
-                      className="text-gray-500 cursor-not-allowed bg-gray-50"
+                      className="cursor-not-allowed bg-[#f3f5f6] text-[#5d6b73] dark:bg-white/5 dark:text-[#9aa4a8]"
                       title="Email cannot be changed"
                     />
-                    <p className="mt-1 text-xs text-gray-500">Email address cannot be modified</p>
+                    <p className="mt-1 text-xs text-[#5d6b73] dark:text-[#9aa4a8]">Email address cannot be modified</p>
                   </div>
 
                   {/* Phone Number */}
                   <div>
-                    <label className="block mb-2 text-sm font-medium text-gray-700">
-                      Phone Number <span className="text-red-500">*</span>
+                    <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+                      Phone Number <span className="text-[#d0202b] dark:text-[#f38b8f]">*</span>
                     </label>
                     <PhoneInput
                       international
@@ -707,8 +708,8 @@ export default function ProfilePage() {
 
                   {/* Street Address */}
                   <div>
-                    <label className="block mb-2 text-sm font-medium text-gray-700">
-                      Street Address <span className="text-red-500">*</span>
+                    <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+                      Street Address <span className="text-[#d0202b] dark:text-[#f38b8f]">*</span>
                     </label>
                     <Input
                       value={streetValue}
@@ -728,8 +729,8 @@ export default function ProfilePage() {
 
                   {/* City */}
                   <div>
-                    <label className="block mb-2 text-sm font-medium text-gray-700">
-                      City <span className="text-red-500">*</span>
+                    <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+                      City <span className="text-[#d0202b] dark:text-[#f38b8f]">*</span>
                     </label>
                     <Input
                       value={formData.city || ''}
@@ -742,8 +743,8 @@ export default function ProfilePage() {
                   {/* State and Zip */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block mb-2 text-sm font-medium text-gray-700">
-                        State <span className="text-red-500">*</span>
+                      <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+                        State <span className="text-[#d0202b] dark:text-[#f38b8f]">*</span>
                       </label>
                       <Input
                         value={formData.state || ''}
@@ -753,8 +754,8 @@ export default function ProfilePage() {
                       />
                     </div>
                     <div>
-                      <label className="block mb-2 text-sm font-medium text-gray-700">
-                        Zip Code <span className="text-red-500">*</span>
+                      <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+                        Zip Code <span className="text-[#d0202b] dark:text-[#f38b8f]">*</span>
                       </label>
                       <Input
                         value={formData.zipCode || ''}
@@ -768,8 +769,8 @@ export default function ProfilePage() {
 
                   {/* Date of Birth */}
                   <div>
-                    <label className="block mb-2 text-sm font-medium text-gray-700">
-                      Date of Birth <span className="text-red-500">*</span>
+                    <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+                      Date of Birth <span className="text-[#d0202b] dark:text-[#f38b8f]">*</span>
                     </label>
                     <div className="relative">
                       <DatePicker
@@ -781,7 +782,7 @@ export default function ProfilePage() {
                           }
                         }}
                         dateFormat="yyyy-MM-dd"
-                        className="w-full px-3 py-2 pr-10 text-sm border rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#00B4B8]"
+                        className="h-10 w-full px-3 py-2 pr-10 text-sm text-[#10141a] border border-[#e3e8ea] rounded-[8px] bg-white focus:outline-none focus:border-[#007679] focus:ring-2 focus:ring-[#007679]/20 dark:border-white/10 dark:bg-[#141b21] dark:text-[#f4f6f7]"
                         placeholderText="Select date of birth"
                         showYearDropdown
                         scrollableYearDropdown
@@ -790,7 +791,7 @@ export default function ProfilePage() {
                         required
                       />
                       <CalendarIcon
-                        className="absolute text-gray-400 -translate-y-1/2 pointer-events-none right-3 top-1/2"
+                        className="absolute text-[#8a979d] -translate-y-1/2 pointer-events-none right-3 top-1/2"
                         size={18}
                       />
                     </div>
@@ -798,8 +799,8 @@ export default function ProfilePage() {
 
                   {/* Gender */}
                   <div>
-                    <label className="block mb-2 text-sm font-medium text-gray-700">
-                      Gender <span className="text-red-500">*</span>
+                    <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+                      Gender <span className="text-[#d0202b] dark:text-[#f38b8f]">*</span>
                     </label>
                     <div className="flex items-center gap-6">
                       <label className="flex items-center gap-2 text-sm cursor-pointer">
@@ -808,7 +809,7 @@ export default function ProfilePage() {
                           name="gender"
                           checked={formData.gender === "Male"}
                           onChange={() => setFormData({ ...formData, gender: "Male" })}
-                          className="w-4 h-4 accent-[#00B4B8]"
+                          className="w-4 h-4 accent-[#007679]"
                           required
                         />
                         Male
@@ -819,7 +820,7 @@ export default function ProfilePage() {
                           name="gender"
                           checked={formData.gender === "Female"}
                           onChange={() => setFormData({ ...formData, gender: "Female" })}
-                          className="w-4 h-4 accent-[#00B4B8]"
+                          className="w-4 h-4 accent-[#007679]"
                           required
                         />
                         Female
@@ -829,11 +830,11 @@ export default function ProfilePage() {
 
                   {/* Professional Summary */}
                   <div>
-                    <label className="block mb-2 text-sm font-medium text-gray-700">
+                    <label className="block mb-2 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                       Professional Summary
                     </label>
                     <VoiceEnabledTextarea
-                      className="min-h-[8rem] w-full resize-none rounded-xl border p-3 text-sm shadow-none focus-visible:ring-2 focus-visible:ring-[#00B4B8]"
+                      className="min-h-[8rem] w-full resize-none rounded-[8px] border border-[#e3e8ea] bg-white p-3 text-sm shadow-none focus-visible:border-[#007679] focus-visible:ring-2 focus-visible:ring-[#007679]/20 dark:border-white/10 dark:bg-[#141b21]"
                       rows={5}
                       value={formData.summary || ''}
                       onChange={(v) =>
@@ -854,7 +855,7 @@ export default function ProfilePage() {
                       pageTitle="Profile"
                       disabled={saving}
                     />
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-[#5d6b73] dark:text-[#9aa4a8]">
                       {(formData.summary || '').length}/{PROFILE_SUMMARY_MAX} characters
                     </p>
                   </div>
@@ -862,19 +863,19 @@ export default function ProfilePage() {
               </div>
 
               {/* Buttons at Bottom */}
-              <div className="sticky bottom-0 flex gap-3 p-6 bg-white border-t">
+              <div className="sticky bottom-0 flex gap-3 p-6 bg-white border-t border-[#edf1f2] dark:border-white/10 dark:bg-[#1b232b]">
                 <Button
                   variant="outline"
                   onClick={() => {
                     setShowEdit(false)
                     setError("")
                   }}
-                  className="flex-1"
+                  className="h-10 flex-1 rounded-[6px]"
                 >
                   Cancel
                 </Button>
                 <Button
-                  className="flex-1 bg-[#00B4B8] hover:bg-[#009DA1]"
+                  className="h-10 flex-1 rounded-[6px] bg-[#003839] hover:bg-[#00494a] dark:bg-[#00a3a7] dark:text-[#06292a] dark:hover:bg-[#19b5b8]"
                   onClick={handleSave}
                   disabled={saving}
                 >
@@ -899,7 +900,7 @@ export default function ProfilePage() {
       <AnimatePresence>
         {success && (
           <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/30"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#10141a]/30"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -909,15 +910,15 @@ export default function ProfilePage() {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               transition={{ duration: 0.25 }}
-              className="px-10 py-8 text-center bg-white shadow-lg rounded-xl"
+              className="px-10 py-8 text-center bg-white shadow-lg rounded-[16px] text-[#10141a] dark:text-[#f4f6f7] dark:bg-[#1b232b]"
             >
               <div className="flex justify-center mb-3">
-                <div className="p-3 bg-green-100 rounded-full">
-                  <span className="text-2xl text-green-600">✔</span>
+                <div className="p-3 rounded-full bg-[#e6f6ed] dark:bg-[#20a35c]/15">
+                  <span className="text-2xl text-[#16924f] dark:text-[#7fd6a3]">✔</span>
                 </div>
               </div>
               <h4 className="text-lg font-semibold">Profile Updated Successfully!</h4>
-              <p className="mt-1 text-sm text-gray-500">Your changes have been saved.</p>
+              <p className="mt-1 text-sm text-[#5d6b73] dark:text-[#9aa4a8]">Your changes have been saved.</p>
             </motion.div>
           </motion.div>
         )}
@@ -926,8 +927,9 @@ export default function ProfilePage() {
       {/* Custom Styles */}
       <style>{`
         .phone-input-custom .PhoneInputInput {
-          border: 1px solid #e5e7eb;
-          border-radius: 0.75rem;
+          border: 1px solid #e3e8ea;
+          border-radius: 8px;
+          height: 2.5rem;
           padding: 0.5rem 0.75rem;
           font-size: 0.875rem;
           outline: none;
@@ -935,8 +937,13 @@ export default function ProfilePage() {
           background: white;
         }
         .phone-input-custom .PhoneInputInput:focus {
-          border-color: #00b4b8;
-          box-shadow: 0 0 0 2px rgba(0, 180, 184, 0.15);
+          border-color: #007679;
+          box-shadow: 0 0 0 2px rgba(0, 118, 121, 0.2);
+        }
+        .dark .phone-input-custom .PhoneInputInput {
+          border-color: rgba(255, 255, 255, 0.1);
+          background: #141b21;
+          color: #f4f6f7;
         }
         .phone-input-custom .PhoneInputCountry {
           margin-right: 0.5rem;
@@ -960,14 +967,14 @@ function InfoRow({
   value: string
 }) {
   return (
-    <div className="flex items-center justify-between rounded-2xl bg-[#F4F8F8] ring-1 ring-gray-100 px-4 py-3">
+    <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#e8edef] bg-[#f8fafb] px-4 py-3 dark:border-white/10 dark:bg-white/5">
       <div className="flex items-center gap-3">
-        <span className="inline-flex items-center justify-center text-gray-500 bg-white rounded-full w-9 h-9 ring-1 ring-gray-200">
+        <span className="inline-flex shrink-0 items-center justify-center rounded-full w-9 h-9 bg-[#e3f6f6] text-[#007679] dark:bg-[#00a3a7]/15 dark:text-[#7fe0e2]">
           {icon}
         </span>
-        <span className="text-sm font-medium text-gray-500">{label}</span>
+        <span className="text-sm font-medium text-[#5d6b73] dark:text-[#9aa4a8]">{label}</span>
       </div>
-      <p className="text-sm text-right text-gray-800 md:text-base">{value}</p>
+      <p className="text-sm text-right md:text-base text-[#10141a] dark:text-[#f4f6f7]">{value}</p>
     </div>
   )
 }

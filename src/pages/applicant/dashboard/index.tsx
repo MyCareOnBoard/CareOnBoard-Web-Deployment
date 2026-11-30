@@ -5,6 +5,11 @@ import { Routes } from "@/routes/constants";
 import { useEffect, useState } from "react";
 import { getApplicationStatus, getApplicationStepIndex } from "@/lib/api/job-application";
 import { ApplicationStatusType } from "@/lib/api/job-application";
+import { cn } from "@/lib/utils";
+import {
+  applicantCard, applicantIconTint, applicantMuted, applicantPrimaryButton, applicantSecondaryButton,
+  applicantSpinner, applicantText, applicantTitle,
+} from "@/pages/applicant/applicantStyles";
 
 
 const applicationStages = [{
@@ -77,8 +82,8 @@ export default function ApplicantDashboardPage() {
       return (
         <div className="flex min-h-[400px] items-center justify-center">
           <div className="text-center">
-            <div className="mb-4 inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-[#00b4b8] border-r-transparent"></div>
-            <p className="text-sm text-[#808081]">Loading application status...</p>
+            <div className={cn("mb-4 h-12 w-12 border-4", applicantSpinner)}></div>
+            <p className={cn("text-sm", applicantMuted)}>Loading application status...</p>
           </div>
         </div>
       );
@@ -89,18 +94,18 @@ export default function ApplicantDashboardPage() {
     if (!applicationStarted) {
       return (
         <div className="flex flex-col items-center max-w-md text-center">
-          <div className="flex items-center justify-center w-20 h-20 mb-6 rounded-full bg-[#e5f7f7]">
-            <FileText className="w-10 h-10 text-[#00b4b8]" />
+          <div className={cn("flex items-center justify-center w-20 h-20 mb-6 rounded-full", applicantIconTint)}>
+            <FileText className="w-10 h-10" />
           </div>
-          <h2 className="mb-3 text-2xl font-bold text-[#10141a]">
+          <h2 className={cn("mb-3 text-2xl font-semibold", applicantText)}>
             {stage.title}
           </h2>
-          <p className="mb-8 text-base text-[#808081] leading-relaxed">
+          <p className={cn("mb-8 text-base leading-relaxed", applicantMuted)}>
             {stage.subtitle}
           </p>
           <Button
             onClick={() => navigate(Routes.applicant.application)}
-            className="flex items-center gap-2 bg-white hover:bg-gray-50 text-[#00b4b8] border-2 border-[#00b4b8] rounded-full px-6 py-2.5 h-auto font-medium transition-all duration-200 hover:shadow-md"
+            className={cn("flex items-center gap-2", applicantSecondaryButton)}
           >
             <Plus size={18} />
            Start New Application
@@ -112,18 +117,18 @@ export default function ApplicantDashboardPage() {
     if (applicationStatus === "approved") {
       return (
         <div className="flex flex-col items-center max-w-xl text-center">
-          <div className="flex items-center justify-center w-20 h-20 mb-6 rounded-full bg-[#22c55e]">
-            <CheckCircle className="w-10 h-10 text-white" />
+          <div className="flex items-center justify-center w-20 h-20 mb-6 rounded-full bg-[#e6f6ed] text-[#16924f] dark:bg-[#20a35c]/15 dark:text-[#7fd6a3]">
+            <CheckCircle className="w-10 h-10" />
           </div>
-          <h2 className="mb-3 text-2xl font-bold text-[#10141a]">
+          <h2 className={cn("mb-3 text-2xl font-semibold", applicantText)}>
             Congratulations! You are hired officially!
           </h2>
-          <p className="mb-8 text-base text-[#808081] leading-relaxed">
+          <p className={cn("mb-8 text-base leading-relaxed", applicantMuted)}>
             Sign digitally & Take your employee ID & E-mail
           </p>
           <Button
             onClick={() => navigate(Routes.applicant.documents)}
-            className="flex items-center gap-2 bg-white hover:bg-gray-50 text-[#00b4b8] border-2 border-[#00b4b8] rounded-full px-6 py-2.5 h-auto font-medium transition-all duration-200 hover:shadow-md"
+            className={cn("flex items-center gap-2", applicantSecondaryButton)}
           >
             Take me there
           </Button>
@@ -134,18 +139,18 @@ export default function ApplicantDashboardPage() {
 
     return (
       <div className="flex flex-col items-center max-w-md text-center">
-        <div className="flex items-center justify-center w-20 h-20 mb-6 rounded-full bg-[#e5f7f7]">
-          <FileText className="w-10 h-10 text-[#00b4b8]" />
+        <div className={cn("flex items-center justify-center w-20 h-20 mb-6 rounded-full", applicantIconTint)}>
+          <FileText className="w-10 h-10" />
         </div>
-        <h2 className="mb-3 text-2xl font-bold text-[#10141a]">
+        <h2 className={cn("mb-3 text-2xl font-semibold", applicantText)}>
           {stage.title}
         </h2>
-        <p className="mb-8 text-base text-[#808081] leading-relaxed">
+        <p className={cn("mb-8 text-base leading-relaxed", applicantMuted)}>
           {stage.subtitle}
         </p>
         <Button
           onClick={() => navigate(Routes.applicant.application)}
-          className="flex items-center gap-2 bg-white hover:bg-gray-50 text-[#00b4b8] border-2 border-[#00b4b8] rounded-full px-6 py-2.5 h-auto font-medium transition-all duration-200 hover:shadow-md"
+          className={cn("flex items-center gap-2", applicantSecondaryButton)}
         >
           <Plus size={18} />
           Track Application
@@ -155,20 +160,20 @@ export default function ApplicantDashboardPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-200px)]">
+    <div className="flex min-h-[calc(100vh-200px)] flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <h1 className="text-[40px] font-bold leading-[1.4] text-[#10141a]">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className={applicantTitle}>
             Dashboard
           </h1>
-          <span className="inline-flex items-center px-3 py-1 text-sm font-medium text-[#00b4b8] bg-[#e5f7f7] rounded-full border border-[#00b4b8]/20">
+          <span className={cn("inline-flex items-center rounded-full px-3 py-1 text-[13px] font-semibold", applicantIconTint)}>
             {applicationStarted ? `Stage ${applicationStep} Submitted` : "Applicant"}
           </span>
         </div>
         <Button
           onClick={() => navigate(Routes.applicant.application)}
-          className="flex items-center gap-2 bg-[#00b4b8] hover:bg-[#009da1] text-white rounded-full px-6 py-2.5 h-auto font-medium shadow-sm transition-all duration-200 hover:shadow-md"
+          className={cn("flex items-center gap-2", applicantPrimaryButton)}
         >
           <Plus size={18} />
           Start New Application
@@ -176,10 +181,9 @@ export default function ApplicantDashboardPage() {
       </div>
 
       {/* Content Area */}
-      <div className="flex items-center justify-center rounded-2xl bg-white min-h-[500px]">
+      <div className={cn("flex flex-1 items-center justify-center min-h-[500px]", applicantCard)}>
         {renderContent()}
       </div>
     </div>
   );
 }
-

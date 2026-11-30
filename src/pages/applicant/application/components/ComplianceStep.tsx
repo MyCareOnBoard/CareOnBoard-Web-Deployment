@@ -6,6 +6,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useFinalizeConditionalHireMutation } from "@/pages/applicant/application/api";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { applicantCheckTone, applicantPrimaryButton } from "@/pages/applicant/applicantStyles";
+
+// Teal "on" state for the shared toggle, as in the user panel.
+const TOGGLE_TONE = "data-[state=on]:bg-[#007679]/20 data-[state=on]:after:bg-[#007679] dark:data-[state=off]:bg-white/10 dark:data-[state=on]:bg-[#00a3a7]/25 dark:data-[state=on]:after:bg-[#00a3a7]";
 
 interface ComplianceStepProps {
   onBack?: () => void;
@@ -87,88 +92,96 @@ export default function ComplianceStep({
   };
 
   return (
-    <div className="max-w-4xl p-6">
+    <div className="max-w-4xl">
       <div className="mb-6">
-        <h2 className="mb-2 text-2xl font-bold text-gray-900">
+        <h2 className="mb-2 text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">
           Toggle all the requirements below to authorize and proceed to the next step for compliance checks to begin.
         </h2>
       </div>
 
       {/* Authorization Toggles */}
       <div className="mb-8 space-y-4">
-        <div className="flex items-center justify-between py-3 border-b border-gray-200">
-          <span className="text-gray-900">Authorize Drug test appointment</span>
+        <div className="flex items-center justify-between gap-4 py-3 border-b border-[#edf1f2] dark:border-white/10">
+          <span className="text-[14px] text-[#10141a] dark:text-[#f4f6f7]">Authorize Drug test appointment</span>
           <Toggle
             pressed={authorizations.drugTest}
+            className={TOGGLE_TONE}
             onPressedChange={() => handleAuthorizationToggle("drugTest")}
           />
         </div>
 
-        <div className="flex items-center justify-between py-3 border-b border-gray-200">
-          <span className="text-gray-900">
+        <div className="flex items-center justify-between gap-4 py-3 border-b border-[#edf1f2] dark:border-white/10">
+          <span className="text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
             Authorize Fingerprint appointment
           </span>
           <Toggle
             pressed={authorizations.fingerprint}
+            className={TOGGLE_TONE}
             onPressedChange={() => handleAuthorizationToggle("fingerprint")}
           />
         </div>
 
-        <div className="flex items-center justify-between py-3 border-b border-gray-200">
-          <span className="text-gray-900">
+        <div className="flex items-center justify-between gap-4 py-3 border-b border-[#edf1f2] dark:border-white/10">
+          <span className="text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
             Authorize Central Registry Check (Developmental Disabilities
             Abuse/Neglect Registry)
           </span>
           <Toggle
             pressed={authorizations.centralRegistry}
+            className={TOGGLE_TONE}
             onPressedChange={() => handleAuthorizationToggle("centralRegistry")}
           />
         </div>
 
-        <div className="flex items-center justify-between py-3 border-b border-gray-200">
-          <span className="text-gray-900">
+        <div className="flex items-center justify-between gap-4 py-3 border-b border-[#edf1f2] dark:border-white/10">
+          <span className="text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
             Authorize CARI Check (Child Abuse Record Information, DCF)
           </span>
           <Toggle
             pressed={authorizations.cariCheck}
+            className={TOGGLE_TONE}
             onPressedChange={() => handleAuthorizationToggle("cariCheck")}
           />
         </div>
 
-        <div className="flex items-center justify-between py-3 border-b border-gray-200">
-          <span className="text-gray-900">
+        <div className="flex items-center justify-between gap-4 py-3 border-b border-[#edf1f2] dark:border-white/10">
+          <span className="text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
             Authorize Sex Offender Registry Check (Megan's Law)
           </span>
           <Toggle
             pressed={authorizations.sexOffender}
+            className={TOGGLE_TONE}
             onPressedChange={() => handleAuthorizationToggle("sexOffender")}
           />
         </div>
 
-        <div className="flex items-center justify-between py-3 border-b border-gray-200">
-          <span className="text-gray-900">
+        <div className="flex items-center justify-between gap-4 py-3 border-b border-[#edf1f2] dark:border-white/10">
+          <span className="text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
             Authorize OIG Exclusion List Check (LEIE)
           </span>
           <Toggle
             pressed={authorizations.oigExclusion}
+            className={TOGGLE_TONE}
             onPressedChange={() => handleAuthorizationToggle("oigExclusion")}
           />
         </div>
 
-        <div className="flex items-center justify-between py-3 border-b border-gray-200">
-          <span className="text-gray-900">Authorize Health & TB Screening</span>
+        <div className="flex items-center justify-between gap-4 py-3 border-b border-[#edf1f2] dark:border-white/10">
+          <span className="text-[14px] text-[#10141a] dark:text-[#f4f6f7]">Authorize Health & TB Screening</span>
           <Toggle
             pressed={authorizations.healthTB}
+            className={TOGGLE_TONE}
             onPressedChange={() => handleAuthorizationToggle("healthTB")}
           />
         </div>
 
-        <div className="flex items-center justify-between py-3 border-b border-gray-200">
-          <span className="text-gray-900">
+        <div className="flex items-center justify-between gap-4 py-3 border-b border-[#edf1f2] dark:border-white/10">
+          <span className="text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
             Authorize Reference Checks (Minimum 2, Non-Family)
           </span>
           <Toggle
             pressed={authorizations.referenceChecks}
+            className={TOGGLE_TONE}
             onPressedChange={() => handleAuthorizationToggle("referenceChecks")}
           />
         </div>
@@ -178,13 +191,14 @@ export default function ComplianceStep({
       <div className="mb-8 space-y-4">
         <div className="flex items-start space-x-3">
           <Checkbox
+            className={applicantCheckTone}
             id="abuse-awareness"
             checked={agreements.abuseAwareness}
             onChange={() => handleAgreementToggle("abuseAwareness")}
           />
           <Label
             htmlFor="abuse-awareness"
-            className="text-sm leading-relaxed text-gray-700 cursor-pointer"
+            className="text-sm leading-relaxed text-[#34434c] cursor-pointer dark:text-[#c9d3d6]"
           >
             I accept the terms and condition for{" "}
             <span
@@ -198,13 +212,14 @@ export default function ComplianceStep({
 
         <div className="flex items-start space-x-3">
           <Checkbox
+            className={applicantCheckTone}
             id="hipaa"
             checked={agreements.hipaaConfidentiality}
             onChange={() => handleAgreementToggle("hipaaConfidentiality")}
           />
           <Label
             htmlFor="hipaa"
-            className="text-sm leading-relaxed text-gray-700 cursor-pointer"
+            className="text-sm leading-relaxed text-[#34434c] cursor-pointer dark:text-[#c9d3d6]"
           >
             I accept the terms and condition for{" "}
             <span
@@ -218,13 +233,14 @@ export default function ComplianceStep({
 
         <div className="flex items-start space-x-3">
           <Checkbox
+            className={applicantCheckTone}
             id="developmental-disabilities"
             checked={agreements.developmentalDisabilities}
             onChange={() => handleAgreementToggle("developmentalDisabilities")}
           />
           <Label
             htmlFor="developmental-disabilities"
-            className="text-sm leading-relaxed text-gray-700 cursor-pointer"
+            className="text-sm leading-relaxed text-[#34434c] cursor-pointer dark:text-[#c9d3d6]"
           >
             I accept the terms and condition for{" "}
             <span
@@ -239,13 +255,14 @@ export default function ComplianceStep({
 
       <div className="flex items-start mb-6 space-x-3">
         <Checkbox
+          className={applicantCheckTone}
           id="information-correct"
           checked={agreements.informationCorrect}
           onChange={() => handleAgreementToggle("informationCorrect")}
         />
         <Label
           htmlFor="information-correct"
-          className="text-sm leading-relaxed text-gray-700 cursor-pointer"
+          className="text-sm leading-relaxed text-[#34434c] cursor-pointer dark:text-[#c9d3d6]"
         >
           I hereby declared that all the information are correct
         </Label>
@@ -256,7 +273,7 @@ export default function ComplianceStep({
         <Button
           onClick={handleNext}
           disabled={!canProceed || isLoading}
-          className="px-8 text-white bg-teal-500 hover:bg-teal-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
+          className={cn(applicantPrimaryButton, "px-8 disabled:cursor-not-allowed")}
         >
           {isLoading ? "Submitting..." : "Next →"}
         </Button>

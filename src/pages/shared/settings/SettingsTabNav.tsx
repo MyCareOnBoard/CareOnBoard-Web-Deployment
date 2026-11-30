@@ -1,6 +1,6 @@
 import { memo, type ReactElement, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
-import { settingsTabPillActiveClass, settingsTabPillInactiveClass } from "./settingsCardStyles";
+import { settingsTabListClass, settingsTabPillActiveClass, settingsTabPillInactiveClass } from "./settingsCardStyles";
 
 export type SettingsTabItem<T extends string = string> = {
   id: T;
@@ -28,7 +28,7 @@ export const SettingsTabNav = memo(function SettingsTabNav<T extends string>({
   };
   return (
     <div className={cn("min-w-0 overflow-x-auto pb-1", className)}>
-      <div role="tablist" aria-label="Settings sections" className="flex items-center gap-2">
+      <div role="tablist" aria-label="Settings sections" className={settingsTabListClass}>
         {tabs.map((tab, index) => (
           <button
             key={tab.id}
@@ -41,7 +41,7 @@ export const SettingsTabNav = memo(function SettingsTabNav<T extends string>({
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "cursor-pointer whitespace-nowrap transition-colors",
+              "shrink-0 cursor-pointer whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#007679]",
               activeTab === tab.id ? settingsTabPillActiveClass : settingsTabPillInactiveClass,
             )}
           >

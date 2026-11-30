@@ -284,7 +284,7 @@ const DigitalSignatureModal = ({
       data-signature-modal
       className={cn(
         "fixed inset-0 z-40 flex items-center justify-center p-4",
-        "bg-black/20 backdrop-blur-sm pointer-events-auto",
+        "bg-[#10141a]/30 backdrop-blur-sm pointer-events-auto",
         nested && "z-[100]",
         portalClassName
       )}
@@ -296,15 +296,15 @@ const DigitalSignatureModal = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative w-full max-w-2xl animate-fadeIn rounded-lg bg-white p-6 shadow-2xl focus:outline-none"
+        className="relative w-full max-w-2xl animate-fadeIn rounded-[16px] bg-white p-6 text-[#10141a] shadow-2xl focus:outline-none dark:bg-[#1b232b] dark:text-[#f4f6f7]"
         onClick={(event) => event.stopPropagation()}
       >
           {/* Header */}
           <div className="flex items-center justify-between mb-3">
-            <h2 id={titleId} className="text-xl font-semibold text-gray-900">Digital Signature</h2>
+            <h2 id={titleId} className="text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">Digital Signature</h2>
             <button
               onClick={handleCancel}
-              className="cursor-pointer text-gray-400 hover:text-gray-600 transition-colors"
+              className="grid h-9 w-9 cursor-pointer place-items-center rounded-full text-[#5d6b73] transition-colors hover:bg-[#f3f5f6] hover:text-[#10141a] focus-visible:outline-2 focus-visible:outline-[#007679] dark:text-[#9aa4a8] dark:hover:bg-white/5 dark:hover:text-white"
               aria-label="Close modal"
             >
               <X className="w-5 h-5" />
@@ -315,7 +315,7 @@ const DigitalSignatureModal = ({
           {mode === 'view' && existingSignature && (
             <>
               <div className="p-6">
-                <div className="bg-[#EFEFEF] rounded-lg p-6 min-h-[240px] flex items-center justify-center">
+                <div className="bg-[#f3f5f6] rounded-[12px] p-6 min-h-[240px] dark:bg-white/5 flex items-center justify-center">
                   {existingSignature.signatureType === 'type' ? (
                     <div className="w-full text-center">
                       <p
@@ -335,14 +335,14 @@ const DigitalSignatureModal = ({
                     </div>
                   )}
                 </div>
-                <p className="text-xs text-gray-500 mt-4 text-center">
+                <p className="text-xs text-[#5d6b73] mt-4 text-center dark:text-[#9aa4a8]">
                   Signature type: {existingSignature.signatureType === 'type' ? 'Typed' : existingSignature.signatureType === 'draw' ? 'Drawn' : 'Uploaded'}
                 </p>
               </div>
               <div className="flex items-center justify-center p-3">
                 <Button
                   onClick={handleCancel}
-                  className="px-8 text-white font-medium bg-teal-500 hover:bg-teal-600 rounded-full transition-colors"
+                  className="h-10 rounded-[6px] bg-[#003839] px-5 text-[14px] font-semibold text-white hover:bg-[#00494a] dark:bg-[#00a3a7] dark:text-[#06292a] dark:hover:bg-[#19b5b8]"
                 >
                   Close
                 </Button>
@@ -354,30 +354,30 @@ const DigitalSignatureModal = ({
           {mode === 'create' && (
             <>
               {/* Tabs */}
-              <div className="flex border-b border-b-[#B2B2B3]">
+              <div className="flex border-b border-b-[#e3e8ea] dark:border-b-white/10">
                 <button
                   onClick={() => setActiveTab('type')}
-                  className={`cursor-pointer px-6 py-3 font-medium transition-colors relative ${activeTab === 'type'
-                    ? 'text-teal-600 border-b-8 border-teal-600'
-                    : 'text-gray-600 hover:text-gray-900'
+                  className={`cursor-pointer px-6 py-3 text-[14px] font-semibold transition-colors relative ${activeTab === 'type'
+                    ? 'text-[#007679] border-b-2 border-[#007679] dark:text-[#7fe0e2] dark:border-[#7fe0e2]'
+                    : 'text-[#5d6b73] hover:text-[#10141a] dark:text-[#9aa4a8] dark:hover:text-white'
                     }`}
                 >
                   Type
                 </button>
                 <button
                   onClick={() => setActiveTab('draw')}
-                  className={`cursor-pointer px-6 py-3 font-medium transition-colors relative ${activeTab === 'draw'
-                    ? 'text-teal-600 border-b-2 border-teal-600'
-                    : 'text-gray-600 hover:text-gray-900'
+                  className={`cursor-pointer px-6 py-3 text-[14px] font-semibold transition-colors relative ${activeTab === 'draw'
+                    ? 'text-[#007679] border-b-2 border-[#007679] dark:text-[#7fe0e2] dark:border-[#7fe0e2]'
+                    : 'text-[#5d6b73] hover:text-[#10141a] dark:text-[#9aa4a8] dark:hover:text-white'
                     }`}
                 >
                   Draw
                 </button>
                 <button
                   onClick={() => setActiveTab('upload')}
-                  className={`cursor-pointer px-6 py-3 font-medium transition-colors relative ${activeTab === 'upload'
-                    ? 'text-teal-600 border-b-2 border-teal-600'
-                    : 'text-gray-600 hover:text-gray-900'
+                  className={`cursor-pointer px-6 py-3 text-[14px] font-semibold transition-colors relative ${activeTab === 'upload'
+                    ? 'text-[#007679] border-b-2 border-[#007679] dark:text-[#7fe0e2] dark:border-[#7fe0e2]'
+                    : 'text-[#5d6b73] hover:text-[#10141a] dark:text-[#9aa4a8] dark:hover:text-white'
                     }`}
                 >
                   Upload
@@ -386,7 +386,7 @@ const DigitalSignatureModal = ({
 
               {/* Content Area */}
               <div className="p-6">
-                <div className="bg-[#EFEFEF] rounded-lg p-6 min-h-[240px] flex items-center justify-center">
+                <div className="bg-[#f3f5f6] rounded-[12px] p-6 min-h-[240px] dark:bg-white/5 flex items-center justify-center">
                   {/* Type Tab */}
                   {activeTab === 'type' && (
                     <div className="w-full">
@@ -395,7 +395,7 @@ const DigitalSignatureModal = ({
                         value={typedSignature}
                         onChange={(e) => setTypedSignature(e.target.value)}
                         placeholder="Type your signature here"
-                        className="w-full text-center text-3xl font-signature border-b-2 border-gray-300 bg-transparent focus:border-teal-600 outline-none py-4"
+                        className="w-full text-center text-3xl font-signature border-b-2 border-[#cfd8dc] bg-transparent focus:border-[#007679] outline-none py-4 dark:border-white/20 dark:focus:border-[#7fe0e2]"
                         style={{ fontFamily: 'Brush Script MT, cursive' }}
                       />
                     </div>
@@ -413,15 +413,15 @@ const DigitalSignatureModal = ({
                         onTouchStart={handleTouchStart}
                         onTouchMove={handleTouchMove}
                         onTouchEnd={handleTouchEnd}
-                        className="w-full h-48 bg-white border-2 border-dashed border-gray-300 rounded cursor-crosshair"
+                        className="w-full h-48 bg-white border-2 border-dashed border-[#cfd8dc] rounded-[8px] cursor-crosshair"
                       />
                       <button
                         onClick={clearCanvas}
-                        className="absolute top-2 right-2 text-xs text-gray-600 hover:text-gray-900 bg-white px-3 py-1 rounded border border-gray-300"
+                        className="absolute top-2 right-2 cursor-pointer rounded-[6px] border border-[#e3e8ea] bg-white px-3 py-1 text-xs font-semibold text-[#10141a] hover:bg-[#f3f5f6] dark:border-white/10 dark:bg-[#1b232b] dark:text-[#f4f6f7] dark:hover:bg-white/5"
                       >
                         Clear
                       </button>
-                      <p className="text-center text-sm text-gray-500 mt-3">
+                      <p className="text-center text-sm text-[#5d6b73] mt-3 dark:text-[#9aa4a8]">
                         Draw your signature above
                       </p>
                     </div>
@@ -447,7 +447,7 @@ const DigitalSignatureModal = ({
                           />
                           <button
                             onClick={() => setUploadedImage(null)}
-                            className="absolute top-2 right-2 text-xs text-gray-600 hover:text-gray-900 bg-white px-3 py-1 rounded border border-gray-300"
+                            className="absolute top-2 right-2 cursor-pointer rounded-[6px] border border-[#e3e8ea] bg-white px-3 py-1 text-xs font-semibold text-[#10141a] hover:bg-[#f3f5f6] dark:border-white/10 dark:bg-[#1b232b] dark:text-[#f4f6f7] dark:hover:bg-white/5"
                           >
                             Remove
                           </button>
@@ -458,7 +458,7 @@ const DigitalSignatureModal = ({
                 </div>
 
                 {/* Disclaimer */}
-                <p className="text-xs text-gray-600 mt-4 leading-relaxed">
+                <p className="text-xs text-[#5d6b73] mt-4 leading-relaxed dark:text-[#9aa4a8]">
                   {disclaimer ?? 'By signing this document with an electronic signature, I agree that such signature will be as valid as handwritten signatures to the extent allowed by local law.'}
                 </p>
               </div>
@@ -467,14 +467,14 @@ const DigitalSignatureModal = ({
               <div className="flex items-center justify-between space-x-3 p-3">
                 <Button
                   onClick={handleCancel}
-                  className="px-6 text-white font-medium bg-[#B2B2B3] hover:bg-gray-300 rounded-full transition-colors"
+                  className="h-10 rounded-[6px] border border-[#e3e8ea] bg-white px-5 text-[14px] font-semibold text-[#10141a] hover:bg-[#f3f5f6] dark:border-white/10 dark:bg-transparent dark:text-[#f4f6f7] dark:hover:bg-white/5"
                 >
                   Cancel
                 </Button>
                 <Button
                   onClick={handleNext}
                   disabled={isSaving}
-                  className="px-6 text-white font-medium bg-teal-500 hover:bg-teal-600 rounded-full transition-colors"
+                  className="h-10 rounded-[6px] bg-[#003839] px-5 text-[14px] font-semibold text-white hover:bg-[#00494a] dark:bg-[#00a3a7] dark:text-[#06292a] dark:hover:bg-[#19b5b8]"
                 >
                   {isSaving ? 'Saving...' : 'Next'}
                 </Button>

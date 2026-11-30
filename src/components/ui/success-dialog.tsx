@@ -70,7 +70,7 @@ const SuccessDialogContent = React.forwardRef<
             </p>
           )}
           {description && (
-            <p className="font-medium text-[16px] leading-[1.6] text-[#808081] dark:text-[#9aa4a8]">
+            <p className="font-medium text-[16px] leading-[1.6] text-[#5d6b73] dark:text-[#9aa4a8]">
               {description}
             </p>
           )}
