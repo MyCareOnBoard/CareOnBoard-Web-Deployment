@@ -1,10 +1,10 @@
 import {useState, useMemo} from "react";
 import {format} from "date-fns";
-import {Plus, Building2, ArrowUpRight} from "lucide-react";
+import {Plus, Building2, ArrowUpRight, LayoutGrid, List} from "lucide-react";
 import {useNavigate} from "react-router";
 import {Routes} from "@/routes/constants";
 import {
-  AgencyListCard, AgencyPill, AgencySearchField, AgencySegmented, agencyPrimaryButton, agencyRowLink,
+  AgencyListCard, AgencyPagination, AgencyPill, AgencySearchField, AgencySegmented, agencyPrimaryButton, agencyRowLink,
   agencyTd, agencyTh, agencyTheadRow, agencyTr, type AgencyTone,
 } from "@/components/agency/AgencyListKit";
 import type {Agency} from "@/lib/api/agencies";
@@ -14,16 +14,22 @@ import {cn} from "@/lib/utils";
 import {useListAllAgenciesQuery} from "./api";
 
 type FilterStatus = "all" | "active" | "inactive" | "pending";
-type DirectoryView = "cards" | "table";
+type DirectoryView = "table" | "cards";
 
 const VIEW_STORAGE_KEY = "superAdmin.agencyDirectory.view";
+const VIEW_OPTIONS = [
+  { value: "table", label: "Table view", icon: List },
+  { value: "cards", label: "Card view", icon: LayoutGrid },
+] as const;
+/** Multiples of 2 and 3 so a page of cards fills its last row. */
+const PAGE_SIZES = [12, 24, 48];
 
-/** The last view the admin chose, so the directory reopens the same way. */
+/** The last view the admin chose, so the directory reopens the same way. Table when nothing is stored. */
 function storedView(): DirectoryView {
   try {
-    return localStorage.getItem(VIEW_STORAGE_KEY) === "table" ? "table" : "cards";
+    return localStorage.getItem(VIEW_STORAGE_KEY) === "cards" ? "cards" : "table";
   } catch {
-    return "cards";
+    return "table";
   }
 }
 
@@ -64,6 +70,8 @@ export default function AgenciesPage() {
   const [filterStatus, setFilterStatus] = useState<FilterStatus>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [view, setView] = useState<DirectoryView>(storedView);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
 
   const changeView = (next: DirectoryView) => {
     setView(next);
@@ -100,6 +108,35 @@ export default function AgenciesPage() {
     return filtered;
   }, [agencies, filterStatus, searchQuery]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredAgencies.length / pageSize));
+  // A narrower filter or search can leave fewer pages than the one that was open.
+  const page = Math.min(currentPage, totalPages);
+  const firstIndex = (page - 1) * pageSize;
+  const pageAgencies = filteredAgencies.slice(firstIndex, firstIndex + pageSize);
+
+  const pagination = (
+    <AgencyPagination
+      summary={
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span>{`Showing ${firstIndex + 1} to ${firstIndex + pageAgencies.length} of ${filteredAgencies.length} ${filteredAgencies.length === 1 ? "agency" : "agencies"}`}</span>
+          <label className="flex items-center gap-2">
+            <span>Per page</span>
+            <select
+              value={pageSize}
+              onChange={(event) => { setPageSize(Number(event.target.value)); setCurrentPage(1); }}
+              className="h-8 cursor-pointer rounded-[8px] border border-[#dcdfe2] bg-white px-2 text-[13px] text-[#10141a] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#007679] dark:border-white/15 dark:bg-[#151c22] dark:text-[#f4f6f7]"
+            >
+              {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+        </span>
+      }
+      page={page}
+      pages={totalPages}
+      onPage={setCurrentPage}
+    />
+  );
+
   const viewAgency = (agencyId: string) => {
       navigate(Routes.superAdmin.agencyView.replace(":id", agencyId))
   }
@@ -128,7 +165,7 @@ export default function AgenciesPage() {
         <AgencySegmented<FilterStatus>
           label="Agency status"
           value={filterStatus}
-          onChange={setFilterStatus}
+          onChange={(status) => { setFilterStatus(status); setCurrentPage(1); }}
           options={[
             { value: "all", label: "All", count: loadingAgencies ? undefined : counts.all },
             { value: "active", label: "Active", count: loadingAgencies ? undefined : counts.active },
@@ -137,17 +174,29 @@ export default function AgenciesPage() {
           ]}
         />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <AgencySearchField label="Search agencies" value={searchQuery} onChange={setSearchQuery} placeholder="Search agency" className="w-full sm:w-[280px]" />
-          <AgencySegmented<DirectoryView>
-            label="Directory view"
-            value={view}
-            onChange={changeView}
-            className="w-fit"
-            options={[
-              { value: "cards", label: "Cards" },
-              { value: "table", label: "Table" },
-            ]}
-          />
+          <AgencySearchField label="Search agencies" value={searchQuery} onChange={(value) => { setSearchQuery(value); setCurrentPage(1); }} placeholder="Search agency" className="w-full sm:w-[280px]" />
+          <div role="group" aria-label="Directory view" className="flex w-fit rounded-[12px] bg-[#f4f5f6] p-1 dark:bg-white/5">
+            {VIEW_OPTIONS.map((option) => {
+              const on = option.value === view;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-label={option.label}
+                  title={option.label}
+                  aria-pressed={on}
+                  onClick={() => changeView(option.value)}
+                  className={cn(
+                    "grid h-9 w-10 cursor-pointer place-items-center rounded-[9px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#007679]",
+                    on ? "bg-[#003839] text-white shadow-[0_1px_2px_rgba(16,20,26,0.12)] dark:bg-[#0f7e7d]"
+                      : "text-[#4b535b] hover:text-[#10141a] dark:text-[#9aa4a8] dark:hover:text-[#f4f6f7]",
+                  )}
+                >
+                  <option.icon aria-hidden="true" className="h-[18px] w-[18px]" />
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -188,7 +237,7 @@ export default function AgenciesPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredAgencies.map((agency) => (
+                {pageAgencies.map((agency) => (
                   <tr key={agency.id} className={agencyTr}>
                     <td className={agencyTd}>
                       <div className="flex min-w-0 items-center gap-3">
@@ -214,36 +263,39 @@ export default function AgenciesPage() {
               </tbody>
             </table>
           </div>
-          <p className="border-t border-[#eceef0] px-4 py-3 text-[13px] text-[#4b535b] dark:border-white/10 dark:text-[#9aa4a8]">
-            {`Showing ${filteredAgencies.length} ${filteredAgencies.length === 1 ? "agency" : "agencies"}`}
-          </p>
+          {pagination}
         </AgencyListCard>
       ) : filteredAgencies.length > 0 ? (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filteredAgencies.map((agency) => (
-            <li key={agency.id} className="flex min-w-0 flex-col rounded-[16px] border border-[#e4e7ea] bg-white p-4 dark:border-white/10 dark:bg-[#1b232b]">
-              <div className="flex min-w-0 items-center gap-4">
-                <AgencyLogo agency={agency} className="h-16 w-16 rounded-[12px]" iconClassName="h-6 w-6" />
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-[18px] font-semibold leading-snug text-[#10141a] dark:text-[#f4f6f7]">{agency.name}</h2>
-                  {agency.email ? <p className="truncate text-[12px] text-[#6b737a] dark:text-[#9aa4a8]">{agency.email}</p> : null}
-                  <AgencyPill tone={statusTone(agency.status)} className="mt-1.5">{statusLabel(agency.status)}</AgencyPill>
+        <div className="space-y-4">
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {pageAgencies.map((agency) => (
+              <li key={agency.id} className="flex min-w-0 flex-col rounded-[16px] border border-[#e4e7ea] bg-white p-4 dark:border-white/10 dark:bg-[#1b232b]">
+                <div className="flex min-w-0 items-center gap-4">
+                  <AgencyLogo agency={agency} className="h-16 w-16 rounded-[12px]" iconClassName="h-6 w-6" />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-[18px] font-semibold leading-snug text-[#10141a] dark:text-[#f4f6f7]">{agency.name}</h2>
+                    {agency.email ? <p className="truncate text-[12px] text-[#6b737a] dark:text-[#9aa4a8]">{agency.email}</p> : null}
+                    <AgencyPill tone={statusTone(agency.status)} className="mt-1.5">{statusLabel(agency.status)}</AgencyPill>
+                  </div>
                 </div>
-              </div>
 
-              <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#eceef0] pt-3.5 dark:border-white/10">
-                <div className="min-w-0">
-                  <p className="truncate text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">{agency.owner?.fullName || "Admin user"}</p>
-                  <p className="text-[12px] text-[#6b737a] dark:text-[#9aa4a8]">Admin</p>
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#eceef0] pt-3.5 dark:border-white/10">
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">{agency.owner?.fullName || "Admin user"}</p>
+                    <p className="text-[12px] text-[#6b737a] dark:text-[#9aa4a8]">Admin</p>
+                  </div>
+                  <button type="button" onClick={() => viewAgency(agency.id)} className={cn(agencyRowLink, "shrink-0")} aria-label={`View ${agency.name}`}>
+                    View agency
+                    <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+                  </button>
                 </div>
-                <button type="button" onClick={() => viewAgency(agency.id)} className={cn(agencyRowLink, "shrink-0")} aria-label={`View ${agency.name}`}>
-                  View agency
-                  <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+          <div className="overflow-hidden rounded-[16px] border border-[#e4e7ea] bg-white dark:border-white/10 dark:bg-[#1b232b] [&>div]:border-t-0">
+            {pagination}
+          </div>
+        </div>
       ) : (
         <div className="rounded-[16px] border border-[#e4e7ea] px-6 py-14 text-center dark:border-white/10">
           <Building2 aria-hidden="true" className="mx-auto h-10 w-10 text-[#9aa1a7]" />
