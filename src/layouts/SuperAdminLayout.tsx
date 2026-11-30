@@ -32,25 +32,25 @@ import {
   ReceiptText,
 } from "lucide-react";
 
-// Sections and sentence-case labels follow the agency panel's sidebar (new design).
+// Sections follow the agency panel's sidebar (new design); labels stay in Title Case.
 const allNavItems: NavItem[] = [
   {section: "Overview", label: "Dashboard", path: Routes.superAdmin.dashboard, icon: Home}, // Always accessible
-  {section: "Overview", label: "Oversight center", path: Routes.superAdmin.oversightCenter, icon: BarChart3, accessKey: "Oversight Center"},
+  {section: "Overview", label: "Oversight Center", path: Routes.superAdmin.oversightCenter, icon: BarChart3, accessKey: "Oversight Center"},
   {section: "Overview", label: "Reports", path: Routes.superAdmin.reports.index, icon: ChartGantt, accessKey: "Reports"},
-  {section: "Directories", label: "Agency directory", path: Routes.superAdmin.agencies, icon: Building2, accessKey: "Agency Directory"},
-  {section: "Directories", label: "Clients directory", path: Routes.superAdmin.clientDirectory, icon: UserLock, accessKey: "Clients Directory"},
-  {section: "Directories", label: "Staff directory", path: Routes.superAdmin.staffDirectory, icon: Contact, accessKey: "Staff Directory"},
-  {section: "Operations", label: "Shift management", path: Routes.superAdmin.shifts.index, icon: CalendarRange, accessKey: "Shift Management"},
-  {section: "Finance", label: "Billing management", path: Routes.superAdmin.billing.index, icon: DollarSign, accessKey: "Billing Management"},
-  {section: "Finance", label: "Agency billing monitor", path: Routes.superAdmin.agencyBillingMonitor, icon: ReceiptText, accessKey: "Agency Billing Monitor"},
-  {section: "Compliance", label: "Compliance monitor", path: Routes.superAdmin.complianceMonitor, icon: Shield, accessKey: "Compliance Monitor"},
+  {section: "Directories", label: "Agency Directory", path: Routes.superAdmin.agencies, icon: Building2, accessKey: "Agency Directory"},
+  {section: "Directories", label: "Clients Directory", path: Routes.superAdmin.clientDirectory, icon: UserLock, accessKey: "Clients Directory"},
+  {section: "Directories", label: "Staff Directory", path: Routes.superAdmin.staffDirectory, icon: Contact, accessKey: "Staff Directory"},
+  {section: "Operations", label: "Shift Management", path: Routes.superAdmin.shifts.index, icon: CalendarRange, accessKey: "Shift Management"},
+  {section: "Finance", label: "Billing Management", path: Routes.superAdmin.billing.index, icon: DollarSign, accessKey: "Billing Management"},
+  {section: "Finance", label: "Agency Billing Monitor", path: Routes.superAdmin.agencyBillingMonitor, icon: ReceiptText, accessKey: "Agency Billing Monitor"},
+  {section: "Compliance", label: "Compliance Monitor", path: Routes.superAdmin.complianceMonitor, icon: Shield, accessKey: "Compliance Monitor"},
   {section: "Compliance", label: "Notes", path: Routes.superAdmin.notes, icon: FileText, accessKey: "Notes"},
-  {section: "Compliance", label: "Global notes quality", path: Routes.superAdmin.globalNotesQuality, icon: FileCheck2, accessKey: "Global Notes Quality"},
-  {section: "Communication", label: "Corporate support", path: Routes.superAdmin.corporateSupport, icon: HelpCircle, accessKey: "Corporate Support"},
-  {section: "Platform", label: "User access control", path: Routes.superAdmin.userAccessControl, icon: Users, accessKey: "User Access Control"},
+  {section: "Compliance", label: "Global Notes Quality", path: Routes.superAdmin.globalNotesQuality, icon: FileCheck2, accessKey: "Global Notes Quality"},
+  {section: "Communication", label: "Corporate Support", path: Routes.superAdmin.corporateSupport, icon: HelpCircle, accessKey: "Corporate Support"},
+  {section: "Platform", label: "User Access Control", path: Routes.superAdmin.userAccessControl, icon: Users, accessKey: "User Access Control"},
   {section: "Platform", label: "Services", path: Routes.superAdmin.services, icon: Briefcase, accessKey: "Services"},
   // Pinned to the bottom of the sidebar with Collapse menu.
-  {label: "System settings", path: Routes.superAdmin.systemSettings, icon: Settings, accessKey: "System Settings"},
+  {label: "System Settings", path: Routes.superAdmin.systemSettings, icon: Settings, accessKey: "System Settings"},
 ];
 
 function withCurrentSearch(path: string, search: string): string {
@@ -77,7 +77,7 @@ function getNavItemsWithBillingChildren(search: string): NavItem[] {
 function mostSpecificNavItem(pathname: string): NavItem | undefined {
   if (pathname === Routes.superAdmin.shifts.maintenance) {
     return {
-      label: "Shift management",
+      label: "Shift Management",
       path: Routes.superAdmin.shifts.maintenance,
       icon: CalendarRange,
       accessKey: "Shift Maintenance",
@@ -156,14 +156,14 @@ export default function SuperAdminLayout({children}: { children?: ReactNode }) {
     }
   }, [user, currentNavItem, navigate]);
 
-  // System settings is pinned to the bottom of the sidebar, next to Collapse menu.
+  // System Settings is pinned to the bottom of the sidebar, next to Collapse menu.
   const [mainNavItems, bottomNavItems] = useMemo(() => [
     navItems.filter((item) => item.path !== Routes.superAdmin.systemSettings),
     navItems.filter((item) => item.path === Routes.superAdmin.systemSettings),
   ], [navItems]);
 
   const accountLinks = useMemo<AccountMenuLink[]>(() => bottomNavItems.length
-    ? [{label: "System settings", path: Routes.superAdmin.systemSettings, icon: Settings}]
+    ? [{label: "System Settings", path: Routes.superAdmin.systemSettings, icon: Settings}]
     : [], [bottomNavItems]);
 
   const userRole = user?.profile?.role || "Super Admin";

@@ -157,7 +157,7 @@ export default function ClientsDirectory() {
       <header aria-labelledby="clients-directory-title">
         <AgencyPageHeader
           icon={Users}
-          title={<span id="clients-directory-title">Clients directory</span>}
+          title={<span id="clients-directory-title">Clients Directory</span>}
           description="Review client records across the agencies you are authorized to manage."
           className={ADMIN_HEADER_LAYOUT_CLASS}
           actions={

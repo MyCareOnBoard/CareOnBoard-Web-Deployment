@@ -31,7 +31,7 @@ export interface ShiftManagementHeaderProps {
 }
 
 export default function ShiftManagementHeader({
-  title = "Shift management",
+  title = "Shift Management",
   description = "Shifts across the agencies you can operate in.",
   icon = CalendarRange,
   feature = "shift-management",

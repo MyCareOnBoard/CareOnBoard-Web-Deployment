@@ -28,7 +28,7 @@ export default function SuperAdminSystemSettingsPage() {
     <div className="pb-10">
       <AgencyPageHeader
         icon={Settings}
-        title="System settings"
+        title="System Settings"
         description="Manage personal details, notifications, and location access."
         className="mb-6"
       />

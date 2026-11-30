@@ -34,7 +34,7 @@ describe("super-admin clients directory", () => {
 
     render(<ClientsDirectory />);
 
-    expect(screen.getByRole("heading", { name: "Clients directory" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Clients Directory" })).toBeVisible();
     expect(screen.getByText("Agency scope")).toBeVisible();
     expect(screen.queryByText("Date range")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Loading clients directory")).toBeVisible();

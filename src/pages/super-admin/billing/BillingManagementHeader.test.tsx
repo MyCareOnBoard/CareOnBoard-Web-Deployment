@@ -68,7 +68,7 @@ describe("BillingManagementHeader", () => {
   it("matches the operational command hierarchy and exposes every billing control", () => {
     renderHeader();
 
-    expect(screen.getByRole("heading", { name: "Billing management" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Billing Management" })).toBeVisible();
     expect(screen.getByRole("button", { name: "All authorized agencies" })).toBeVisible();
     expect(screen.getByRole("button", { name: /Dates 2026-07-01 to 2026-07-31/ })).toBeVisible();
     expect(screen.getByLabelText("Date control copy")).toHaveTextContent(

@@ -289,7 +289,7 @@ export default function GlobalNotesQualityPage() {
 		<div className="space-y-6 pb-6">
 			<AgencyPageHeader
 				icon={FileCheck2}
-				title="Global notes quality"
+				title="Global Notes Quality"
 				description="How well notes are written across every agency."
 			/>
 

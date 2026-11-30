@@ -168,7 +168,7 @@ describe("ComplianceMonitor", () => {
     renderPage("?agencyId=agency-1&agencyName=Bright+Care");
 
     expect(
-      screen.getByRole("heading", { name: "Compliance monitor" }),
+      screen.getByRole("heading", { name: "Compliance Monitor" }),
     ).toBeInTheDocument();
     expect(
       screen.getByText("Showing compliance issues for Bright Care"),

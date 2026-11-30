@@ -198,7 +198,7 @@ export default function ClientDetailsPage() {
   return (
     <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
       <AdminBackHeader
-        title="Client management"
+        title="Client Management"
         description={client ? clientDisplay.name : undefined}
         backLabel="Back to clients directory"
         onBack={() => navigate(Routes.superAdmin.clientDirectory)}

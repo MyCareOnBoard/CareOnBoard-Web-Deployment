@@ -335,7 +335,7 @@ export default function ComplianceMonitor() {
     <main className="min-w-0 space-y-6">
       <AgencyPageHeader
         icon={ShieldCheck}
-        title="Compliance monitor"
+        title="Compliance Monitor"
         description="Review compliance issues and notify the right agency team."
       />
 

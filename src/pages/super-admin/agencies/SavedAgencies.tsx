@@ -50,7 +50,7 @@ export default function SavedAgencies() {
     return (
         <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
             <AdminBackHeader
-                title="Saved agencies"
+                title="Saved Agencies"
                 description="Agency applications saved to finish later."
                 backLabel="Back to agency directory"
                 onBack={() => navigate(Routes.superAdmin.agencies)}

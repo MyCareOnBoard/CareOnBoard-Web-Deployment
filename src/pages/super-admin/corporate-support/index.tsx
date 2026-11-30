@@ -30,7 +30,7 @@ export default function SuperAdminCorporateSupportPage() {
       <div className="-mx-4 -mt-4 sm:-mx-6">
         <MessagingPage
           variant="agency"
-          pageTitle="Corporate support"
+          pageTitle="Corporate Support"
           pageIcon={LifeBuoy}
           pageDescription="Direct messages with agencies and their staff."
           basePath={BASE}
@@ -46,7 +46,7 @@ export default function SuperAdminCorporateSupportPage() {
     <div className="flex min-h-[calc(100vh-160px)] flex-col gap-5 pb-6">
       <AgencyPageHeader
         icon={LifeBuoy}
-        title="Corporate support"
+        title="Corporate Support"
         description="Agencies' questions. The assistant answers from platform articles first and hands the rest to the CareOnboard support team."
         actions={switcher}
       />

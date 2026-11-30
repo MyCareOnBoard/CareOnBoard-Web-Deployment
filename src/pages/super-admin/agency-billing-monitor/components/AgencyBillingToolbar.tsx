@@ -34,7 +34,7 @@ export function AgencyBillingPageHeader({
 	return (
 		<AgencyPageHeader
 			icon={ReceiptText}
-			title="Agency billing monitor"
+			title="Agency Billing Monitor"
 			description="Subscription plans and payments across agencies."
 			className="mb-6"
 			actions={

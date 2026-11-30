@@ -934,7 +934,7 @@ export default function AddAgencyWizard() {
     return (
         <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
             <AdminBackHeader
-                title={agencyId ? "Edit agency" : "Add new agency"}
+                title={agencyId ? "Edit Agency" : "Add New Agency"}
                 description={currentStepData ? `Step ${currentStepData.number} of ${STEPS.length}` : undefined}
                 backLabel={agencyId ? "Back to agency" : "Back to agency directory"}
                 onBack={() => navigate(agencyId ? Routes.superAdmin.agencyView.replace(":id", agencyId) : Routes.superAdmin.agencies)}

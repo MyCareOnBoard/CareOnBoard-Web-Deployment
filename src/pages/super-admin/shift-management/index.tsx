@@ -237,7 +237,7 @@ export default function ShiftManagementWorkspace() {
   return (
     <div className="space-y-5 pb-6">
       <ShiftManagementHeader
-        title={isMaintenanceRoute ? "Shift Maintenance" : "Shift management"}
+        title={isMaintenanceRoute ? "Shift Maintenance" : "Shift Management"}
         feature={isMaintenanceRoute ? "shift-maintenance" : "shift-management"}
         enforceManagementDateRangeRules={!isMaintenanceRoute}
         dateRange={activeDateRange}

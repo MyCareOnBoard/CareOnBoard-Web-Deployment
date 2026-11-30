@@ -157,7 +157,7 @@ export default function StaffDirectory() {
       <header aria-labelledby="staff-directory-title">
         <AgencyPageHeader
           icon={UsersRound}
-          title={<span id="staff-directory-title">Staff directory</span>}
+          title={<span id="staff-directory-title">Staff Directory</span>}
           description="Review staff accounts across the agencies you are authorized to manage."
           className={ADMIN_HEADER_LAYOUT_CLASS}
           actions={

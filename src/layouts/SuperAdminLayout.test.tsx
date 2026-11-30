@@ -44,61 +44,61 @@ describe("SuperAdminLayout", () => {
   it("uses refreshed role and permissions", () => {
     const view = render(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
     expect(screen.getByText("Compliance lead")).toBeVisible();
-    expect(screen.getByText("Compliance monitor")).toBeVisible();
+    expect(screen.getByText("Compliance Monitor")).toBeVisible();
     state.user = { ...state.user, profile: { role: "Read-only reviewer", accessList: [] } };
     view.rerender(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
     expect(screen.getByText("Read-only reviewer")).toBeVisible();
-    expect(screen.queryByText("Compliance monitor")).not.toBeInTheDocument();
+    expect(screen.queryByText("Compliance Monitor")).not.toBeInTheDocument();
   });
 
-  it("uses one Shift management entry for shift or maintenance access", () => {
+  it("uses one Shift Management entry for shift or maintenance access", () => {
     state.user = { ...state.user, profile: { role: "Scheduler", accessList: ["Shift Management"] } };
     const view = render(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
-    expect(screen.getByText("Shift management")).toHaveAttribute("data-path", "/super-admin/shifts");
+    expect(screen.getByText("Shift Management")).toHaveAttribute("data-path", "/super-admin/shifts");
     expect(screen.queryByText("Shift Maintenance")).not.toBeInTheDocument();
 
     state.user = { ...state.user, profile: { role: "Maintainer", accessList: ["Shift Maintenance"] } };
     view.rerender(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
-    expect(screen.getByText("Shift management")).toHaveAttribute("data-path", "/super-admin/shifts/maintenance");
+    expect(screen.getByText("Shift Management")).toHaveAttribute("data-path", "/super-admin/shifts/maintenance");
     expect(screen.queryByText("Shift Maintenance")).not.toBeInTheDocument();
   });
 
-  it("shows Billing management only for its exact permission", () => {
+  it("shows Billing Management only for its exact permission", () => {
     state.user = { ...state.user, profile: { role: "Billing operator", accessList: ["Billing Management"] } };
     const view = render(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
-    expect(screen.getByText("Billing management")).toBeVisible();
-    expect(screen.queryByText("Agency billing monitor")).not.toBeInTheDocument();
+    expect(screen.getByText("Billing Management")).toBeVisible();
+    expect(screen.queryByText("Agency Billing Monitor")).not.toBeInTheDocument();
 
     state.user = { ...state.user, profile: { role: "Billing monitor", accessList: ["Agency Billing Monitor"] } };
     view.rerender(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
-    expect(screen.getByText("Agency billing monitor")).toBeVisible();
-    expect(screen.queryByText("Billing management")).not.toBeInTheDocument();
+    expect(screen.getByText("Agency Billing Monitor")).toBeVisible();
+    expect(screen.queryByText("Billing Management")).not.toBeInTheDocument();
   });
 
-  it("pins System settings to the bottom for users who may open it", () => {
+  it("pins System Settings to the bottom for users who may open it", () => {
     state.user = { ...state.user, profile: { role: "Platform admin", accessList: ["System Settings"] } };
     const view = render(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
-    expect(screen.getByText("System settings")).toHaveAttribute("data-path", "/super-admin/system-settings");
+    expect(screen.getByText("System Settings")).toHaveAttribute("data-path", "/super-admin/system-settings");
 
     state.user = { ...state.user, profile: { role: "Reviewer", accessList: [] } };
     view.rerender(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
-    expect(screen.queryByText("System settings")).not.toBeInTheDocument();
+    expect(screen.queryByText("System Settings")).not.toBeInTheDocument();
   });
 
   it("shows Notes only for its exact permission", () => {
     state.user = { ...state.user, profile: { role: "Notes reviewer", accessList: ["Notes"] } };
     const view = render(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
     expect(screen.getByText("Notes")).toHaveAttribute("data-path", "/super-admin/notes");
-    expect(screen.queryByText("Global notes quality")).not.toBeInTheDocument();
+    expect(screen.queryByText("Global Notes Quality")).not.toBeInTheDocument();
 
     state.user = { ...state.user, profile: { role: "Quality reviewer", accessList: ["Global Notes Quality"] } };
     view.unmount();
     render(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
-    expect(screen.getByText("Global notes quality")).toBeVisible();
+    expect(screen.getByText("Global Notes Quality")).toBeVisible();
     expect(screen.queryByText("Notes")).not.toBeInTheDocument();
   });
 
-  it("shows the agency billing workspaces under Billing management", () => {
+  it("shows the agency billing workspaces under Billing Management", () => {
     routing.search = "?agencyId=agency-123";
     state.user = { ...state.user, profile: { role: "Billing operator", accessList: ["Billing Management"] } };
 

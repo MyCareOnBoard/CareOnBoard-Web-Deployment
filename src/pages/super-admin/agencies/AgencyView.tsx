@@ -104,7 +104,7 @@ export default function AgencyView() {
   return (
     <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
       <AdminBackHeader
-        title="Agency management"
+        title="Agency Management"
         description={agency.agencyData?.name}
         backLabel="Back to agency directory"
         onBack={() => navigate(Routes.superAdmin.agencies)}

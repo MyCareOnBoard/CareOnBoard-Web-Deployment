@@ -66,7 +66,7 @@ export default function SuperAdminStaffDetails() {
 
   return <div className="min-h-[calc(100vh-200px)] space-y-6 pb-6">
     <AdminBackHeader
-      title="Staff details"
+      title="Staff Details"
       description={staff ? staff.name : undefined}
       backLabel="Back to staff directory"
       onBack={() => navigate(Routes.superAdmin.staffDirectory)}

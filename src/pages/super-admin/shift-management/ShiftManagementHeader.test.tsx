@@ -16,7 +16,7 @@ const props = {
 describe("ShiftManagementHeader", () => {
   it("shows the workspace scope without duplicating the view control", () => {
     render(<ShiftManagementHeader {...props} />);
-    expect(screen.getByRole("heading", { name: "Shift management" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Shift Management" })).toBeVisible();
     expect(screen.getByRole("button", { name: /Change shift date range, Jul 20, 2026 - Aug 18, 2026/i })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Calendar view" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "List view" })).not.toBeInTheDocument();

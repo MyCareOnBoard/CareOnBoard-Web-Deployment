@@ -57,7 +57,7 @@ export default function BillingManagementHeader({
       <header aria-labelledby="billing-management-title">
         <AgencyPageHeader
           icon={DollarSign}
-          title={<span id="billing-management-title">Billing management</span>}
+          title={<span id="billing-management-title">Billing Management</span>}
           description="Claims, payroll, expenses and timesheets across the agencies you can operate in."
           className={ADMIN_HEADER_LAYOUT_CLASS}
           actions={

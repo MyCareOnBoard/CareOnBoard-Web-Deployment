@@ -535,7 +535,7 @@ export default function UserAccessControlPage() {
     <div className="min-h-[calc(100vh-200px)] space-y-6">
       <AgencyPageHeader
         icon={ShieldCheck}
-        title="User access control"
+        title="User Access Control"
         description="Create focused roles and keep every administrator inside the right agency boundary."
         actions={
           <button type="button" onClick={openCreate} disabled={!config || isLoading} className={agencyPrimaryButton}>

@@ -567,7 +567,7 @@ describe("SuperAdminBillingWorkspace", () => {
     renderWorkspace("/super-admin/billing/financial-overview?agencyId=atlas", <BillingDomainProbe />);
 
     expect(await screen.findByLabelText("Billing domain agency")).toHaveTextContent("Atlas Care");
-    expect(screen.getByRole("heading", { name: "Billing management" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Billing Management" })).toBeVisible();
     expect(screen.queryByText("Billing workspace · America/New_York")).not.toBeInTheDocument();
     expect(operationsApi.getOperationalAgencyContext).toHaveBeenCalledWith(
       "billing-management",
