@@ -62,10 +62,12 @@ const timesheetServices = (client?: AssignedTimesheetClient | null): AssignedTim
     });
 };
 
-interface GroupClient {
-    id: string;
-    serviceCode: string;
-}
+/** Every service any assigned client has, one per code: the choices for a group outing. */
+const groupOutingServices = (clients: AssignedTimesheetClient[]) =>
+    timesheetServices({services: clients.flatMap(client => client.services)} as AssignedTimesheetClient);
+
+const hasService = (client: AssignedTimesheetClient | undefined, code: string) =>
+    Boolean(code) && timesheetServices(client).some(service => service.code === code);
 
 const serviceOptionLabel = (service: AssignedTimesheetService) =>
     [service.name && service.code ? `${service.name} (${service.code})` : service.name || service.code,
@@ -87,8 +89,9 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
     const [client, setClient] = useState<{id: string; label: string}>({id: '', label: ''});
     // The client's service the time is recorded under (field staff only).
     const [serviceCode, setServiceCode] = useState('');
-    // Field staff on a group outing: the other clients, each with the service they were served under.
-    const [groupClients, setGroupClients] = useState<GroupClient[]>([]);
+    // Field staff on a group outing: one service for everyone, and the clients who were there.
+    const [groupOuting, setGroupOuting] = useState(false);
+    const [groupClientIds, setGroupClientIds] = useState<string[]>([]);
     // Shared by every client's days so the server lets them overlap; kept from a restored draft.
     const [groupId, setGroupId] = useState('');
     const [location, setLocation] = useState('');
@@ -146,14 +149,13 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
             const first = drafts[0];
             const draftClient = first.client as Client | undefined;
             const clientId = draftClient?.id || first.clientId || '';
-            if (clientId) setClient({id: clientId, label: clientLabel({...draftClient, id: clientId}, showNames)});
             setServiceCode(first.serviceCode || '');
-            // A group draft: the other clients' rows carry the same times.
-            const others = new Map<string, string>();
-            for (const draft of drafts) {
-                if (draft.clientId && draft.clientId !== clientId && !others.has(draft.clientId)) others.set(draft.clientId, draft.serviceCode || '');
-            }
-            setGroupClients(showNames ? [] : [...others].map(([id, code]) => ({id, serviceCode: code})));
+            // A group draft: the other clients' rows carry the same times, so it reopens as a group outing.
+            const ids = [...new Set(drafts.map(draft => draft.clientId).filter((id): id is string => Boolean(id)))];
+            const isGroup = !showNames && ids.length > 1;
+            setGroupOuting(isGroup);
+            setGroupClientIds(isGroup ? [clientId, ...ids.filter(id => id !== clientId)] : []);
+            if (clientId && !isGroup) setClient({id: clientId, label: clientLabel({...draftClient, id: clientId}, showNames)});
             setGroupId(first.groupTimesheetId || '');
             setLocation(formatShiftLocation(first.location) || '');
             if (first.location && typeof first.location === 'object') setSelectedLocation(first.location as ShiftLocation);
@@ -192,7 +194,8 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
         setWeeks([emptyWeek()]);
         setClient({id: '', label: ''});
         setServiceCode('');
-        setGroupClients([]);
+        setGroupOuting(false);
+        setGroupClientIds([]);
         setGroupId('');
         setLocation('');
         setSelectedLocation(null);
@@ -248,36 +251,44 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
         else if (!serviceCode && clientServices.length === 1) setServiceCode(clientServices[0].code ?? '');
     }, [showNames, assignedLoaded, client.id, serviceCode, clientServices]);
 
-    // Group clients must still be assigned, can't be the main client, and keep a service they have.
+    // A group outing's choices: every service any assigned client has.
+    const groupServices = useMemo(() => groupOutingServices(assignedClients), [assignedClients]);
+    // On a group outing every client must still be assigned and have the outing's service.
     useEffect(() => {
-        if (showNames || !assignedLoaded) return;
-        setGroupClients(current => {
-            const next = current.filter(item => item.id !== client.id && assignedClients.some(assigned => assigned.id === item.id))
-                .map(item => {
-                    const services = timesheetServices(assignedClients.find(assigned => assigned.id === item.id));
-                    const code = services.some(service => service.code === item.serviceCode) ? item.serviceCode
-                        : services.length === 1 ? services[0].code ?? '' : '';
-                    return code === item.serviceCode ? item : {...item, serviceCode: code};
-                });
-            return next.length === current.length && next.every((item, i) => item === current[i]) ? current : next;
+        if (showNames || !assignedLoaded || !groupOuting) return;
+        if (serviceCode && !groupServices.some(service => service.code === serviceCode)) setServiceCode('');
+        setGroupClientIds(current => {
+            const next = current.filter(id => hasService(assignedClients.find(assigned => assigned.id === id), serviceCode));
+            return next.length === current.length ? current : next;
         });
-    }, [showNames, assignedLoaded, assignedClients, client.id]);
+    }, [showNames, assignedLoaded, groupOuting, assignedClients, groupServices, serviceCode]);
+
+    /** On: the picked client starts the group. Off: the first client stays, and picks a location again. */
+    const switchGroupOuting = useCallback((on: boolean) => {
+        setGroupOuting(on);
+        setPayrollSource(null);
+        setDraftLocationSource(null);
+        if (on) {
+            setGroupClientIds(client.id ? [client.id] : []);
+            setClient({id: '', label: ''});
+            setPickedLocationId(null);
+        } else {
+            const first = groupClientIds[0];
+            setClient(first ? {id: first, label: assignedClientLabel(first)} : {id: '', label: ''});
+            setGroupClientIds([]);
+            // Matches the typed address to one of the client's locations, or keeps it as another address.
+            setPickedLocationId(null);
+        }
+    }, [client.id, groupClientIds]);
 
     const toggleGroupClient = useCallback((id: string, on: boolean) => {
-        setGroupClients(current => {
-            if (!on) return current.filter(item => item.id !== id);
-            if (current.some(item => item.id === id)) return current;
-            const services = timesheetServices(assignedClients.find(assigned => assigned.id === id));
-            return [...current, {id, serviceCode: services.length === 1 ? services[0].code ?? '' : ''}];
-        });
-    }, [assignedClients]);
-    const setGroupService = useCallback((id: string, code: string) =>
-        setGroupClients(current => current.map(item => item.id === id ? {...item, serviceCode: code} : item)), []);
+        setGroupClientIds(current => on ? (current.includes(id) ? current : [...current, id]) : current.filter(item => item !== id));
+    }, []);
 
     return {
         loadingDrafts, client, setClient, location, setLocation, selectedLocation, setSelectedLocation,
         pickedLocationId, payrollSource, pickAssigned, serviceCode, setServiceCode, clientServices,
-        groupClients, toggleGroupClient, setGroupService, groupId, setGroupId,
+        groupOuting, switchGroupOuting, groupServices, groupClientIds, toggleGroupClient, groupId, setGroupId,
         assignedClients, assignedLoading, assignedError, reloadAssigned: () => setAssignedRequest(count => count + 1),
         weeks, setWeeks, clientSignature, setClientSignature, userSignature, setUserSignature,
         signatureTarget, setSignatureTarget, reset,
@@ -302,7 +313,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
     const {
         loadingDrafts, client, setClient, location, setLocation, selectedLocation, setSelectedLocation,
         pickedLocationId, payrollSource, pickAssigned, assignedClients, assignedLoading, assignedError, reloadAssigned,
-        serviceCode, setServiceCode, clientServices, groupClients, toggleGroupClient, setGroupService, groupId, setGroupId,
+        serviceCode, setServiceCode, clientServices, groupOuting, switchGroupOuting, groupServices, groupClientIds, toggleGroupClient, groupId, setGroupId,
         weeks, setWeeks, clientSignature, setClientSignature, userSignature, setUserSignature,
         signatureTarget, setSignatureTarget,
     } = state;
@@ -439,18 +450,22 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             fail('Sign in again', 'Your account details are incomplete. Sign out and back in, then try again.');
             return false;
         }
-        if (!client.id) {
+        const group = groupOuting && !showNames;
+        if (group && !serviceCode) {
+            fail('Choose a service', `Pick the outing's service before you ${action}.`);
+            return false;
+        }
+        if (group && groupClientIds.length < 2) {
+            fail('Choose the clients', `Tick at least two clients who were on the outing before you ${action}.`);
+            return false;
+        }
+        if (!group && !client.id) {
             fail(showNames ? 'Choose a client' : 'Choose a client and location',
                 showNames ? `Search for and pick the client before you ${action}.` : `Pick the client and where you worked before you ${action}.`);
             return false;
         }
-        if (!showNames && clientServices.length > 0 && !serviceCode) {
+        if (!group && !showNames && clientServices.length > 0 && !serviceCode) {
             fail('Choose a service', `Pick the service you provided before you ${action}.`);
-            return false;
-        }
-        const groupMissing = groupClients.filter(item => !item.serviceCode && servicesFor(item.id).length > 0);
-        if (groupMissing.length > 0) {
-            fail('Choose a service', `Pick the service for ${groupMissing.map(item => assignedClientLabel(item.id)).join(', ')} before you ${action}.`);
             return false;
         }
         if (location.trim().length < 3) {
@@ -471,12 +486,12 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
 
     const servicesFor = (clientId: string) => timesheetServices(assignedClients.find(item => item.id === clientId));
 
-    /** Every client's rows: the main client, then each other client on a group outing (same times and place). */
+    /** Every client's rows. A group outing gives each client the same days, times, place and service. */
     const requests = (status: Partial<CreateShiftRequest> & {actionStatus?: ShiftActionStatus}): CreateShiftRequest[] => {
-        const group = showNames ? [] : groupClients;
+        const group = groupOuting && !showNames;
         // One id for the whole group, so the server lets these days overlap each other.
         let sharedId = groupId;
-        if (group.length > 0 && !sharedId) {
+        if (group && !sharedId) {
             // randomUUID needs a secure context (https or localhost); fall back elsewhere.
             sharedId = crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
             setGroupId(sharedId);
@@ -489,11 +504,13 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             clientSignature,
             userSignature,
         };
-        return [
-            ...buildManualShiftRequests({...base, clientId: client.id, serviceCode: showNames ? null : serviceCode || null, payrollSource: showNames ? null : payrollSource}),
-            // The confirmed address is the main client's; the others are recorded at the address as entered.
-            ...group.flatMap(item => buildManualShiftRequests({...base, clientId: item.id, serviceCode: item.serviceCode || null, payrollSource: null})),
-        ].map(request => ({...request, ...status, ...(group.length > 0 ? {groupTimesheetId: sharedId} : {})}));
+        if (group) {
+            // The outing's address is typed in, so it isn't one of a client's confirmed locations.
+            return groupClientIds.flatMap(id => buildManualShiftRequests({...base, clientId: id, serviceCode, payrollSource: null}))
+                .map(request => ({...request, ...status, groupTimesheetId: sharedId}));
+        }
+        return buildManualShiftRequests({...base, clientId: client.id, serviceCode: showNames ? null : serviceCode || null, payrollSource: showNames ? null : payrollSource})
+            .map(request => ({...request, ...status}));
     };
 
     /** Days the DSP signs the client in and out for: every field staff service except an intermittent one. */
@@ -637,7 +654,10 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
     };
 
     const busy = saving || submitting;
-    const otherClients = assignedClients.filter(item => item.id !== client.id);
+    const group = groupOuting && !showNames;
+    // A group outing lists only the clients who have its service.
+    const outingClients = serviceCode ? assignedClients.filter(item => hasService(item, serviceCode)) : [];
+    const leftOut = assignedClients.length - outingClients.length;
     const selectedService = clientServices.find(service => service.code === serviceCode);
     const signatureError = (message: string) => fail('Signature not added', message);
 
@@ -660,6 +680,21 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             {loadingDrafts && <p role="status" className="flex items-center gap-2 text-sm text-[#5d6b73] dark:text-[#9aa4a8]">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/> Loading your saved progress…
             </p>}
+
+            {!showNames && (group || assignedClients.length > 1) && <div className="flex items-center justify-between gap-4 rounded-[8px] border border-[#e3e8ea] px-4 py-3 dark:border-white/10">
+                <span className="min-w-0">
+                    <span id="timesheet-group-label" className="block text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Group outing</span>
+                    <span id="timesheet-group-hint" className="block text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">
+                        {group ? 'Several clients, one service. Each client gets the same days and times.' : 'Turn on if you were with more than one client.'}
+                    </span>
+                </span>
+                <button type="button" role="switch" aria-checked={group} aria-labelledby="timesheet-group-label" aria-describedby="timesheet-group-hint"
+                    onClick={() => switchGroupOuting(!group)} disabled={busy}
+                    className={cn('relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] disabled:cursor-not-allowed disabled:opacity-60',
+                        group ? 'bg-[#007679]' : 'bg-[#cfd8db] dark:bg-white/20')}>
+                    <span aria-hidden="true" className={cn('inline-block h-5 w-5 rounded-full bg-white shadow transition-transform', group ? 'translate-x-6' : 'translate-x-1')}/>
+                </button>
+            </div>}
 
             <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-end">
                 <div className="flex min-h-11 items-center gap-3 rounded-t-[6px] border-b-2 border-[#00a3a7] bg-[#e3f6f6] px-3 py-2 dark:bg-[#00a3a7]/15">
@@ -692,11 +727,21 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                                     {result.address && <span className="mt-0.5 block truncate text-xs text-[#5d6b73] dark:text-[#9aa4a8]">{result.address}</span>}
                                 </button>)}
                     </div>}
+                </div> : group ? <div>
+                    <label htmlFor="timesheet-group-service" className={labelClass}>Outing service</label>
+                    <select id="timesheet-group-service" value={serviceCode} onChange={event => setServiceCode(event.target.value)}
+                        className={cn(inputClass, 'cursor-pointer', !serviceCode && 'text-[#8a979d] dark:text-[#8a979d]')}>
+                        <option value="" disabled>Choose the service</option>
+                        {groupServices.map(service => <option key={service.code ?? ''} value={service.code ?? ''}>{serviceOptionLabel(service)}</option>)}
+                    </select>
+                    {assignedError && <p role="alert" className="mt-1.5 text-[13px] text-[#b42318] dark:text-[#f97066]">
+                        We couldn't load your clients. <button type="button" onClick={reloadAssigned} className="cursor-pointer font-semibold underline">Try again</button>
+                    </p>}
                 </div> : <ClientLocationPicker clients={assignedClients} loading={assignedLoading} error={assignedError}
                     value={client.id && pickedLocationId ? {clientId: client.id, locationId: pickedLocationId} : null}
                     onChange={pickAssigned} onRetry={reloadAssigned}/>}
 
-                {!showNames && client.id && clientServices.length > 0 && <div>
+                {!group && !showNames && client.id && clientServices.length > 0 && <div>
                     <label htmlFor="timesheet-service" className={labelClass}>Service</label>
                     <select id="timesheet-service" value={serviceCode} onChange={event => setServiceCode(event.target.value)}
                         aria-describedby={selectedService?.manualTimesheetOnly ? 'timesheet-service-hint' : undefined}
@@ -706,8 +751,8 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                     </select>
                 </div>}
 
-                {(showNames || pickedLocationId === OTHER_LOCATION_ID) && <div ref={locationBoxRef} className={cn('relative', !showNames && 'md:col-span-3')}>
-                    <label htmlFor="timesheet-location" className={labelClass}>{showNames ? 'Location' : 'Where did you work?'}</label>
+                {(showNames || group || pickedLocationId === OTHER_LOCATION_ID) && <div ref={locationBoxRef} className={cn('relative', !showNames && 'md:col-span-3')}>
+                    <label htmlFor="timesheet-location" className={labelClass}>{showNames ? 'Location' : group ? 'Where was the outing?' : 'Where did you work?'}</label>
                     <div className="relative">
                         <input id="timesheet-location" value={location} autoComplete="off" placeholder="Search for location here"
                             onChange={event => { setLocation(event.target.value); setSelectedLocation(null); locationAutocomplete.handleInputChange(event.target.value); }}
@@ -730,36 +775,25 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                 </div>}
             </div>
 
-            {selectedService?.manualTimesheetOnly && <p id="timesheet-service-hint" className="rounded-[8px] bg-[#e3f6f6] px-3 py-2 text-[13px] text-[#005759] dark:bg-[#00a3a7]/15 dark:text-[#bdf0f1]">
+            {!group && selectedService?.manualTimesheetOnly && <p id="timesheet-service-hint" className="rounded-[8px] bg-[#e3f6f6] px-3 py-2 text-[13px] text-[#005759] dark:bg-[#00a3a7]/15 dark:text-[#bdf0f1]">
                 {selectedService.evvMode === 'intermittent'
                     ? 'This service is intermittent for this client, so it is not scheduled. Record its time here.'
                     : 'This service is EVV-exempt for this client, so it has no clock in. A scheduled shift is signed in and out instead; record unscheduled time here.'}
             </p>}
 
-            {!showNames && client.id && otherClients.length > 0 && <fieldset className="flex flex-col gap-3 rounded-[8px] border border-[#e3e8ea] p-4 dark:border-white/10">
-                <legend className="px-1 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Group outing (optional)</legend>
+            {group && serviceCode && <fieldset className="flex flex-col gap-3 rounded-[8px] border border-[#e3e8ea] p-4 dark:border-white/10">
+                <legend className="px-1 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Clients on the outing</legend>
                 <p className="text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">
-                    Tick the other clients who were with you. Each gets the same days and times, under their own service.
+                    {groupClientIds.length} selected. Only clients with this service are listed{leftOut > 0 ? `; ${leftOut} ${leftOut === 1 ? 'client doesn\'t' : 'clients don\'t'} have it` : ''}.
                 </p>
-                <ul className="flex flex-col gap-2">
-                    {otherClients.map(other => {
-                        const picked = groupClients.find(item => item.id === other.id);
-                        const services = timesheetServices(other);
-                        const label = assignedClientLabel(other.id);
-                        return <li key={other.id} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
-                                <input type="checkbox" checked={Boolean(picked)} onChange={event => toggleGroupClient(other.id, event.target.checked)}
-                                    className="h-4 w-4 cursor-pointer accent-[#007679]"/>
-                                Client {label}
-                            </label>
-                            {picked && services.length > 0 && <select aria-label={`Service for client ${label}`} value={picked.serviceCode}
-                                onChange={event => setGroupService(other.id, event.target.value)}
-                                className={cn(inputClass, 'cursor-pointer sm:w-[320px]', !picked.serviceCode && 'text-[#8a979d] dark:text-[#8a979d]')}>
-                                <option value="" disabled>Choose the service</option>
-                                {services.map(service => <option key={service.code ?? ''} value={service.code ?? ''}>{serviceOptionLabel(service)}</option>)}
-                            </select>}
-                        </li>;
-                    })}
+                <ul className="grid gap-x-4 sm:grid-cols-2">
+                    {outingClients.map(item => <li key={item.id}>
+                        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
+                            <input type="checkbox" checked={groupClientIds.includes(item.id)} onChange={event => toggleGroupClient(item.id, event.target.checked)}
+                                className="h-4 w-4 cursor-pointer accent-[#007679]"/>
+                            Client {assignedClientLabel(item.id)}
+                        </label>
+                    </li>)}
                 </ul>
             </fieldset>}
 
