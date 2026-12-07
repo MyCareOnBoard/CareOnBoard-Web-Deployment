@@ -10,11 +10,14 @@ import { Button } from "@/components/ui/button";
 interface SuccessModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Days submitted as a plan: they count once the client is signed in and out. */
+  plannedDays?: number;
 }
 
 export default function SuccessModal({
   open,
   onOpenChange,
+  plannedDays = 0,
 }: SuccessModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -30,7 +33,9 @@ export default function SuccessModal({
             Timesheet Submitted Successfully
           </DialogTitle>
           <DialogDescription className="text-sm text-[#4b535b] mb-6 dark:text-[#9aa4a8]">
-            Your bi-weekly timesheet has been submitted with signatures. You can now review your submitted timesheets or create a new one.
+            {plannedDays > 0
+              ? `Your timesheet has been submitted with signatures. ${plannedDays === 1 ? "The day is" : `The ${plannedDays} days are`} now on your shifts: sign the client in and out on the day, and each day counts once the client is signed out.`
+              : "Your bi-weekly timesheet has been submitted with signatures. You can now review your submitted timesheets or create a new one."}
           </DialogDescription>
 
           <Button

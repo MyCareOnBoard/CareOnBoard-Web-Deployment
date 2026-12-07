@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek } from "date-fns";
-import { listShifts, Shift, deleteShift, updateShift, ShiftType, SubmissionStatus, formatShiftLocation, type ShiftPageLoader } from "@/lib/api/shifts";
+import { listShifts, Shift, deleteShift, updateShift, ShiftStatus, ShiftType, SubmissionStatus, formatShiftLocation, type ShiftPageLoader } from "@/lib/api/shifts";
 import { useToast } from "@/hooks/use-toast";
 import AddScheduleModal, { ScheduleFormData } from "../components/AddScheduleModal";
 import { shiftToScheduleFormData } from "../shift-to-schedule-form";
@@ -666,7 +666,8 @@ export default function ShiftsListPage({ clientId, employeeId, dateRange, readOn
                               <Pencil className="text-[#808081]" aria-hidden />
                               Edit
                             </DropdownMenuItem> : null}
-                            {!readOnly && apiShift.type === ShiftType.MANUAL && apiShift.submissionStatus === SubmissionStatus.SUBMITTED ? (
+                            {/* A planned manual day is approved once the client has been signed out. */}
+                            {!readOnly && apiShift.type === ShiftType.MANUAL && apiShift.submissionStatus === SubmissionStatus.SUBMITTED && apiShift.status === ShiftStatus.COMPLETED ? (
                               <DropdownMenuItem className={menuItemClassName} onClick={() => handleApprove(apiShift)}>
                                 <CheckCircle className="text-[#0eaf52]" aria-hidden />
                                 Approve

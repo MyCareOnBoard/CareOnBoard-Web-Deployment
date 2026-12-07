@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {addDays} from 'date-fns';
+import {addDays, format} from 'date-fns';
 import {CalendarPlus, Loader2, MapPin, Search} from 'lucide-react';
 import {useToast} from '@/hooks/use-toast';
 import {cn} from '@/lib/utils';
@@ -24,7 +24,7 @@ import ClientLocationPicker, {assignedClientLabel, OTHER_LOCATION_ID} from './co
 import {Hint} from '@/pages/userPanel/records/RecordsKit';
 import {shortClientId} from '@/pages/userPanel/dashboard/components/UpcomingTasks';
 import {
-    buildManualShiftRequests, dateFromKey, daysToFix, emptyWeek, hasEntries, matchDraftLocation, weekFrom, weeksFromDrafts,
+    buildManualShiftRequests, dateFromKey, daysToFix, draftKey, emptyWeek, hasEntries, matchDraftLocation, pastSignInDates, submittedRows, weekFrom, weeksFromDrafts,
     type PayrollLocationSource, type Signature, type TimesheetWeek,
 } from './timesheetEntries';
 
@@ -62,6 +62,11 @@ const timesheetServices = (client?: AssignedTimesheetClient | null): AssignedTim
     });
 };
 
+interface GroupClient {
+    id: string;
+    serviceCode: string;
+}
+
 const serviceOptionLabel = (service: AssignedTimesheetService) =>
     [service.name && service.code ? `${service.name} (${service.code})` : service.name || service.code,
         service.evvMode === 'exempt' ? 'EVV exempt' : service.evvMode === 'intermittent' ? 'intermittent' : null].filter(Boolean).join(' · ');
@@ -82,6 +87,10 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
     const [client, setClient] = useState<{id: string; label: string}>({id: '', label: ''});
     // The client's service the time is recorded under (field staff only).
     const [serviceCode, setServiceCode] = useState('');
+    // Field staff on a group outing: the other clients, each with the service they were served under.
+    const [groupClients, setGroupClients] = useState<GroupClient[]>([]);
+    // Shared by every client's days so the server lets them overlap; kept from a restored draft.
+    const [groupId, setGroupId] = useState('');
     const [location, setLocation] = useState('');
     // Structured location, stored the way the agency panel stores it.
     const [selectedLocation, setSelectedLocation] = useState<ShiftLocation | null>(null);
@@ -139,11 +148,18 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
             const clientId = draftClient?.id || first.clientId || '';
             if (clientId) setClient({id: clientId, label: clientLabel({...draftClient, id: clientId}, showNames)});
             setServiceCode(first.serviceCode || '');
+            // A group draft: the other clients' rows carry the same times.
+            const others = new Map<string, string>();
+            for (const draft of drafts) {
+                if (draft.clientId && draft.clientId !== clientId && !others.has(draft.clientId)) others.set(draft.clientId, draft.serviceCode || '');
+            }
+            setGroupClients(showNames ? [] : [...others].map(([id, code]) => ({id, serviceCode: code})));
+            setGroupId(first.groupTimesheetId || '');
             setLocation(formatShiftLocation(first.location) || '');
             if (first.location && typeof first.location === 'object') setSelectedLocation(first.location as ShiftLocation);
             setDraftLocationSource(first.serviceLocationSource ?? null);
             setPickedLocationId(null);
-            const [week1, week2] = weeksFromDrafts(drafts);
+            const [week1, week2] = weeksFromDrafts(drafts.filter(draft => (draft.clientId || '') === clientId));
             setWeeks(week2.entries.length > 0 ? [week1, week2] : [week1]);
         }).catch(() => {
             // Drafts are a convenience; the form still works without them.
@@ -176,6 +192,8 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
         setWeeks([emptyWeek()]);
         setClient({id: '', label: ''});
         setServiceCode('');
+        setGroupClients([]);
+        setGroupId('');
         setLocation('');
         setSelectedLocation(null);
         setPickedLocationId(null);
@@ -230,9 +248,36 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
         else if (!serviceCode && clientServices.length === 1) setServiceCode(clientServices[0].code ?? '');
     }, [showNames, assignedLoaded, client.id, serviceCode, clientServices]);
 
+    // Group clients must still be assigned, can't be the main client, and keep a service they have.
+    useEffect(() => {
+        if (showNames || !assignedLoaded) return;
+        setGroupClients(current => {
+            const next = current.filter(item => item.id !== client.id && assignedClients.some(assigned => assigned.id === item.id))
+                .map(item => {
+                    const services = timesheetServices(assignedClients.find(assigned => assigned.id === item.id));
+                    const code = services.some(service => service.code === item.serviceCode) ? item.serviceCode
+                        : services.length === 1 ? services[0].code ?? '' : '';
+                    return code === item.serviceCode ? item : {...item, serviceCode: code};
+                });
+            return next.length === current.length && next.every((item, i) => item === current[i]) ? current : next;
+        });
+    }, [showNames, assignedLoaded, assignedClients, client.id]);
+
+    const toggleGroupClient = useCallback((id: string, on: boolean) => {
+        setGroupClients(current => {
+            if (!on) return current.filter(item => item.id !== id);
+            if (current.some(item => item.id === id)) return current;
+            const services = timesheetServices(assignedClients.find(assigned => assigned.id === id));
+            return [...current, {id, serviceCode: services.length === 1 ? services[0].code ?? '' : ''}];
+        });
+    }, [assignedClients]);
+    const setGroupService = useCallback((id: string, code: string) =>
+        setGroupClients(current => current.map(item => item.id === id ? {...item, serviceCode: code} : item)), []);
+
     return {
         loadingDrafts, client, setClient, location, setLocation, selectedLocation, setSelectedLocation,
         pickedLocationId, payrollSource, pickAssigned, serviceCode, setServiceCode, clientServices,
+        groupClients, toggleGroupClient, setGroupService, groupId, setGroupId,
         assignedClients, assignedLoading, assignedError, reloadAssigned: () => setAssignedRequest(count => count + 1),
         weeks, setWeeks, clientSignature, setClientSignature, userSignature, setUserSignature,
         signatureTarget, setSignatureTarget, reset,
@@ -257,7 +302,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
     const {
         loadingDrafts, client, setClient, location, setLocation, selectedLocation, setSelectedLocation,
         pickedLocationId, payrollSource, pickAssigned, assignedClients, assignedLoading, assignedError, reloadAssigned,
-        serviceCode, setServiceCode, clientServices,
+        serviceCode, setServiceCode, clientServices, groupClients, toggleGroupClient, setGroupService, groupId, setGroupId,
         weeks, setWeeks, clientSignature, setClientSignature, userSignature, setUserSignature,
         signatureTarget, setSignatureTarget,
     } = state;
@@ -274,6 +319,8 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
     const [submitting, setSubmitting] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [successOpen, setSuccessOpen] = useState(false);
+    // Days submitted as a plan, still to be signed in and out.
+    const [plannedDays, setPlannedDays] = useState(0);
     const [gettingLocation, setGettingLocation] = useState(false);
     // What's typed in the client box; the chosen client is shown by its label.
     const [clientQuery, setClientQuery] = useState<string | null>(null);
@@ -401,6 +448,11 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             fail('Choose a service', `Pick the service you provided before you ${action}.`);
             return false;
         }
+        const groupMissing = groupClients.filter(item => !item.serviceCode && servicesFor(item.id).length > 0);
+        if (groupMissing.length > 0) {
+            fail('Choose a service', `Pick the service for ${groupMissing.map(item => assignedClientLabel(item.id)).join(', ')} before you ${action}.`);
+            return false;
+        }
         if (location.trim().length < 3) {
             fail('Add a location', `Enter where the shifts took place before you ${action}.`);
             return false;
@@ -417,18 +469,35 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
         return true;
     };
 
-    const requests = (status: Partial<CreateShiftRequest> & {actionStatus?: ShiftActionStatus}): CreateShiftRequest[] =>
-        buildManualShiftRequests({
+    const servicesFor = (clientId: string) => timesheetServices(assignedClients.find(item => item.id === clientId));
+
+    /** Every client's rows: the main client, then each other client on a group outing (same times and place). */
+    const requests = (status: Partial<CreateShiftRequest> & {actionStatus?: ShiftActionStatus}): CreateShiftRequest[] => {
+        const group = showNames ? [] : groupClients;
+        // One id for the whole group, so the server lets these days overlap each other.
+        let sharedId = groupId;
+        if (group.length > 0 && !sharedId) {
+            sharedId = crypto.randomUUID();
+            setGroupId(sharedId);
+        }
+        const base = {
             weeks,
             employeeId: user?.id || '',
             agencyId: user?.agencyId || '',
-            clientId: client.id,
-            serviceCode: showNames ? null : serviceCode || null,
             location: selectedLocation || location.trim(),
-            payrollSource: showNames ? null : payrollSource,
             clientSignature,
             userSignature,
-        }).map(request => ({...request, ...status}));
+        };
+        return [
+            ...buildManualShiftRequests({...base, clientId: client.id, serviceCode: showNames ? null : serviceCode || null, payrollSource: showNames ? null : payrollSource}),
+            // The confirmed address is the main client's; the others are recorded at the address as entered.
+            ...group.flatMap(item => buildManualShiftRequests({...base, clientId: item.id, serviceCode: item.serviceCode || null, payrollSource: null})),
+        ].map(request => ({...request, ...status, ...(group.length > 0 ? {groupTimesheetId: sharedId} : {})}));
+    };
+
+    /** Days the DSP signs the client in and out for: every field staff service except an intermittent one. */
+    const needsSignIn = (row: CreateShiftRequest) => !showNames
+        && servicesFor(row.clientId || '').find(service => service.code === row.serviceCode)?.evvMode !== 'intermittent';
 
     const loadDrafts = async (): Promise<Shift[]> => {
         const response = await listShifts({
@@ -443,16 +512,19 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
 
     /** Updates the draft saved for each date, creates the rest, and deletes drafts no longer on the form. */
     const writeShifts = async (rows: CreateShiftRequest[], drafts: Shift[]) => {
-        const dates = new Set(rows.map(row => row.date));
+        const keys = new Set(rows.map(draftKey));
         const writes = rows.map(row => {
-            const draft = drafts.find(item => item.date === row.date);
+            const draft = drafts.find(item => draftKey(item) === draftKey(row));
             if (!draft) return createShift(row);
             return updateShift(draft.id, {
                 location: row.location,
                 startTime: row.startTime,
                 endTime: row.endTime,
-                clockedInAt: row.clockedInAt,
-                clockedOutAt: row.clockedOutAt,
+                // A planned day has no times until the client is signed in and out.
+                clockedInAt: row.clockedInAt ?? null,
+                clockedOutAt: row.clockedOutAt ?? null,
+                ...(row.actionStatus ? {actionStatus: row.actionStatus} : {}),
+                groupTimesheetId: row.groupTimesheetId ?? null,
                 week: row.week,
                 day: row.day,
                 sessionDuration: row.sessionDuration,
@@ -464,7 +536,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                 ...(row.serviceLocationSource ? {serviceLocationSource: row.serviceLocationSource} : {}),
             });
         });
-        const removals = drafts.filter(draft => !dates.has(draft.date)).map(draft => deleteShift(draft.id));
+        const removals = drafts.filter(draft => !keys.has(draftKey(draft))).map(draft => deleteShift(draft.id));
         const [written, removed] = await Promise.all([Promise.allSettled(writes), Promise.allSettled(removals)]);
         return {
             saved: written.filter(result => result.status === 'fulfilled').length,
@@ -509,7 +581,13 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             fail('Signatures required', 'Add both the client signature and your signature before submitting.');
             return;
         }
-        if (validate('submit')) setConfirmOpen(true);
+        if (!validate('submit')) return;
+        const past = pastSignInDates(requests({}), needsSignIn, appZoneToday());
+        if (past.length > 0) {
+            fail('Days already passed', `${past.map(date => format(dateFromKey(date), 'EEE, MMM d')).join(', ')} can't be signed in any more. Remove ${past.length === 1 ? 'that day' : 'those days'}, or ask your agency to record ${past.length === 1 ? 'it' : 'them'}.`);
+            return;
+        }
+        setConfirmOpen(true);
     };
 
     const handleConfirmSubmit = async () => {
@@ -529,12 +607,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             } catch {
                 // Without the drafts list every row is created new; old drafts stay until the next save.
             }
-            const rows = requests({
-                status: ShiftStatus.COMPLETED,
-                submissionStatus: SubmissionStatus.SUBMITTED,
-                actionStatus: ShiftActionStatus.CLOCK_IN,
-                type: ShiftType.MANUAL,
-            });
+            const rows = submittedRows(requests({type: ShiftType.MANUAL}), needsSignIn);
             const {saved, failed} = await writeShifts(rows, drafts);
             setConfirmOpen(false);
             if (saved === 0) {
@@ -544,6 +617,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             if (failed > 0) {
                 fail('Partly submitted', `${saved} of ${rows.length} days were submitted. Open the timesheet again to resend the rest.`);
             }
+            setPlannedDays(rows.filter(row => row.status === ShiftStatus.PENDING).length);
             state.reset();
             setClientQuery(null);
             setSuccessOpen(true);
@@ -562,6 +636,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
     };
 
     const busy = saving || submitting;
+    const otherClients = assignedClients.filter(item => item.id !== client.id);
     const selectedService = clientServices.find(service => service.code === serviceCode);
     const signatureError = (message: string) => fail('Signature not added', message);
 
@@ -660,6 +735,33 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                     : 'This service is EVV-exempt for this client, so it has no clock in. A scheduled shift is signed in and out instead; record unscheduled time here.'}
             </p>}
 
+            {!showNames && client.id && otherClients.length > 0 && <fieldset className="flex flex-col gap-3 rounded-[8px] border border-[#e3e8ea] p-4 dark:border-white/10">
+                <legend className="px-1 text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Group outing (optional)</legend>
+                <p className="text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">
+                    Tick the other clients who were with you. Each gets the same days and times, under their own service.
+                </p>
+                <ul className="flex flex-col gap-2">
+                    {otherClients.map(other => {
+                        const picked = groupClients.find(item => item.id === other.id);
+                        const services = timesheetServices(other);
+                        const label = assignedClientLabel(other.id);
+                        return <li key={other.id} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 text-[14px] text-[#10141a] dark:text-[#f4f6f7]">
+                                <input type="checkbox" checked={Boolean(picked)} onChange={event => toggleGroupClient(other.id, event.target.checked)}
+                                    className="h-4 w-4 cursor-pointer accent-[#007679]"/>
+                                Client {label}
+                            </label>
+                            {picked && services.length > 0 && <select aria-label={`Service for client ${label}`} value={picked.serviceCode}
+                                onChange={event => setGroupService(other.id, event.target.value)}
+                                className={cn(inputClass, 'cursor-pointer sm:w-[320px]', !picked.serviceCode && 'text-[#8a979d] dark:text-[#8a979d]')}>
+                                <option value="" disabled>Choose the service</option>
+                                {services.map(service => <option key={service.code ?? ''} value={service.code ?? ''}>{serviceOptionLabel(service)}</option>)}
+                            </select>}
+                        </li>;
+                    })}
+                </ul>
+            </fieldset>}
+
             {agencyZoneNote && <p className="rounded-[8px] bg-[#fff3d6] px-3 py-2 text-[13px] text-[#8a5200] dark:bg-[#f29d0c]/20 dark:text-[#f7c46b]">
                 Enter times in Eastern time ({agencyZoneNote}). Your device is set to a different time zone.
             </p>}
@@ -705,7 +807,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             useCase={signatureTarget ? SIGNATURE_CONTEXT[signatureTarget] : 'general'}
         />
         <ConfirmShiftModal open={confirmOpen} onOpenChange={setConfirmOpen} onConfirm={handleConfirmSubmit} loading={submitting}/>
-        <SuccessModal open={successOpen} onOpenChange={open => {
+        <SuccessModal open={successOpen} plannedDays={plannedDays} onOpenChange={open => {
             setSuccessOpen(open);
             if (!open) onSubmitted?.();
         }}/>

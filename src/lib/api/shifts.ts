@@ -143,6 +143,8 @@ export interface Shift {
     goalsAndDocumentsId?: string;
     /** Group outing this shift belongs to, and the attendance marked on it. */
     ciSessionId?: string | null;
+    /** Days of one manual timesheet logged for several clients (a group outing). */
+    groupTimesheetId?: string | null;
     attendanceOutcome?: 'attended' | 'absent' | null;
     attendanceReason?: string | null;
     employee?: Employee;
@@ -176,6 +178,9 @@ export interface CreateShiftRequest {
     goalsAndDocumentsId?: string;
     /** Group outing (community inclusion / day program) this per-client shift belongs to. */
     ciSessionId?: string;
+    /** Shared by every client's days on one manual timesheet logged as a group outing. */
+    groupTimesheetId?: string;
+    actionStatus?: ShiftActionStatus;
     serviceCode?: string;
     serviceLocationSource?: ServiceLocationSource;
     schedulingType?: string;
@@ -225,10 +230,11 @@ export interface UpdateShiftRequest {
     signatureInfo?: string; // Signature information for manual shifts
     timeRemaining?: number;
     sessionDuration?: string;
-    clockedInAt?: string;
-    clockedOutAt?: string;
+    clockedInAt?: string | null;
+    clockedOutAt?: string | null;
     estimatedEndTime?: string | null;
     type?: ShiftType;
+    groupTimesheetId?: string | null;
     submissionStatus?: SubmissionStatus;
     employeeId?: string;
     clientId?: string;

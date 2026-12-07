@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
-import {ShiftType, SubmissionStatus, type AssignedTimesheetLocation, type Shift} from '@/lib/api/shifts';
+import {ShiftStatus, ShiftType, SubmissionStatus, type AssignedTimesheetLocation, type CreateShiftRequest, type Shift} from '@/lib/api/shifts';
 import {
-    buildManualShiftRequests, daysToFix, entryDateLabel, entryMinutes, hasEntries, matchDraftLocation, to12Hour, to24Hour,
+    buildManualShiftRequests, daysToFix, draftKey, pastSignInDates, submittedRows, entryDateLabel, entryMinutes, hasEntries, matchDraftLocation, to12Hour, to24Hour,
     weekFrom, weekHours, weeksFromDrafts, type TimesheetWeek,
 } from './timesheetEntries';
 
@@ -139,5 +139,29 @@ describe('payroll location source', () => {
         expect(matchDraftLocation(locations, 'primaryAddress', '')?.id).toBe('primaryAddress');
         expect(matchDraftLocation(locations, null, 'bright path day program')?.id).toBe('service-0');
         expect(matchDraftLocation(locations, null, '1 Elsewhere Rd')).toBeUndefined();
+    });
+});
+
+describe('submitting a manual timesheet', () => {
+    const row = (date: string, serviceCode: string): CreateShiftRequest => ({
+        employeeId: 'e1', agencyId: 'a1', clientId: 'c1', date, location: 'Library', startTime: '09:00 AM', endTime: '01:00 PM',
+        clockedInAt: `${date}T14:00:00.000Z`, clockedOutAt: `${date}T18:00:00.000Z`,
+        status: ShiftStatus.PENDING, type: ShiftType.MANUAL, submissionStatus: SubmissionStatus.DRAFT, serviceCode,
+    } as CreateShiftRequest);
+    const signIn = (r: CreateShiftRequest) => r.serviceCode !== 'T1019';
+
+    it('keeps a day pending without times until the client is signed in and out', () => {
+        const [planned, intermittent] = submittedRows([row('2026-12-08', 'H2015'), row('2026-12-08', 'T1019')], signIn);
+        expect(planned).toMatchObject({status: ShiftStatus.PENDING, submissionStatus: SubmissionStatus.SUBMITTED, clockedInAt: undefined, clockedOutAt: undefined});
+        expect(intermittent).toMatchObject({status: ShiftStatus.COMPLETED, submissionStatus: SubmissionStatus.SUBMITTED, clockedInAt: '2026-12-08T14:00:00.000Z'});
+    });
+
+    it('lists past days that can no longer be signed in', () => {
+        const rows = [row('2026-12-05', 'H2015'), row('2026-12-05', 'T1019'), row('2026-12-07', 'H2015'), row('2026-12-04', 'H2015')];
+        expect(pastSignInDates(rows, signIn, '2026-12-07')).toEqual(['2026-12-04', '2026-12-05']);
+    });
+
+    it('keys drafts by client and date', () => {
+        expect(draftKey({clientId: 'c1', date: '2026-12-07'})).not.toBe(draftKey({clientId: 'c2', date: '2026-12-07'}));
     });
 });

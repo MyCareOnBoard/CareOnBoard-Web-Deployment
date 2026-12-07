@@ -308,6 +308,9 @@ export interface CiProgramShift extends Partial<CiShiftState> {
   endTime: string | null;
   serviceCode: string | null;
   status: string | null;
+  /** Planned from the DSP's manual timesheet; `approved` once the agency approves it. */
+  manual?: boolean;
+  approved?: boolean;
   attendanceOutcome: "absent" | "attended" | null;
   absenceReason: string | null;
   absenceReasonCode: CiAbsenceReason | null;

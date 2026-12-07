@@ -1,5 +1,5 @@
 import {addDays, format} from 'date-fns';
-import {ShiftStatus, ShiftType, SubmissionStatus, type AssignedTimesheetLocation, type CreateShiftRequest, type ServiceLocationSource, type Shift, type ShiftLocation} from '@/lib/api/shifts';
+import {ShiftActionStatus, ShiftStatus, ShiftType, SubmissionStatus, type AssignedTimesheetLocation, type CreateShiftRequest, type ServiceLocationSource, type Shift, type ShiftLocation} from '@/lib/api/shifts';
 import {clockMinutes, shiftDateTime, toDateKey} from '@/pages/userPanel/dashboard/overviewStats';
 
 export interface DayEntry {
@@ -166,3 +166,21 @@ export function weeksFromDrafts(drafts: Shift[]): TimesheetWeek[] {
         return weekFrom(dateFromKey(first), rows.map(shift => ({date: shift.date, checkIn: shift.startTime || '', checkOut: shift.endTime || ''})));
     });
 }
+
+/**
+ * Rows ready to submit. A day the DSP signs the client in and out for (`needsSignIn`) is
+ * planned: it stays pending, with no clocked times, until they do. Any other day (an
+ * intermittent service, or a support coordinator's time) is complete as entered.
+ */
+export function submittedRows(rows: CreateShiftRequest[], needsSignIn: (row: CreateShiftRequest) => boolean): CreateShiftRequest[] {
+    return rows.map(row => needsSignIn(row)
+        ? {...row, status: ShiftStatus.PENDING, actionStatus: ShiftActionStatus.CLOCK_IN, submissionStatus: SubmissionStatus.SUBMITTED, clockedInAt: undefined, clockedOutAt: undefined}
+        : {...row, status: ShiftStatus.COMPLETED, actionStatus: ShiftActionStatus.CLOCK_IN, submissionStatus: SubmissionStatus.SUBMITTED});
+}
+
+/** Dates (YYYY-MM-DD) before `today` among the rows that need a sign-in: those can no longer be signed in. */
+export const pastSignInDates = (rows: CreateShiftRequest[], needsSignIn: (row: CreateShiftRequest) => boolean, today: string) =>
+    [...new Set(rows.filter(row => needsSignIn(row) && row.date < today).map(row => row.date))].sort();
+
+/** Draft key: one row per client and date. */
+export const draftKey = (row: {clientId?: string | null; date: string}) => `${row.clientId || ''}|${row.date}`;

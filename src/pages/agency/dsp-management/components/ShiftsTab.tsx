@@ -11,6 +11,7 @@ import {
   deleteShift,
   formatShiftLocation,
   updateShift,
+  ShiftStatus,
   ShiftType,
   SubmissionStatus,
 } from "@/lib/api/shifts";
@@ -320,7 +321,8 @@ export function ShiftsTab({
       const d = getSessionDuration(shift);
       durationLabel = d || null;
       showApproveMenuItem =
-        shift.type === ShiftType.MANUAL && shift.submissionStatus === SubmissionStatus.SUBMITTED;
+        shift.type === ShiftType.MANUAL && shift.submissionStatus === SubmissionStatus.SUBMITTED
+        && shift.status === ShiftStatus.COMPLETED;
     }
 
     return (

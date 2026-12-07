@@ -30,12 +30,32 @@ import {
 } from "@/lib/api/ci-tracker";
 
 const MAX_ROSTER = 30;
+/** Longest multi-day outing, in days (two weeks). */
+const MAX_OUTING_DAYS = 14;
+
+/** Every civil date from start to end, inclusive (YYYY-MM-DD). */
+export function outingDates(start: string, end: string, skipWeekends = false): string[] {
+  if (!start) return [];
+  if (!end || end <= start) return [start];
+  const out: string[] = [];
+  const day = new Date(`${start}T12:00:00Z`);
+  const last = new Date(`${end}T12:00:00Z`);
+  while (day <= last && out.length <= MAX_OUTING_DAYS) {
+    const weekday = day.getUTCDay();
+    if (!skipWeekends || (weekday !== 0 && weekday !== 6)) out.push(day.toISOString().slice(0, 10));
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return out;
+}
+
 const NEW_PLACE = "__new__";
 
 /**
- * Group outing form inside "Add new Schedule": one outing, one shift per client.
- * Every shift goes through the normal shift checks; a client whose shift fails
- * stays on the roster and is listed so the agency can fix it.
+ * Group outing form inside "Add new Schedule": one outing per day (a single date, or
+ * every day from the start to the optional end date), one shift per client per day.
+ * Shifts stay pending until the clients are signed in. Every shift goes through the
+ * normal shift checks; a client whose shift fails stays on the roster and is listed
+ * so the agency can fix it.
  */
 export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   agencyId: string;
@@ -48,6 +68,9 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   const { toast } = useToast();
   const [program, setProgram] = useState<CiProgram>("ci");
   const [date, setDate] = useState(todayCivil());
+  // Optional: an outing that runs every day up to this date (like a week on a manual timesheet).
+  const [endDate, setEndDate] = useState("");
+  const [skipWeekends, setSkipWeekends] = useState(false);
   const [startTime, setStartTime] = useState("10:00");
   const [endTime, setEndTime] = useState("14:00");
   const [places, setPlaces] = useState<CiLocation[]>([]);
@@ -103,7 +126,10 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   const timesValid = !!startTime && !!endTime && endTime > startTime;
   const placeRequired = !!settings?.requireLibraryLocation;
   const placeValid = placeId === NEW_PLACE ? newPlace.name.trim().length > 0 : !placeRequired || !!placeId;
-  const canSave = !busy && !!date && timesValid && placeValid && !!leadId && clients.size > 0 && clients.size <= MAX_ROSTER;
+  const spanDays = endDate && endDate > date ? Math.round((Date.parse(`${endDate}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 86400000) + 1 : 1;
+  const rangeValid = !endDate || (endDate >= date && spanDays <= MAX_OUTING_DAYS);
+  const days = rangeValid ? outingDates(date, endDate, skipWeekends) : [];
+  const canSave = !busy && !!date && rangeValid && days.length > 0 && timesValid && placeValid && !!leadId && clients.size > 0 && clients.size <= MAX_ROSTER;
 
   const toggle = (set: Set<string>, id: string) => {
     const next = new Set(set);
@@ -125,34 +151,51 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
         setPlaceId(created.id);
         locationId = created.id;
       }
-      const { session, shiftTemplate, clientServiceCodes } = await ciApi.createSession({
-        program,
-        date,
-        startTime,
-        endTime,
-        serviceCode: program === "se" ? "H2023-GROUP" : CI_PROGRAMS[program].serviceCodes[0],
-        ...(locationId ? { locationId } : {}),
-        leadEmployeeId: leadId,
-        employeeIds: [...new Set([leadId, ...otherStaff])],
-        clientIds: [...clients],
-        notes: notes.trim() || undefined,
-      });
-      // Each client's shift bills under their own SDR row (code and modifiers) for the service.
-      const serviceCodes = Object.fromEntries([...clients].map((id) => [id, clientServiceCodes[id] || suggestions?.find((s) => s.clientId === id)?.serviceCode]));
-      const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: leadId, template: shiftTemplate, clientIds: [...clients], serviceCodes });
-      const created = results.flatMap((r) => (r.ok && r.shift ? [r.shift] : []));
-      const failed = results.filter((r) => !r.ok);
+      // One outing (session + a shift per client) for each day in the range. Each day's
+      // shifts stay open until the clients are signed in; nothing is completed up front.
+      const created: Shift[] = [];
+      const failedRows: { name: string; error: string }[] = [];
+      let total = 0;
+      let daysSaved = 0;
+      for (const day of days) {
+        try {
+          const { session, shiftTemplate, clientServiceCodes } = await ciApi.createSession({
+            program,
+            date: day,
+            startTime,
+            endTime,
+            serviceCode: program === "se" ? "H2023-GROUP" : CI_PROGRAMS[program].serviceCodes[0],
+            ...(locationId ? { locationId } : {}),
+            leadEmployeeId: leadId,
+            employeeIds: [...new Set([leadId, ...otherStaff])],
+            clientIds: [...clients],
+            notes: notes.trim() || undefined,
+          });
+          // Each client's shift bills under their own SDR row (code and modifiers) for the service.
+          const serviceCodes = Object.fromEntries([...clients].map((id) => [id, clientServiceCodes[id] || suggestions?.find((s) => s.clientId === id)?.serviceCode]));
+          const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: leadId, template: shiftTemplate, clientIds: [...clients], serviceCodes });
+          daysSaved += 1;
+          total += results.length;
+          created.push(...results.flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
+          const label = days.length > 1 ? ` (${formatCivilDate(day)})` : "";
+          failedRows.push(...results.filter((r) => !r.ok).map((f) => ({ name: `${nameOf(f.clientId)}${label}`, error: f.error || "" })));
+        } catch (error) {
+          failedRows.push({ name: `Outing on ${formatCivilDate(day)}`, error: apiErrorMessage(error, "Not saved.") });
+        }
+      }
       // Start one draft Individualized Goals document per client that has
       // none yet, so Goals & documents shows what still needs writing.
-      const scheduled = results.filter((r) => r.ok).map((r) => ({ id: r.clientId, name: suggestions?.find((s) => s.clientId === r.clientId)?.clientName || "" }));
-      void ensureProgramGoalsDocuments(agencyId, program, scheduled).catch(() => undefined);
-      if (failed.length) {
-        setFailures(failed.map((f) => ({ name: nameOf(f.clientId), error: f.error || "" })));
-        toast({ title: `Outing saved: ${results.length - failed.length} of ${results.length} shifts created`, description: "The clients below are on the roster without a shift.", variant: "destructive" });
+      const scheduledIds = [...new Set(created.map((shift) => shift.clientId).filter(Boolean))] as string[];
+      void ensureProgramGoalsDocuments(agencyId, program, scheduledIds.map((id) => ({ id, name: suggestions?.find((s) => s.clientId === id)?.clientName || "" }))).catch(() => undefined);
+      if (!daysSaved) throw new Error(failedRows[0]?.error || "Please try again.");
+      const when = days.length > 1 ? ` over ${daysSaved} day${daysSaved === 1 ? "" : "s"}` : "";
+      if (failedRows.length) {
+        setFailures(failedRows);
+        toast({ title: `Outing saved${when}: ${created.length} of ${total + (days.length - daysSaved) * clients.size} shifts created`, description: "The items below weren't created.", variant: "destructive" });
         onCreated(created, false);
         return;
       }
-      toast({ title: "Outing scheduled", description: `${created.length} client shift${created.length === 1 ? "" : "s"} created.` });
+      toast({ title: "Outing scheduled", description: `${created.length} client shift${created.length === 1 ? "" : "s"} created${when}.` });
       onCreated(created, true);
     } catch (error) {
       toast({ title: "Outing not saved", description: apiErrorMessage(error, "Please try again."), variant: "destructive" });
@@ -337,8 +380,12 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
         <DrawerSection title="When">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <label className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
-              <span className={DRAWER_LABEL}>Date</span>
+              <span className={DRAWER_LABEL}>Start date</span>
               <input type="date" className={DRAWER_FIELD} value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+            <label className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
+              <span className={DRAWER_LABEL}>End date (optional)</span>
+              <input type="date" className={DRAWER_FIELD} value={endDate} min={date} onChange={(e) => setEndDate(e.target.value)} aria-invalid={!rangeValid} />
             </label>
             <label className="flex flex-col gap-1.5">
               <span className={DRAWER_LABEL}>Clock in</span>
@@ -349,11 +396,23 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
               <input type="time" className={DRAWER_FIELD} value={endTime} onChange={(e) => setEndTime(e.target.value)} aria-invalid={!timesValid} />
             </label>
           </div>
+          {endDate && endDate > date && (
+            <label className="-mt-1 flex cursor-pointer items-center gap-2 text-[13px] text-[#34434c] dark:text-[#c9d3d6]">
+              <input type="checkbox" checked={skipWeekends} onChange={(e) => setSkipWeekends(e.target.checked)} />Skip Saturdays and Sundays
+            </label>
+          )}
+          {!rangeValid && <p className={`-mt-2 ${DRAWER_ERROR}`}>{endDate < date ? "The end date must be on or after the start date." : `An outing can run for up to ${MAX_OUTING_DAYS} days.`}</p>}
+          {rangeValid && endDate > date && !days.length && <p className={`-mt-2 ${DRAWER_ERROR}`}>Those dates are all weekend days.</p>}
           {!timesValid && <p className={`-mt-2 ${DRAWER_ERROR}`}>Clock out must be after clock in.</p>}
           {clients.size > 0 && timesValid && date && (
             <DrawerNote>
-              <strong className="font-semibold">{clients.size} shift{clients.size === 1 ? "" : "s"} will be created as one outing</strong> on{" "}
-              {formatCivilDate(date)}, {startTime} to {endTime} ({shiftHours} each). One shift per client, linked together{leadName ? `, all assigned to ${leadName}` : ""}.
+              {days.length > 1 ? <>
+                <strong className="font-semibold">{days.length} outings, {clients.size * days.length} shifts</strong>: one outing a day from{" "}
+                {formatCivilDate(days[0])} to {formatCivilDate(days[days.length - 1])}{skipWeekends ? " (weekdays)" : ""}, {startTime} to {endTime} ({shiftHours} each). One shift per client per day{leadName ? `, all assigned to ${leadName}` : ""}. Each day stays open until the clients are signed in.
+              </> : <>
+                <strong className="font-semibold">{clients.size} shift{clients.size === 1 ? "" : "s"} will be created as one outing</strong> on{" "}
+                {formatCivilDate(date)}, {startTime} to {endTime} ({shiftHours} each). One shift per client, linked together{leadName ? `, all assigned to ${leadName}` : ""}.
+              </>}
             </DrawerNote>
           )}
 
@@ -372,7 +431,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
           {failures.length ? "Close" : "Cancel"}
         </button>
         <button type="button" onClick={save} disabled={!canSave || failures.length > 0} className={DRAWER_PRIMARY}>
-          {busy ? <><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Scheduling…</> : `Schedule outing${clients.size ? ` (${clients.size} shift${clients.size === 1 ? "" : "s"})` : ""}`}
+          {busy ? <><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Scheduling…</> : `Schedule outing${clients.size ? ` (${clients.size * Math.max(days.length, 1)} shift${clients.size * Math.max(days.length, 1) === 1 ? "" : "s"})` : ""}`}
         </button>
       </div>
     </>

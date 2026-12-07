@@ -99,7 +99,8 @@ export function CiOneToOneSheet({ program, date, staffNames, canMark }: { progra
                 <tr key={r.shiftId} className="border-t border-[#f0f1f3] align-top dark:border-white/5">
                   <th scope="row" className="px-3 py-2.5 text-left font-medium text-[#10141a] dark:text-[#f4f6f7]">{rosterLabel(r)}</th>
                   <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{r.serviceCode || "—"}<span className="block text-xs text-[#5b636b]">{method}</span></td>
-                  <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{formatClock(r.startTime)}–{formatClock(r.endTime)}</td>
+                  <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{formatClock(r.startTime)}–{formatClock(r.endTime)}
+                    {r.manual && <span className="block text-xs text-[#5b636b]">Manual timesheet · {r.approved ? "Approved" : "Awaiting approval"}</span>}</td>
                   <td className="px-3 py-2.5">{absent ? "—" : time(r.clockedInAt) || "—"}</td>
                   <td className="px-3 py-2.5">{absent ? "—" : time(r.clockedOutAt) || "—"}</td>
                   <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{(r.employeeId && staffNames.get(r.employeeId)) || "Staff"}</td>
