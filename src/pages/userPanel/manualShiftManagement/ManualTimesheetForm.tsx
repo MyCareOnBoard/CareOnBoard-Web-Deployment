@@ -477,7 +477,8 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
         // One id for the whole group, so the server lets these days overlap each other.
         let sharedId = groupId;
         if (group.length > 0 && !sharedId) {
-            sharedId = crypto.randomUUID();
+            // randomUUID needs a secure context (https or localhost); fall back elsewhere.
+            sharedId = crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
             setGroupId(sharedId);
         }
         const base = {
