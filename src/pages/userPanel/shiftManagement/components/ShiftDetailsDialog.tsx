@@ -1,6 +1,6 @@
 import {lazy, Suspense, useState, type ReactNode} from 'react';
 import {format} from 'date-fns';
-import {Car, Check, CirclePlus, Clock, ExternalLink, Loader2, Lock, MessageCircle, Navigation, PencilLine, X} from 'lucide-react';
+import {Car, Check, CirclePlus, Clock, ExternalLink, Loader2, Lock, MessageCircle, Navigation, PencilLine, UserCheck, X} from 'lucide-react';
 import {useNavigate} from 'react-router';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog';
 import {CloseButton, PANEL_BODY, SIDE_PANEL, SIDE_PANEL_OVERLAY} from '@/pages/userPanel/records/RecordsKit';
@@ -15,6 +15,7 @@ import {
     shiftAddress, shiftSpan, shiftTitle, shiftTone, startsIn, workedMinutes, type ShiftTone,
 } from '../timeline';
 import {useNow} from '../useNow';
+import {isSignInShift, SIGN_IN_HINT, signInChipLabel} from './CurrentShiftCard';
 import {useCarePanel} from '@/components/ci/carePanel';
 
 const ShiftMap = lazy(() => import('./ShiftMap'));
@@ -135,7 +136,12 @@ function ShiftPanel({shift, onClose, actionLabel, onAction, actionDisabled, onNo
     const address = shiftAddress(shift);
     const directions = directionsUrl(shift);
     const opensAt = clockInOpensAt(shift);
-    const clockIn = actionLabel === 'Clock in';
+    const clockIn = actionLabel === 'Clock in' || actionLabel === 'Sign client in';
+    // EVV-exempt services have no clock in: the client is signed in and out instead.
+    const signIn = isSignInShift(shift);
+    const word = signIn
+        ? {doIn: 'Sign client in', doOut: 'Sign client out', didIn: 'Client signed in', didOut: 'Client signed out', after: 'After you sign the client out'}
+        : {doIn: 'Clock in', doOut: 'Clock out', didIn: 'Clocked in', didOut: 'Clocked out', after: 'After you clock out'};
     // The route is drawn in the embedded map; Google Maps stays one tap away for turn-by-turn.
     const canRoute = hasMapsKey && Boolean(userPosition);
     const [showRoute, setShowRoute] = useState(false);
@@ -175,31 +181,29 @@ function ShiftPanel({shift, onClose, actionLabel, onAction, actionDisabled, onNo
 
     const endLabel = span ? formatClock(span.end % (24 * 60)) : shift.endTime;
     const steps: Step[] = tone === 'missed' ? [
-        {kind: 'missed', title: 'Clock in', detail: 'Not recorded', time: '—'},
-        {kind: 'missed', title: 'Clock out', detail: 'Not recorded', time: '—'},
+        {kind: 'missed', title: word.doIn, detail: 'Not recorded', time: '—'},
+        {kind: 'missed', title: word.doOut, detail: 'Not recorded', time: '—'},
         {kind: 'todo', title: 'Shift note', detail: 'Not needed unless you add hours'},
     ] : tone === 'completed' ? [
-        {kind: 'done', title: 'Clocked in', detail: clockInTiming(shift) ?? 'Recorded', time: clockOf(shift.clockedInAt) ?? '—'},
-        {kind: 'done', title: 'Clocked out',
+        {kind: 'done', title: word.didIn, detail: clockInTiming(shift) ?? 'Recorded', time: clockOf(shift.clockedInAt) ?? '—'},
+        {kind: 'done', title: word.didOut,
             detail: worked !== null && scheduled !== null ? `Worked ${formatDuration(worked)} of ${formatDuration(scheduled)}` : 'Recorded',
             time: clockOf(shift.clockedOutAt) ?? '—'},
         noteInfo.step,
     ] : tone === 'ongoing' ? [
-        {kind: 'done', title: 'Clocked in', detail: clockInTiming(shift) ?? 'At the client\'s address', time: clockOf(shift.clockedInAt) ?? '—'},
-        {kind: 'now', title: 'Clock out', detail: endLabel ? `Due by ${endLabel}` : 'When you finish', time: '—'},
-        {kind: 'todo', title: 'Shift note', detail: 'After you clock out'},
+        {kind: 'done', title: word.didIn, detail: clockInTiming(shift) ?? (signIn ? 'Timesheet fills on sign-out' : 'At the client\'s address'), time: clockOf(shift.clockedInAt) ?? '—'},
+        {kind: 'now', title: word.doOut, detail: endLabel ? `Due by ${endLabel}` : 'When you finish', time: '—'},
+        {kind: 'todo', title: 'Shift note', detail: word.after},
     ] : [
-        {kind: 'todo', title: 'Clock in', detail: opensAt ? `Opens at ${format(opensAt, 'h:mm aaa')}` : 'At the start of the shift', time: '—'},
-        {kind: 'todo', title: 'Clock out', detail: endLabel ? `By ${endLabel}` : 'When you finish', time: '—'},
-        {kind: 'todo', title: 'Shift note', detail: 'After you clock out'},
+        {kind: 'todo', title: word.doIn, detail: opensAt ? `Opens at ${format(opensAt, 'h:mm aaa')}` : 'At the start of the shift', time: '—'},
+        {kind: 'todo', title: word.doOut, detail: endLabel ? `By ${endLabel}` : 'When you finish', time: '—'},
+        {kind: 'todo', title: 'Shift note', detail: word.after},
     ];
 
     const start = span ? splitClock(span.start) : null;
     const end = span ? splitClock(span.end % (24 * 60)) : null;
     const pill = tone === 'upcoming' && upNext ? {...tonePill.upcoming, label: 'Up next'} : tonePill[tone];
-    // Exempt and intermittent services have no clock in: their time goes on a manual timesheet.
-    const timesheetOnly = shift.manualTimesheetOnly === true && tone === 'upcoming';
-    const geo = timesheetOnly ? null : tone === 'upcoming' ? 'Clock in within 300 ft of this address' : tone === 'ongoing' ? 'Clock out within 300 ft of this address' : null;
+    const geo = signIn ? null : tone === 'upcoming' ? 'Clock in within 300 ft of this address' : tone === 'ongoing' ? 'Clock out within 300 ft of this address' : null;
 
     let buttons: ReactNode = null;
     let hint: string | null = null;
@@ -210,15 +214,14 @@ function ShiftPanel({shift, onClose, actionLabel, onAction, actionDisabled, onNo
             className={cn(buttonBase, 'disabled:cursor-not-allowed',
                 locked ? 'bg-[#eef1f2] text-[#6b787e] dark:bg-white/10 dark:text-[#9aa4a8]'
                     : clockIn ? PRIMARY : 'bg-[#d53411] text-white hover:bg-[#b82d0f] focus-visible:outline-[#d53411]')}>
-            {locked ? <Lock className="h-4 w-4" aria-hidden="true"/> : <Clock className="h-4 w-4" aria-hidden="true"/>}
-            {locked && opensAt ? `Clock in opens at ${format(opensAt, 'h:mm aaa')}` : actionLabel}
+            {locked ? <Lock className="h-4 w-4" aria-hidden="true"/>
+                : signIn ? <UserCheck className="h-4 w-4" aria-hidden="true"/> : <Clock className="h-4 w-4" aria-hidden="true"/>}
+            {locked && opensAt ? `${signIn ? 'Sign in' : 'Clock in'} opens at ${format(opensAt, 'h:mm aaa')}` : actionLabel}
         </button>;
-        if (locked) hint = 'Clock in turns on 5 minutes before the shift starts.';
-    } else if (timesheetOnly && onAddHours) {
-        buttons = <button type="button" onClick={onAddHours} className={cn(buttonBase, PRIMARY)}>
-            <CirclePlus className="h-4 w-4" aria-hidden="true"/>Add hours worked
-        </button>;
-        hint = `This service is ${shift.evvMode === 'intermittent' ? 'intermittent' : 'EVV-exempt'} for this client, so there is no clock in. Record your hours on a manual timesheet.`;
+        if (locked) hint = `${signIn ? 'Sign in' : 'Clock in'} turns on 5 minutes before the shift starts.`;
+        else if (signIn) hint = SIGN_IN_HINT;
+    } else if (signIn && (tone === 'upcoming' || tone === 'ongoing')) {
+        hint = SIGN_IN_HINT;
     } else if (tone === 'completed' && onNote && noteInfo.button) {
         const opening = noteStartingShiftId === shift.id;
         const target: ShiftNoteTarget = {
@@ -258,9 +261,14 @@ function ShiftPanel({shift, onClose, actionLabel, onAction, actionDisabled, onNo
 
         <div className={PANEL_BODY}>
             <div className="flex flex-col gap-3 rounded-[12px] border border-[#e8edef] p-4 dark:border-white/10">
+                <div className="flex flex-wrap items-center gap-2">
                 <span className={cn('inline-flex items-center gap-1.5 self-start rounded-full px-2.5 py-0.5 text-[12px] font-semibold', pill.className)}>
                     <span className={cn('h-1.5 w-1.5 rounded-full', pill.dot)} aria-hidden="true"/>{pill.label}
                 </span>
+                {signIn && <span className="rounded-full bg-[#fff4e5] px-2.5 py-0.5 text-[12px] font-semibold text-[#9a5b00] dark:bg-[#f29d0c]/20 dark:text-[#f7c46b]">
+                    {signInChipLabel(shift)}
+                </span>}
+                </div>
                 {start && end ? <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                     <div className="flex flex-col">
                         <span className="text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">Start</span>

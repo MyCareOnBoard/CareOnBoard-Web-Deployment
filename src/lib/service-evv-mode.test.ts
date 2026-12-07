@@ -1,21 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { serviceManualTimesheetOnly } from "./service-evv-mode";
+import { serviceEvvDesignation } from "./service-evv-mode";
 
-describe("serviceManualTimesheetOnly", () => {
+describe("serviceEvvDesignation", () => {
   it("follows the row's own EVV mode first", () => {
-    expect(serviceManualTimesheetOnly({ evvMode: "intermittent" })).toBe(true);
-    expect(serviceManualTimesheetOnly({ evvMode: "exempt" })).toBe(true);
-    expect(serviceManualTimesheetOnly({ evvMode: "required", evvStatus: "EVV Exempt" })).toBe(false);
+    expect(serviceEvvDesignation({ evvMode: "intermittent" })).toBe("intermittent");
+    expect(serviceEvvDesignation({ evvMode: "exempt" })).toBe("exempt");
+    expect(serviceEvvDesignation({ evvMode: "required", evvStatus: "EVV Exempt" })).toBeNull();
   });
 
   it("reads the SDR wording when the row has no mode", () => {
-    expect(serviceManualTimesheetOnly({ evvStatus: "EVV Exempt" })).toBe(true);
-    expect(serviceManualTimesheetOnly({ evvDescription: "Intermittent service" })).toBe(true);
-    expect(serviceManualTimesheetOnly({ evvStatus: "EVV required" })).toBe(false);
+    expect(serviceEvvDesignation({ evvStatus: "EVV Exempt" })).toBe("exempt");
+    expect(serviceEvvDesignation({ evvStatus: "No", evvDescription: "EVV exempt, live-in caregiver" })).toBe("exempt");
+    expect(serviceEvvDesignation({ evvDescription: "Intermittent service" })).toBe("intermittent");
+    expect(serviceEvvDesignation({ evvStatus: "EVV required" })).toBeNull();
   });
 
-  it("leaves services with nothing on the row schedulable", () => {
-    expect(serviceManualTimesheetOnly({})).toBe(false);
-    expect(serviceManualTimesheetOnly(null)).toBe(false);
+  it("leaves services with nothing on the row as EVV clock-in services", () => {
+    expect(serviceEvvDesignation({})).toBeNull();
+    expect(serviceEvvDesignation(null)).toBeNull();
   });
 });

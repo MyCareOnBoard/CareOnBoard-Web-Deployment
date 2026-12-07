@@ -11,7 +11,7 @@ import { LocationErrorModal } from "./LocationErrorModal";
 import { PersonalCareNoteModal } from "./components/PersonalCareNoteModal";
 import DayStrip from "./components/DayStrip";
 import DayTimeline, { DayTimelineSkeleton } from "./components/DayTimeline";
-import CurrentShiftCard, { useClockInOpen } from "./components/CurrentShiftCard";
+import CurrentShiftCard, { isSignInShift, shiftActionLabel, useClockInOpen } from "./components/CurrentShiftCard";
 import { nextUpcomingShift } from "./timeline";
 import { useNow } from "./useNow";
 import ShiftDetailsDialog from "./components/ShiftDetailsDialog";
@@ -131,8 +131,8 @@ export default function ShiftManagementPage() {
   const currentShift = useMemo(() => categorizeShifts(todayList).current, [todayList]);
   const clockInWindow = useClockInOpen(currentShift);
   const clockInLocked = currentShift?.actionStatus === ShiftActionStatus.CLOCK_IN && !clockInWindow.open;
-  // Exempt and intermittent services take manual timesheets only: no Clock in.
-  const clockInTimesheetOnly = currentShift?.actionStatus === ShiftActionStatus.CLOCK_IN && currentShift.manualTimesheetOnly === true;
+  // EVV-exempt services have no clock in: the DSP signs the client in and out instead.
+  const currentSignIn = isSignInShift(currentShift);
   const reloadShifts = () => { stripShifts.reload(); todayShifts.reload(); };
   const now = useNow();
   const currentRunning = currentShift?.status === ShiftStatus.ONGOING || currentShift?.actionStatus === ShiftActionStatus.CLOCK_OUT;
@@ -215,12 +215,20 @@ export default function ShiftManagementPage() {
   /** Checks location for the current shift, then opens the Clock in / Clock out confirmation. */
   const handleShiftAction = () => {
     const shift = currentShift;
-    if (!shift?.actionStatus || clockInTimesheetOnly) return;
+    if (!shift?.actionStatus || actionBusy) return;
     if (clockInLocked) {
-      toast.error('Too early to clock in', { description: 'Clock in opens 5 minutes before the shift starts.' });
+      toast.error(currentSignIn ? 'Too early to sign in' : 'Too early to clock in', {
+        description: `${currentSignIn ? 'Sign in' : 'Clock in'} opens 5 minutes before the shift starts.`,
+      });
       return;
     }
     setOpenShift(null);
+
+    // Sign in / sign out needs no position and no confirmation step.
+    if (currentSignIn) {
+      void (shift.actionStatus === ShiftActionStatus.CLOCK_IN ? handleClockInConfirm() : handleClockOutConfirm());
+      return;
+    }
 
     if (locationError || !userCoords) {
       toast.error('Location unavailable', {
@@ -243,8 +251,9 @@ export default function ShiftManagementPage() {
 
   const handleClockInConfirm = async () => {
     if (!currentShift) return;
+    const signIn = isSignInShift(currentShift);
 
-    if (!userCoords) {
+    if (!signIn && !userCoords) {
       toast.error('Location unavailable', {
         description: 'Cannot clock in without GPS coordinates',
       });
@@ -253,19 +262,18 @@ export default function ShiftManagementPage() {
 
     try {
       setActionBusy(true);
-      const response = await apiClockIn(currentShift.id, {
-        latitude: userCoords.lat,
-        longitude: userCoords.lng,
-      });
+      const response = await apiClockIn(currentShift.id, signIn || !userCoords
+        ? { attendance: true }
+        : { latitude: userCoords.lat, longitude: userCoords.lng });
 
       if (response?.success) {
         reloadShifts();
-        toast.success('Clocked in successfully');
+        toast.success(signIn ? 'Client signed in' : 'Clocked in successfully');
         setShowClockInModal(false);
       }
     } catch (error: any) {
       console.error('Failed to clock in:', error);
-      toast.error('Clock in failed', {
+      toast.error(signIn ? 'Sign in failed' : 'Clock in failed', {
         description: error?.response?.data?.error || 'Please try again'
       });
     } finally {
@@ -317,8 +325,9 @@ export default function ShiftManagementPage() {
   const handleClockOutConfirm = async () => {
     const shiftToClockOut = currentShift;
     if (!shiftToClockOut) return;
+    const signOut = isSignInShift(shiftToClockOut);
 
-    if (!userCoords) {
+    if (!signOut && !userCoords) {
       toast.error('Location unavailable', {
         description: 'Cannot clock out without GPS coordinates',
       });
@@ -327,14 +336,13 @@ export default function ShiftManagementPage() {
 
     try {
       setActionBusy(true);
-      const response = await apiClockOut(shiftToClockOut.id, {
-        latitude: userCoords.lat,
-        longitude: userCoords.lng,
-      });
+      const response = await apiClockOut(shiftToClockOut.id, signOut || !userCoords
+        ? { attendance: true }
+        : { latitude: userCoords.lat, longitude: userCoords.lng });
 
       if (response?.success) {
         setShowClockOutModal(false);
-        toast.success('Clocked out successfully');
+        toast.success(signOut ? 'Client signed out' : 'Clocked out successfully');
         reloadShifts();
 
         // Personal-care shifts prompt the aide to fill the checklist right away.
@@ -348,7 +356,7 @@ export default function ShiftManagementPage() {
       }
     } catch (error: any) {
       console.error('Failed to clock out:', error);
-      toast.error('Clock out failed', {
+      toast.error(signOut ? 'Sign out failed' : 'Clock out failed', {
         description: error?.response?.data?.error || 'Please try again'
       });
     } finally {
@@ -386,7 +394,6 @@ export default function ShiftManagementPage() {
             locationError={locationError}
             busy={actionBusy}
             onAction={handleShiftAction}
-            onAddHours={() => setTimesheetOpen(true)}
           />
         )}
 
@@ -420,7 +427,7 @@ export default function ShiftManagementPage() {
       <ShiftDetailsDialog
         shift={openShift}
         onClose={() => setOpenShift(null)}
-        actionLabel={isOpenShiftCurrent && !clockInTimesheetOnly ? (currentShift?.actionStatus === ShiftActionStatus.CLOCK_IN ? 'Clock in' : 'Clock out') : undefined}
+        actionLabel={isOpenShiftCurrent ? shiftActionLabel(currentShift) : undefined}
         onAction={isOpenShiftCurrent ? handleShiftAction : undefined}
         actionDisabled={clockInLocked}
         onNote={note => { void openNote(note); }}

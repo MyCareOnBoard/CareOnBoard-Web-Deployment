@@ -116,8 +116,10 @@ export interface Shift {
     serviceLocationSource?: ServiceLocationSource;
     /** Server-set on reads with the client: how this shift's service is documented. */
     evvMode?: "required" | "exempt" | "intermittent";
-    /** Server-set: the service takes manual timesheets only, so Clock in is off. */
+    /** Server-set: the service has no EVV clock in; staff sign the client in and out instead. */
     manualTimesheetOnly?: boolean;
+    /** "attendance" once the shift was started with Sign client in rather than Clock in. */
+    clockMethod?: "attendance" | null;
     /** Nested client service row id — disambiguates duplicate serviceCode authorizations. */
     serviceAuthorizationId?: string;
     /** YYYY-MM-DD; sent with serviceCode when multiple authorizations share a code. */
@@ -244,19 +246,17 @@ export interface UpdateShiftRequest {
 /**
  * Clock In/Out Request Data (server enforces geofence; timestamps are server-generated)
  */
-export interface ClockInRequest {
-    latitude: number;
-    longitude: number;
-}
+/** GPS clock in, or `attendance: true` to sign the client in on an EVV-exempt shift (no position needed). */
+export type ClockInRequest =
+    | { latitude: number; longitude: number; attendance?: false }
+    | { attendance: true; latitude?: number; longitude?: number };
 
 export interface ShiftStartedRequest {
     [key: string]: any; // Optional data for shift started
 }
 
-export interface ClockOutRequest {
-    latitude: number;
-    longitude: number;
-}
+/** GPS clock out, or `attendance: true` to sign the client out of a signed-in shift. */
+export type ClockOutRequest = ClockInRequest;
 
 /**
  * Update Status Request Data
@@ -652,7 +652,7 @@ export interface AssignedTimesheetService {
     code: string | null;
     name: string | null;
     evvMode?: "required" | "exempt" | "intermittent";
-    /** Intermittent, or marked EVV-exempt: recorded with manual timesheets only. */
+    /** Intermittent, or marked EVV-exempt: no EVV clock in for this service. */
     manualTimesheetOnly?: boolean;
 }
 

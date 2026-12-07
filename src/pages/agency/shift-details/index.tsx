@@ -389,6 +389,11 @@ export default function AgencyShiftDetailsPage({ readOnly = false }: AgencyShift
               <p className="mt-1 text-[14px] font-medium text-[#808081]">
                 {clientName} · {shift.date ? format(parseISO(shift.date), "MMMM d, yyyy") : "No date"}
               </p>
+              {shift.manualTimesheetOnly || shift.clockMethod === "attendance" ? (
+                <span className="mt-2 inline-flex rounded-full bg-[#fff4e5] px-2.5 py-0.5 text-[12px] font-semibold text-[#9a5b00]">
+                  {shift.evvMode === "intermittent" ? "Intermittent" : "EVV exempt"} · signed in and out, no clock-in
+                </span>
+              ) : null}
             </div>
           </div>
           {(!readOnly && (capabilities.canManageShifts || capabilities.shiftMaintenance)) ? (

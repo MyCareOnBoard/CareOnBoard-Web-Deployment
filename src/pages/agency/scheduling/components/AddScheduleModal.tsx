@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import TimePicker from "@/components/TimePicker";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, eachDayOfInterval as eachDayOfIntervalDateFns, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isValid } from "date-fns";
 import type { Client, ClientService, ClientDsp } from "@/lib/api/clients";
-import { MANUAL_TIMESHEET_ONLY_HINT, serviceManualTimesheetOnly } from "@/lib/service-evv-mode";
+import { EVV_EXEMPT_SCHEDULE_HINT, INTERMITTENT_SCHEDULE_HINT, serviceEvvDesignation } from "@/lib/service-evv-mode";
 import { CoverageFields } from "@/components/CoverageFields";
 import { COVERAGE, isValidSplit, resolveLineCoverage, type Coverage, type SplitMode } from "@/lib/coverage";
 import { useAuth } from "@/utils/auth";
@@ -875,7 +875,7 @@ export default function AddScheduleModal({
   );
 
   const hasAnySelectableService = useMemo(
-    () => selectedClientServices.some((s) => !isServiceAuthorizationEndDatePast(s) && !serviceManualTimesheetOnly(s)),
+    () => selectedClientServices.some((s) => !isServiceAuthorizationEndDatePast(s) && serviceEvvDesignation(s) !== "intermittent"),
     [selectedClientServices],
   );
 
@@ -918,7 +918,7 @@ export default function AddScheduleModal({
     if (selectedClientServices.length === 0) return "No services available";
     if (!hasAnySelectableService) {
       return selectedClientServices.some((sv) => !isServiceAuthorizationEndDatePast(sv))
-        ? "Manual timesheet services only"
+        ? "Intermittent services only"
         : "No active authorizations";
     }
     if (!formData.serviceAuthorizationId && !formData.serviceCode) return "Select service";
@@ -1448,8 +1448,8 @@ export default function AddScheduleModal({
       isServiceAuthorizationEndDatePast(selectedService)
     ) {
       newErrors.serviceCode = "This authorization has ended. Choose an active service.";
-    } else if (formData.clientId && selectedService && serviceManualTimesheetOnly(selectedService)) {
-      newErrors.serviceCode = "This service is EVV-exempt or intermittent for this client, so it can't be scheduled. Staff record it with a manual timesheet.";
+    } else if (formData.clientId && selectedService && serviceEvvDesignation(selectedService) === "intermittent") {
+      newErrors.serviceCode = "This service is intermittent for this client, so it can't be scheduled. Staff record it with a manual timesheet.";
     }
 
     // Assigned DSP validation
@@ -1549,7 +1549,7 @@ export default function AddScheduleModal({
     if (formData.clientId && !formData.serviceCode.trim()) return false;
 
     if (selectedService && isServiceAuthorizationEndDatePast(selectedService)) return false;
-    if (selectedService && serviceManualTimesheetOnly(selectedService)) return false;
+    if (selectedService && serviceEvvDesignation(selectedService) === "intermittent") return false;
 
     // Assigned DSP validation
     if (!formData.assignedDsp.trim()) return false;
@@ -2582,14 +2582,19 @@ export default function AddScheduleModal({
                       <div className="absolute top-full left-0 right-0 z-20 mt-1 max-h-[200px] overflow-y-auto rounded-[10px] border border-[#dcdfe2] bg-white shadow-lg">
                         {selectedClientServices.map((service) => {
                           const authEnded = isServiceAuthorizationEndDatePast(service);
-                          const manualOnly = !authEnded && serviceManualTimesheetOnly(service);
-                          const unavailable = authEnded || manualOnly;
+                          const evvDesignation = authEnded ? null : serviceEvvDesignation(service);
+                          const unavailable = authEnded || evvDesignation === "intermittent";
+                          const evvHint = evvDesignation === "intermittent"
+                            ? INTERMITTENT_SCHEDULE_HINT
+                            : evvDesignation === "exempt"
+                              ? EVV_EXEMPT_SCHEDULE_HINT
+                              : null;
                           return (
                             <button
                               key={service.id}
                               type="button"
                               disabled={unavailable}
-                              title={authEnded ? "Authorization period has ended" : manualOnly ? MANUAL_TIMESHEET_ONLY_HINT : undefined}
+                              title={authEnded ? "Authorization period has ended" : evvHint ?? undefined}
                               onClick={() => {
                                 if (unavailable) return;
                                 setShowServiceDropdown(false);
@@ -2610,7 +2615,7 @@ export default function AddScheduleModal({
                               <p className="text-[12px] font-normal text-[#808081]">
                                 {formatServiceAuthorizationLabel(service)}
                                 {authEnded ? " — Authorization ended" : ""}
-                                {manualOnly ? ` — ${MANUAL_TIMESHEET_ONLY_HINT}` : ""}
+                                {evvHint ? ` — ${evvHint}` : ""}
                               </p>
                             </button>
                           );
@@ -2621,6 +2626,11 @@ export default function AddScheduleModal({
                   {errors.serviceCode && (
                     <span className="text-[12px] font-normal text-[#b42318]">{errors.serviceCode}</span>
                   )}
+                  {selectedService && serviceEvvDesignation(selectedService) === "exempt" ? (
+                    <span className="inline-flex w-fit items-center rounded-full bg-[#fff4e5] px-2 py-0.5 text-[12px] font-medium text-[#9a5b00]">
+                      {EVV_EXEMPT_SCHEDULE_HINT}
+                    </span>
+                  ) : null}
                   {selectedService ? (
                     <span className="text-[12px] font-normal text-[#808081]">
                       Authorization: {formatServiceAuthorizationDatesSummary(selectedService)}

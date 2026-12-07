@@ -64,7 +64,7 @@ const timesheetServices = (client?: AssignedTimesheetClient | null): AssignedTim
 
 const serviceOptionLabel = (service: AssignedTimesheetService) =>
     [service.name && service.code ? `${service.name} (${service.code})` : service.name || service.code,
-        service.manualTimesheetOnly ? 'timesheet only' : null].filter(Boolean).join(' · ');
+        service.evvMode === 'exempt' ? 'EVV exempt' : service.evvMode === 'intermittent' ? 'intermittent' : null].filter(Boolean).join(' · ');
 
 const errorMessage = (error: unknown, fallback: string) =>
     (error as {response?: {data?: {error?: string}}})?.response?.data?.error || fallback;
@@ -655,7 +655,9 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             </div>
 
             {selectedService?.manualTimesheetOnly && <p id="timesheet-service-hint" className="rounded-[8px] bg-[#e3f6f6] px-3 py-2 text-[13px] text-[#005759] dark:bg-[#00a3a7]/15 dark:text-[#bdf0f1]">
-                This service is {selectedService.evvMode === 'intermittent' ? 'intermittent' : 'EVV-exempt'} for this client, so it has no clock in or out. Record its time here.
+                {selectedService.evvMode === 'intermittent'
+                    ? 'This service is intermittent for this client, so it is not scheduled. Record its time here.'
+                    : 'This service is EVV-exempt for this client, so it has no clock in. A scheduled shift is signed in and out instead; record unscheduled time here.'}
             </p>}
 
             {agencyZoneNote && <p className="rounded-[8px] bg-[#fff3d6] px-3 py-2 text-[13px] text-[#8a5200] dark:bg-[#f29d0c]/20 dark:text-[#f7c46b]">
