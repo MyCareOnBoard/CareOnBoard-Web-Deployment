@@ -77,7 +77,7 @@ function PolicyEditor({agencyId}: {agencyId: string}) {
         </SettingsFormFieldRow>
         {data.approvedRules.map(rule => {
           const entry = draft.entries.find(e => e.ruleId === rule.ruleId);
-          return <SettingsFormFieldRow key={rule.ruleId} title={rule.label} description={`${rule.programs.map(p => p.toUpperCase()).join(', ')} · ${rule.kinds?.length === 1 ? 'Shift creation only' : 'Client wizard and shift creation'}${entry && entry.ruleVersion < rule.ruleVersion ? ' · Legacy date rule; reselect severity to upgrade' : ''}`}>
+          return <SettingsFormFieldRow key={rule.ruleId} title={rule.label} description={`${rule.programs.map(p => p.toUpperCase()).join(', ')} · ${rule.kinds?.length === 1 ? 'Shift creation only' : 'Client wizard and shift creation'}${rule.checkedAtClockIn ? ' · Also checked at clock-in' : ''}${entry && entry.ruleVersion < rule.ruleVersion ? ' · Legacy date rule; reselect severity to upgrade' : ''}`}>
             <Select disabled={disabled} value={entry?.severity || 'off'} onValueChange={value => setDraft({...draft, adoption: false, entries: [...draft.entries.filter(e => e.ruleId !== rule.ruleId), ...(value === 'off' ? [] : [{ruleId: rule.ruleId, ruleVersion: rule.ruleVersion, severity: value as PolicyEntry['severity']}])]})}>
               <SelectTrigger aria-label={rule.label}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="off">Not selected</SelectItem>{rule.allowedSeverities.map(s => <SelectItem disabled={!entry && draft.entries.length >= 20} key={s} value={s}>{s === 'mandatory' ? 'Required' : 'Warning'}</SelectItem>)}</SelectContent>
             </Select>

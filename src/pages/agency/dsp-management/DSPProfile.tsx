@@ -413,6 +413,7 @@ function DSPProfileContent({ dsp, onBack, sectionLabel = "DSP management" }: DSP
           dsp={currentDsp}
           onDeactivate={handleDeactivateUser}
           onActivate={handleActivateUser}
+          mode={mode ?? undefined}
         />
       )}
 

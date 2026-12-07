@@ -4,7 +4,7 @@ export type PolicyInput = {expectedRevision: number; enabled: boolean; serviceDa
 export type AssignmentPolicyResponse = {
   policy: {version: 1; revision: number; enabled: boolean; serviceDateCutoff: string | null; entries: PolicyEntry[]};
   canEdit: boolean; timezone: string | null;
-  approvedRules: Array<{ruleId: string; ruleVersion: number; label: string; programs: Array<'ddd' | 'hha'>; allowedSeverities: Array<PolicyEntry['severity']>; dateCoverage: unknown; acknowledgeable: boolean; kinds?: Array<'service_roster' | 'caregiver_link' | 'shift'>}>;
+  approvedRules: Array<{ruleId: string; ruleVersion: number; label: string; programs: Array<'ddd' | 'hha'>; allowedSeverities: Array<PolicyEntry['severity']>; dateCoverage: unknown; acknowledgeable: boolean; kinds?: Array<'service_roster' | 'caregiver_link' | 'shift'>; checkedAtClockIn?: boolean}>;
 };
 export const validPolicyDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 export function parseAssignmentPolicy(value: unknown): AssignmentPolicyResponse | null {

@@ -10,6 +10,7 @@ import { canManageEmployeePayroll } from "@/lib/agency/agency-billing-permission
 import { useAuth } from "@/utils/auth";
 
 const EmployeePrimaryWorkplaceCard = lazy(() => import("./EmployeePrimaryWorkplaceCard"));
+const OnboardingGatesCard = lazy(() => import("./OnboardingGatesCard"));
 
 function DetailRow({ icon: Icon, label, children, stacked = false }: { icon: LucideIcon; label: string; children: React.ReactNode; stacked?: boolean }) {
   return (
@@ -38,9 +39,11 @@ interface ProfileTabProps {
   dsp: DSP;
   onDeactivate: () => void | Promise<void>;
   onActivate: () => void | Promise<void>;
+  /** Agency program mode; the NJ DDD onboarding gates card only shows in DDD mode. */
+  mode?: string;
 }
 
-export function ProfileTab({ dsp, onDeactivate, onActivate }: ProfileTabProps) {
+export function ProfileTab({ dsp, onDeactivate, onActivate, mode }: ProfileTabProps) {
   const { toast } = useToast();
   const { user } = useAuth();
   const [showStatusDialog, setShowStatusDialog] = useState(false);
@@ -127,6 +130,8 @@ export function ProfileTab({ dsp, onDeactivate, onActivate }: ProfileTabProps) {
           </p>
         </DetailRow>
       </section>
+
+      {mode === "ddd" && dsp.id && <Suspense fallback={<section aria-label="Loading NJ DDD onboarding gates" aria-busy="true" role="status" className="h-40 animate-pulse rounded-[16px] bg-[#f4f5f6] dark:bg-white/5" />}><OnboardingGatesCard employeeId={dsp.id} agencyId={user?.agencyId} /></Suspense>}
 
       {canManagePrimaryWorkplace && <Suspense fallback={<section aria-label="Loading primary work location" aria-busy="true" role="status" className="h-32 animate-pulse rounded-[16px] bg-[#f4f5f6] dark:bg-white/5" />}><EmployeePrimaryWorkplaceCard scope={{ audience: "agency", actorUid: user!.uid, agencyId: user!.agencyId!, employmentId: dsp.id }} /></Suspense>}
 
