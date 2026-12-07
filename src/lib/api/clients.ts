@@ -269,6 +269,8 @@ export interface ClientService {
   totalCost?: string;
   evvStatus?: string;
   evvDescription?: string;
+  /** How this client's service is documented, when set on the row (wins over evvStatus). */
+  evvMode?: "required" | "exempt" | "intermittent" | null;
   narrative?: string;
   procedureName?: string;
   sdrPriorAuthorization?: Partial<{

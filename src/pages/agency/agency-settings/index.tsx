@@ -5,6 +5,7 @@ import { Settings } from "lucide-react";
 import type { SettingsTabId, SettingsTabItem } from "./components/SettingsTabNav";
 import AgencySettingsNav from "./components/AgencySettingsNav";
 import { AgencyPageHeader } from "@/components/agency/AgencyShell";
+import { HHAX_EVV_ENABLED } from "@/lib/features";
 import SettingsTabSkeleton from "./components/SettingsTabSkeleton";
 import { TabPanel } from "@/pages/shared/settings";
 import { useAuth } from "@/utils/auth";
@@ -34,7 +35,7 @@ export default function AgencySettingsPage() {
   const supportedTypes: readonly string[] = user?.agency?.supportedClientTypes ?? [];
   // HHAeXchange EVV: HHA and DDD agencies; EVV View can look, EVV Management can change.
   const evvPrograms = (["hha", "ddd"] as const).filter((type) => supportedTypes.includes(type));
-  const canViewEvv = evvPrograms.length > 0 && canAccessBillingChild(user?.userType, accessList, "EVV View");
+  const canViewEvv = HHAX_EVV_ENABLED && evvPrograms.length > 0 && canAccessBillingChild(user?.userType, accessList, "EVV View");
   const canManageEvv = canViewEvv && canAccessBillingChild(user?.userType, accessList, "EVV Management");
 
   const tabs = useMemo(() => {

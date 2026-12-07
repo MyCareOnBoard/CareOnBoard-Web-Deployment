@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { Navigate, Outlet, useNavigate, useLocation, Link } from "react-router";
 import { useDispatch } from "react-redux";
 import { useAuth } from "@/utils/auth";
+import { HHAX_EVV_ENABLED } from "@/lib/features";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Routes } from "@/routes/constants";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -132,7 +133,7 @@ const allNavItems: AgencyNavItem[] = [
             { label: "Claims dashboard", path: Routes.agency.billing.claims, accessKey: "Claims View" },
             { label: "DSP expenses", path: Routes.agency.billing.expenses, accessKey: "Expenses View" },
             { label: "Submitted timesheets", path: Routes.agency.billing.staffTimesheets, accessKey: "Timesheets View" },
-            { label: "HHAeXchange EVV", path: Routes.agency.billing.evv, accessKey: "EVV View" },
+            ...(HHAX_EVV_ENABLED ? [{ label: "HHAeXchange EVV", path: Routes.agency.billing.evv, accessKey: "EVV View" }] : []),
         ],
     },
     // { label: "Reports", path: Routes.agency.reports.index, icon: ReportIcon, accessKey: "Reports" },

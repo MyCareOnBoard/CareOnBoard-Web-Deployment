@@ -93,11 +93,13 @@ export interface PayrollLocationSource {
     from: string;
 }
 
-export function buildManualShiftRequests({weeks, employeeId, agencyId, clientId, location, payrollSource, clientSignature, userSignature}: {
+export function buildManualShiftRequests({weeks, employeeId, agencyId, clientId, serviceCode, location, payrollSource, clientSignature, userSignature}: {
     weeks: TimesheetWeek[];
     employeeId: string;
     agencyId: string;
     clientId: string;
+    /** The client's service the time was worked under (ties hours to its authorization). */
+    serviceCode?: string | null;
     location: ShiftLocation | string;
     payrollSource?: PayrollLocationSource | null;
     clientSignature: Signature | null;
@@ -125,6 +127,7 @@ export function buildManualShiftRequests({weeks, employeeId, agencyId, clientId,
                 type: ShiftType.MANUAL,
                 submissionStatus: SubmissionStatus.DRAFT,
                 clientId: clientId || undefined,
+                ...(serviceCode ? {serviceCode} : {}),
                 week: weekIndex + 1,
                 day: format(dateFromKey(entry.date), 'EEEE'),
                 sessionDuration: `${Math.floor(minutes / 60)}h ${minutes % 60}m`,

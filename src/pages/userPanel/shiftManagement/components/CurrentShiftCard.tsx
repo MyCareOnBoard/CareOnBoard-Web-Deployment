@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {Clock, LocateFixed, Loader2, Lock} from 'lucide-react';
+import {CirclePlus, Clock, LocateFixed, Loader2, Lock} from 'lucide-react';
 import {ShiftActionStatus, ShiftStatus, type Shift} from '@/lib/api/shifts';
 import {formatCountdown, getExpiryState} from '@/lib/shift-expiry';
 import {cn} from '@/lib/utils';
@@ -55,18 +55,22 @@ interface Props {
     locationError: boolean;
     busy: boolean;
     onAction: () => void;
+    /** Opens the manual timesheet: shown instead of Clock in for a manual-timesheet-only service. */
+    onAddHours?: () => void;
 }
 
 /**
  * Slim bar above the timeline for today's actionable shift: what it is, the
  * location the clock checks against, and the Clock in / Clock out button.
  */
-export default function CurrentShiftCard({shift, minutesLeft, userLocation, locationError, busy, onAction}: Props) {
+export default function CurrentShiftCard({shift, minutesLeft, userLocation, locationError, busy, onAction, onAddHours}: Props) {
     const expiry = useExpiry(shift);
     const now = useNow();
     const running = shift.status === ShiftStatus.ONGOING || shift.actionStatus === ShiftActionStatus.CLOCK_OUT;
     const clockIn = shift.actionStatus === ShiftActionStatus.CLOCK_IN;
-    const showAction = shift.actionStatus && !(clockIn && expiry?.isExpired);
+    // Exempt and intermittent services have no clock in: their time goes on a manual timesheet.
+    const timesheetOnly = clockIn && shift.manualTimesheetOnly === true;
+    const showAction = shift.actionStatus && !(clockIn && expiry?.isExpired) && !timesheetOnly;
     const clockInWindow = useClockInOpen(shift);
     const locked = clockIn && !clockInWindow.open;
     const countdown = running ? null : startsIn(shift, now);
@@ -93,11 +97,19 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
             <p className="mt-0.5 truncate text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                 {shiftTitle(shift)} <span className="font-normal text-[#5d6b73] dark:text-[#9aa4a8]">· {clientLabel(shift)} · {shiftRange(shift)}</span>
             </p>
+            {timesheetOnly ? <p className="mt-0.5 text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">
+                No clock in for this service. Record your hours on a manual timesheet.
+            </p> : <>
             {/* Clock in / out checks the device's position against the client's address. */}
             <p className={cn('mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]', locationError && 'text-[#b3371c] dark:text-[#f3a08c]')}>
                 <LocateFixed className="h-3.5 w-3.5 shrink-0" aria-hidden="true"/><span className="truncate">Your location: {userLocation}</span>
             </p>
+            </>}
         </div>
+        {timesheetOnly && onAddHours && <button type="button" onClick={onAddHours}
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-[#003839] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#00494a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] dark:bg-[#00a3a7] dark:text-[#06292a] dark:hover:bg-[#19b5b8]">
+            <CirclePlus className="h-4 w-4" aria-hidden="true"/>Add hours worked
+        </button>}
         {clockIn && expiry?.isExpiringWindow && <span role="status" aria-live="polite" className="sr-only">
             {`Shift expires in ${Math.ceil(expiry.msUntilHardExpiry / 60000)} minutes`}
         </span>}

@@ -61,6 +61,16 @@ describe('entry helpers', () => {
 });
 
 describe('buildManualShiftRequests', () => {
+    it('ties every row to the chosen service, and leaves it off when none was chosen', () => {
+        const base = {
+            weeks: [week('2026-11-01', {'2026-11-01': ['08:00 AM', '04:00 PM'], '2026-11-02': ['09:00 AM', '11:00 AM']})],
+            employeeId: 'e1', agencyId: 'a1', clientId: 'c1', location: '1 Main St',
+            clientSignature: null, userSignature: null,
+        };
+        expect(buildManualShiftRequests({...base, serviceCode: 'T2025'}).map(request => request.serviceCode)).toEqual(['T2025', 'T2025']);
+        expect(buildManualShiftRequests(base).every(request => !('serviceCode' in request))).toBe(true);
+    });
+
     it('builds one request per complete row with ISO clock times', () => {
         const requests = buildManualShiftRequests({
             weeks: [

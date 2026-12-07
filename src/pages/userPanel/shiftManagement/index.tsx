@@ -131,6 +131,8 @@ export default function ShiftManagementPage() {
   const currentShift = useMemo(() => categorizeShifts(todayList).current, [todayList]);
   const clockInWindow = useClockInOpen(currentShift);
   const clockInLocked = currentShift?.actionStatus === ShiftActionStatus.CLOCK_IN && !clockInWindow.open;
+  // Exempt and intermittent services take manual timesheets only: no Clock in.
+  const clockInTimesheetOnly = currentShift?.actionStatus === ShiftActionStatus.CLOCK_IN && currentShift.manualTimesheetOnly === true;
   const reloadShifts = () => { stripShifts.reload(); todayShifts.reload(); };
   const now = useNow();
   const currentRunning = currentShift?.status === ShiftStatus.ONGOING || currentShift?.actionStatus === ShiftActionStatus.CLOCK_OUT;
@@ -213,7 +215,7 @@ export default function ShiftManagementPage() {
   /** Checks location for the current shift, then opens the Clock in / Clock out confirmation. */
   const handleShiftAction = () => {
     const shift = currentShift;
-    if (!shift?.actionStatus) return;
+    if (!shift?.actionStatus || clockInTimesheetOnly) return;
     if (clockInLocked) {
       toast.error('Too early to clock in', { description: 'Clock in opens 5 minutes before the shift starts.' });
       return;
@@ -384,6 +386,7 @@ export default function ShiftManagementPage() {
             locationError={locationError}
             busy={actionBusy}
             onAction={handleShiftAction}
+            onAddHours={() => setTimesheetOpen(true)}
           />
         )}
 
@@ -417,7 +420,7 @@ export default function ShiftManagementPage() {
       <ShiftDetailsDialog
         shift={openShift}
         onClose={() => setOpenShift(null)}
-        actionLabel={isOpenShiftCurrent ? (currentShift?.actionStatus === ShiftActionStatus.CLOCK_IN ? 'Clock in' : 'Clock out') : undefined}
+        actionLabel={isOpenShiftCurrent && !clockInTimesheetOnly ? (currentShift?.actionStatus === ShiftActionStatus.CLOCK_IN ? 'Clock in' : 'Clock out') : undefined}
         onAction={isOpenShiftCurrent ? handleShiftAction : undefined}
         actionDisabled={clockInLocked}
         onNote={note => { void openNote(note); }}

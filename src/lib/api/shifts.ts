@@ -114,6 +114,10 @@ export interface Shift {
     sessionDuration?: string; // e.g., "2 hour session"
     serviceCode?: string;
     serviceLocationSource?: ServiceLocationSource;
+    /** Server-set on reads with the client: how this shift's service is documented. */
+    evvMode?: "required" | "exempt" | "intermittent";
+    /** Server-set: the service takes manual timesheets only, so Clock in is off. */
+    manualTimesheetOnly?: boolean;
     /** Nested client service row id — disambiguates duplicate serviceCode authorizations. */
     serviceAuthorizationId?: string;
     /** YYYY-MM-DD; sent with serviceCode when multiple authorizations share a code. */
@@ -640,8 +644,16 @@ export interface AssignedTimesheetLocation {
 export interface AssignedTimesheetClient {
     id: string;
     type: "ddd" | "hha";
-    services: { code: string | null; name: string | null }[];
+    services: AssignedTimesheetService[];
     locations: AssignedTimesheetLocation[];
+}
+
+export interface AssignedTimesheetService {
+    code: string | null;
+    name: string | null;
+    evvMode?: "required" | "exempt" | "intermittent";
+    /** Intermittent, or marked EVV-exempt: recorded with manual timesheets only. */
+    manualTimesheetOnly?: boolean;
 }
 
 /** Clients the signed-in DSP or caregiver is assigned to through client services, with their locations. */

@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {addDays} from 'date-fns';
 import {CalendarPlus, Loader2, MapPin, Search} from 'lucide-react';
 import {useToast} from '@/hooks/use-toast';
@@ -10,7 +10,7 @@ import {searchClients, type Client} from '@/lib/api/clients';
 import {
     createShift, deleteShift, formatShiftLocation, listAssignedTimesheetClients, listShifts, updateShift,
     ShiftActionStatus, ShiftStatus, ShiftType, SubmissionStatus,
-    type AssignedTimesheetClient, type AssignedTimesheetLocation, type CreateShiftRequest,
+    type AssignedTimesheetClient, type AssignedTimesheetLocation, type AssignedTimesheetService, type CreateShiftRequest,
     type ServiceLocationSource, type Shift, type ShiftLocation,
 } from '@/lib/api/shifts';
 import DigitalSignatureModal from '@/pages/applicant/application/components/DigitalSignature';
@@ -52,6 +52,20 @@ const clientLabel = (client: Partial<Client>, showNames: boolean) => {
 const initials = (name: string) =>
     name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join('') || '?';
 
+/** Services a timesheet can be recorded under: one per code, since the server matches by code. */
+const timesheetServices = (client?: AssignedTimesheetClient | null): AssignedTimesheetService[] => {
+    const seen = new Set<string>();
+    return (client?.services ?? []).filter(service => {
+        if (!service.code || seen.has(service.code)) return false;
+        seen.add(service.code);
+        return true;
+    });
+};
+
+const serviceOptionLabel = (service: AssignedTimesheetService) =>
+    [service.name && service.code ? `${service.name} (${service.code})` : service.name || service.code,
+        service.manualTimesheetOnly ? 'timesheet only' : null].filter(Boolean).join(' · ');
+
 const errorMessage = (error: unknown, fallback: string) =>
     (error as {response?: {data?: {error?: string}}})?.response?.data?.error || fallback;
 
@@ -66,6 +80,8 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
     const {user} = useAuth();
     const [loadingDrafts, setLoadingDrafts] = useState(false);
     const [client, setClient] = useState<{id: string; label: string}>({id: '', label: ''});
+    // The client's service the time is recorded under (field staff only).
+    const [serviceCode, setServiceCode] = useState('');
     const [location, setLocation] = useState('');
     // Structured location, stored the way the agency panel stores it.
     const [selectedLocation, setSelectedLocation] = useState<ShiftLocation | null>(null);
@@ -122,6 +138,7 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
             const draftClient = first.client as Client | undefined;
             const clientId = draftClient?.id || first.clientId || '';
             if (clientId) setClient({id: clientId, label: clientLabel({...draftClient, id: clientId}, showNames)});
+            setServiceCode(first.serviceCode || '');
             setLocation(formatShiftLocation(first.location) || '');
             if (first.location && typeof first.location === 'object') setSelectedLocation(first.location as ShiftLocation);
             setDraftLocationSource(first.serviceLocationSource ?? null);
@@ -158,6 +175,7 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
     const reset = useCallback(() => {
         setWeeks([emptyWeek()]);
         setClient({id: '', label: ''});
+        setServiceCode('');
         setLocation('');
         setSelectedLocation(null);
         setPickedLocationId(null);
@@ -174,6 +192,7 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
         if (!assigned) {
             // The draft's client is no longer assigned to them: make them pick again.
             setClient({id: '', label: ''});
+            setServiceCode('');
             return;
         }
         const match = matchDraftLocation(assigned.locations, draftLocationSource, location);
@@ -183,6 +202,10 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
 
     const pickAssigned = useCallback((picked: AssignedTimesheetClient, pickedLocation: AssignedTimesheetLocation | null) => {
         setClient({id: picked.id, label: assignedClientLabel(picked.id)});
+        // Keep the service when only the location changed; preselect a client's only service.
+        const services = timesheetServices(picked);
+        setServiceCode(current => services.some(service => service.code === current)
+            ? current : services.length === 1 ? services[0].code ?? '' : '');
         setDraftLocationSource(null);
         if (pickedLocation) {
             setPickedLocationId(pickedLocation.id);
@@ -198,9 +221,18 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
         }
     }, []);
 
+    // The picked client's services. A restored draft drops a service the client no longer
+    // has, and picks the client's only service when the draft named none.
+    const clientServices = useMemo(() => timesheetServices(assignedClients.find(item => item.id === client.id)), [assignedClients, client.id]);
+    useEffect(() => {
+        if (showNames || !assignedLoaded || !client.id) return;
+        if (serviceCode && !clientServices.some(service => service.code === serviceCode)) setServiceCode('');
+        else if (!serviceCode && clientServices.length === 1) setServiceCode(clientServices[0].code ?? '');
+    }, [showNames, assignedLoaded, client.id, serviceCode, clientServices]);
+
     return {
         loadingDrafts, client, setClient, location, setLocation, selectedLocation, setSelectedLocation,
-        pickedLocationId, payrollSource, pickAssigned,
+        pickedLocationId, payrollSource, pickAssigned, serviceCode, setServiceCode, clientServices,
         assignedClients, assignedLoading, assignedError, reloadAssigned: () => setAssignedRequest(count => count + 1),
         weeks, setWeeks, clientSignature, setClientSignature, userSignature, setUserSignature,
         signatureTarget, setSignatureTarget, reset,
@@ -225,6 +257,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
     const {
         loadingDrafts, client, setClient, location, setLocation, selectedLocation, setSelectedLocation,
         pickedLocationId, payrollSource, pickAssigned, assignedClients, assignedLoading, assignedError, reloadAssigned,
+        serviceCode, setServiceCode, clientServices,
         weeks, setWeeks, clientSignature, setClientSignature, userSignature, setUserSignature,
         signatureTarget, setSignatureTarget,
     } = state;
@@ -364,6 +397,10 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                 showNames ? `Search for and pick the client before you ${action}.` : `Pick the client and where you worked before you ${action}.`);
             return false;
         }
+        if (!showNames && clientServices.length > 0 && !serviceCode) {
+            fail('Choose a service', `Pick the service you provided before you ${action}.`);
+            return false;
+        }
         if (location.trim().length < 3) {
             fail('Add a location', `Enter where the shifts took place before you ${action}.`);
             return false;
@@ -386,6 +423,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             employeeId: user?.id || '',
             agencyId: user?.agencyId || '',
             clientId: client.id,
+            serviceCode: showNames ? null : serviceCode || null,
             location: selectedLocation || location.trim(),
             payrollSource: showNames ? null : payrollSource,
             clientSignature,
@@ -422,6 +460,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                 status: row.status,
                 submissionStatus: row.submissionStatus,
                 type: row.type,
+                ...(row.serviceCode ? {serviceCode: row.serviceCode} : {}),
                 ...(row.serviceLocationSource ? {serviceLocationSource: row.serviceLocationSource} : {}),
             });
         });
@@ -523,6 +562,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
     };
 
     const busy = saving || submitting;
+    const selectedService = clientServices.find(service => service.code === serviceCode);
     const signatureError = (message: string) => fail('Signature not added', message);
 
     const actions = <div className={cn('flex flex-col-reverse gap-3 sm:flex-row sm:justify-end',
@@ -580,6 +620,16 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                     value={client.id && pickedLocationId ? {clientId: client.id, locationId: pickedLocationId} : null}
                     onChange={pickAssigned} onRetry={reloadAssigned}/>}
 
+                {!showNames && client.id && clientServices.length > 0 && <div>
+                    <label htmlFor="timesheet-service" className={labelClass}>Service</label>
+                    <select id="timesheet-service" value={serviceCode} onChange={event => setServiceCode(event.target.value)}
+                        aria-describedby={selectedService?.manualTimesheetOnly ? 'timesheet-service-hint' : undefined}
+                        className={cn(inputClass, 'cursor-pointer', !serviceCode && 'text-[#8a979d] dark:text-[#8a979d]')}>
+                        <option value="" disabled>Choose the service</option>
+                        {clientServices.map(service => <option key={service.code ?? ''} value={service.code ?? ''}>{serviceOptionLabel(service)}</option>)}
+                    </select>
+                </div>}
+
                 {(showNames || pickedLocationId === OTHER_LOCATION_ID) && <div ref={locationBoxRef} className={cn('relative', !showNames && 'md:col-span-3')}>
                     <label htmlFor="timesheet-location" className={labelClass}>{showNames ? 'Location' : 'Where did you work?'}</label>
                     <div className="relative">
@@ -603,6 +653,10 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                     </div>}
                 </div>}
             </div>
+
+            {selectedService?.manualTimesheetOnly && <p id="timesheet-service-hint" className="rounded-[8px] bg-[#e3f6f6] px-3 py-2 text-[13px] text-[#005759] dark:bg-[#00a3a7]/15 dark:text-[#bdf0f1]">
+                This service is {selectedService.evvMode === 'intermittent' ? 'intermittent' : 'EVV-exempt'} for this client, so it has no clock in or out. Record its time here.
+            </p>}
 
             {agencyZoneNote && <p className="rounded-[8px] bg-[#fff3d6] px-3 py-2 text-[13px] text-[#8a5200] dark:bg-[#f29d0c]/20 dark:text-[#f7c46b]">
                 Enter times in Eastern time ({agencyZoneNote}). Your device is set to a different time zone.

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import TimePicker from "@/components/TimePicker";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, eachDayOfInterval as eachDayOfIntervalDateFns, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isValid } from "date-fns";
 import type { Client, ClientService, ClientDsp } from "@/lib/api/clients";
+import { MANUAL_TIMESHEET_ONLY_HINT, serviceManualTimesheetOnly } from "@/lib/service-evv-mode";
 import { CoverageFields } from "@/components/CoverageFields";
 import { COVERAGE, isValidSplit, resolveLineCoverage, type Coverage, type SplitMode } from "@/lib/coverage";
 import { useAuth } from "@/utils/auth";
@@ -874,7 +875,7 @@ export default function AddScheduleModal({
   );
 
   const hasAnySelectableService = useMemo(
-    () => selectedClientServices.some((s) => !isServiceAuthorizationEndDatePast(s)),
+    () => selectedClientServices.some((s) => !isServiceAuthorizationEndDatePast(s) && !serviceManualTimesheetOnly(s)),
     [selectedClientServices],
   );
 
@@ -915,13 +916,17 @@ export default function AddScheduleModal({
 
   const serviceTriggerLabel = useMemo(() => {
     if (selectedClientServices.length === 0) return "No services available";
-    if (!hasAnySelectableService) return "No active authorizations";
+    if (!hasAnySelectableService) {
+      return selectedClientServices.some((sv) => !isServiceAuthorizationEndDatePast(sv))
+        ? "Manual timesheet services only"
+        : "No active authorizations";
+    }
     if (!formData.serviceAuthorizationId && !formData.serviceCode) return "Select service";
     const s = selectedService;
     if (!s) return "Select service";
     return s.name ? `${s.name} — ${s.code}` : s.code;
   }, [
-    selectedClientServices.length,
+    selectedClientServices,
     hasAnySelectableService,
     formData.serviceAuthorizationId,
     formData.serviceCode,
@@ -1443,6 +1448,8 @@ export default function AddScheduleModal({
       isServiceAuthorizationEndDatePast(selectedService)
     ) {
       newErrors.serviceCode = "This authorization has ended. Choose an active service.";
+    } else if (formData.clientId && selectedService && serviceManualTimesheetOnly(selectedService)) {
+      newErrors.serviceCode = "This service is EVV-exempt or intermittent for this client, so it can't be scheduled. Staff record it with a manual timesheet.";
     }
 
     // Assigned DSP validation
@@ -1542,6 +1549,7 @@ export default function AddScheduleModal({
     if (formData.clientId && !formData.serviceCode.trim()) return false;
 
     if (selectedService && isServiceAuthorizationEndDatePast(selectedService)) return false;
+    if (selectedService && serviceManualTimesheetOnly(selectedService)) return false;
 
     // Assigned DSP validation
     if (!formData.assignedDsp.trim()) return false;
@@ -2574,32 +2582,35 @@ export default function AddScheduleModal({
                       <div className="absolute top-full left-0 right-0 z-20 mt-1 max-h-[200px] overflow-y-auto rounded-[10px] border border-[#dcdfe2] bg-white shadow-lg">
                         {selectedClientServices.map((service) => {
                           const authEnded = isServiceAuthorizationEndDatePast(service);
+                          const manualOnly = !authEnded && serviceManualTimesheetOnly(service);
+                          const unavailable = authEnded || manualOnly;
                           return (
                             <button
                               key={service.id}
                               type="button"
-                              disabled={authEnded}
-                              title={authEnded ? "Authorization period has ended" : undefined}
+                              disabled={unavailable}
+                              title={authEnded ? "Authorization period has ended" : manualOnly ? MANUAL_TIMESHEET_ONLY_HINT : undefined}
                               onClick={() => {
-                                if (authEnded) return;
+                                if (unavailable) return;
                                 setShowServiceDropdown(false);
                                 handleServiceRowChange(service.id);
                                 clearError("serviceCode");
                               }}
                               className={`w-full border-b border-[#f0f0f0] px-4 py-3 text-left first:rounded-t-[12px] last:rounded-b-[12px] last:border-b-0 ${
-                                authEnded
+                                unavailable
                                   ? "cursor-not-allowed opacity-50"
                                   : "cursor-pointer hover:bg-gray-50"
                               }`}
                             >
                               <p
-                                className={`text-[14px] font-normal ${authEnded ? "text-[#808081]" : "text-black"}`}
+                                className={`text-[14px] font-normal ${unavailable ? "text-[#808081]" : "text-black"}`}
                               >
                                 {service.name ? `${service.name} — ${service.code}` : service.code}
                               </p>
                               <p className="text-[12px] font-normal text-[#808081]">
                                 {formatServiceAuthorizationLabel(service)}
                                 {authEnded ? " — Authorization ended" : ""}
+                                {manualOnly ? ` — ${MANUAL_TIMESHEET_ONLY_HINT}` : ""}
                               </p>
                             </button>
                           );

@@ -197,7 +197,9 @@ function ShiftPanel({shift, onClose, actionLabel, onAction, actionDisabled, onNo
     const start = span ? splitClock(span.start) : null;
     const end = span ? splitClock(span.end % (24 * 60)) : null;
     const pill = tone === 'upcoming' && upNext ? {...tonePill.upcoming, label: 'Up next'} : tonePill[tone];
-    const geo = tone === 'upcoming' ? 'Clock in within 300 ft of this address' : tone === 'ongoing' ? 'Clock out within 300 ft of this address' : null;
+    // Exempt and intermittent services have no clock in: their time goes on a manual timesheet.
+    const timesheetOnly = shift.manualTimesheetOnly === true && tone === 'upcoming';
+    const geo = timesheetOnly ? null : tone === 'upcoming' ? 'Clock in within 300 ft of this address' : tone === 'ongoing' ? 'Clock out within 300 ft of this address' : null;
 
     let buttons: ReactNode = null;
     let hint: string | null = null;
@@ -212,6 +214,11 @@ function ShiftPanel({shift, onClose, actionLabel, onAction, actionDisabled, onNo
             {locked && opensAt ? `Clock in opens at ${format(opensAt, 'h:mm aaa')}` : actionLabel}
         </button>;
         if (locked) hint = 'Clock in turns on 5 minutes before the shift starts.';
+    } else if (timesheetOnly && onAddHours) {
+        buttons = <button type="button" onClick={onAddHours} className={cn(buttonBase, PRIMARY)}>
+            <CirclePlus className="h-4 w-4" aria-hidden="true"/>Add hours worked
+        </button>;
+        hint = `This service is ${shift.evvMode === 'intermittent' ? 'intermittent' : 'EVV-exempt'} for this client, so there is no clock in. Record your hours on a manual timesheet.`;
     } else if (tone === 'completed' && onNote && noteInfo.button) {
         const opening = noteStartingShiftId === shift.id;
         const target: ShiftNoteTarget = {
