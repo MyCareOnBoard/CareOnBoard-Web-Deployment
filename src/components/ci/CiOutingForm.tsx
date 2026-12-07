@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Loader2, Search, X } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { Check, ChevronDown, Clock, Loader2, Search, X } from "lucide-react";
+import TimePicker from "@/components/TimePicker";
+import CustomDatePicker from "@/components/ui/datePicker";
 import { DrawerNote, DrawerSection, DRAWER_ERROR, DRAWER_FIELD, DRAWER_HINT, DRAWER_LABEL, DRAWER_PRIMARY, DRAWER_SECONDARY } from "@/components/agency/ScheduleDrawerParts";
 import { getNoteTitle } from "@/lib/notes/noteTypes";
 import { cn } from "@/lib/utils";
@@ -19,6 +22,7 @@ import {
   groupOutingLabel,
   groupPrograms,
   listProgramStaff,
+  authorizationAllows,
   formatCivilDate,
   todayCivil,
   type CiLocation,
@@ -49,6 +53,50 @@ export function outingDates(start: string, end: string, skipWeekends = false): s
 }
 
 const NEW_PLACE = "__new__";
+
+/** Staff dropdown styled like "Assign DSP" on the One client tab. `multiple` keeps it open and ticks picks. */
+function StaffDropdown({ label, placeholder, options, selected, onPick, multiple = false }: {
+  label: string;
+  placeholder: string;
+  options: Employee[];
+  selected: string[];
+  onPick: (id: string) => void;
+  multiple?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const names = options.filter((e) => selected.includes(e.id!)).map((e) => e.fullName || e.email).join(", ");
+  return (
+    <div
+      className="relative"
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false); }}
+      onKeyDown={(e) => { if (open && e.key === "Escape") { e.stopPropagation(); setOpen(false); } }}
+    >
+      <button type="button" aria-label={`${label}: ${names || placeholder}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn(DRAWER_FIELD, "cursor-pointer")}>
+        <span className={cn("flex-1 truncate", !names && "text-[#8a979d]")}>{names || placeholder}</span>
+        <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0" />
+      </button>
+      {open && (
+        <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-[200px] overflow-y-auto rounded-[10px] border border-[#dcdfe2] bg-white shadow-lg dark:border-white/15 dark:bg-[#1b232b]">
+          {options.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              aria-pressed={selected.includes(e.id!)}
+              // Keeps focus on the trigger, so the blur above doesn't close the list before the click.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => { onPick(e.id!); if (!multiple) setOpen(false); }}
+              className="flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-left text-[14px] text-[#10141a] hover:bg-gray-50 dark:text-[#f4f6f7] dark:hover:bg-white/5"
+            >
+              <span className="flex-1">{e.fullName || e.email}</span>
+              {selected.includes(e.id!) && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-[#0b8a8c]" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+const DATE_FIELD = "h-11 min-h-11 rounded-[10px] border-[#dcdfe2]";
 
 /**
  * Group outing form inside "Add new Schedule": one outing per day (a single date, or
@@ -98,11 +146,16 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
     return () => controller.abort();
   }, [agencyId]);
 
+  const spanDays = endDate && endDate > date ? Math.round((Date.parse(`${endDate}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 86400000) + 1 : 1;
+  const rangeValid = !endDate || (endDate >= date && spanDays <= MAX_OUTING_DAYS);
+  const days = rangeValid ? outingDates(date, endDate, skipWeekends) : [];
+  const dayList = days.join(",");
+
   useEffect(() => {
     if (!date) return;
     const controller = new AbortController();
     setSuggestions(null);
-    ciApi.rosterSuggestions({ date, program, locationId: placeId && placeId !== NEW_PLACE ? placeId : undefined }, controller.signal)
+    ciApi.rosterSuggestions({ date, dates: dayList, program, locationId: placeId && placeId !== NEW_PLACE ? placeId : undefined }, controller.signal)
       .then((list) => {
         setSuggestions(list);
         // Drop picks that aren't authorized for the new date or program.
@@ -110,7 +163,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
       })
       .catch(() => { if (!controller.signal.aborted) setSuggestions([]); });
     return () => controller.abort();
-  }, [date, program, placeId]);
+  }, [date, dayList, program, placeId]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -118,18 +171,28 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
       .filter((s) => !q || s.clientName.toLowerCase().includes(q) || s.clientRef.toLowerCase().includes(q))
       .sort((a, b) => Number(!!b.regularAtLocation) - Number(!!a.regularAtLocation) || a.clientName.localeCompare(b.clientName));
   }, [suggestions, query]);
-  const nameOf = (id: string) => suggestions?.find((s) => s.clientId === id)?.clientName || id;
-  const staffCount = (leadId ? 1 : 0) + [...otherStaff].filter((id) => id !== leadId).length;
-  const ratio = settings?.staffRatio ?? null;
-  const overRatio = ratio != null && staffCount > 0 && clients.size > ratio * staffCount;
+  const nameOf = (id: string) => suggestions?.find((s) => s.clientId === id)?.clientName || (suggestions ? id : "Loading…");
   const withoutGoals = [...clients].filter((id) => suggestions?.find((s) => s.clientId === id)?.goalsApproved === false).length;
   const timesValid = !!startTime && !!endTime && endTime > startTime;
   const placeRequired = !!settings?.requireLibraryLocation;
   const placeValid = placeId === NEW_PLACE ? newPlace.name.trim().length > 0 : !placeRequired || !!placeId;
-  const spanDays = endDate && endDate > date ? Math.round((Date.parse(`${endDate}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 86400000) + 1 : 1;
-  const rangeValid = !endDate || (endDate >= date && spanDays <= MAX_OUTING_DAYS);
-  const days = rangeValid ? outingDates(date, endDate, skipWeekends) : [];
-  const canSave = !busy && !!date && rangeValid && days.length > 0 && timesValid && placeValid && !!leadId && clients.size > 0 && clients.size <= MAX_ROSTER;
+  // As on the One client tab, only DSPs assigned on every picked client's authorization are offered.
+  const eligibleLeads = staff.filter((e) => [...clients].every((id) => authorizationAllows(suggestions?.find((s) => s.clientId === id), e)));
+  const lead = eligibleLeads.find((e) => e.id === leadId);
+  const leadBlocked = !!leadId && !!suggestions && staff.length > 0 && !lead;
+  useEffect(() => { if (leadBlocked) setLeadId(""); }, [leadBlocked]);
+  const otherOptions = eligibleLeads.filter((e) => e.id !== leadId);
+  // Derived, so a pick that stops qualifying is neither counted nor saved.
+  const others = otherOptions.filter((e) => otherStaff.has(e.id!)).map((e) => e.id!);
+  const staffCount = (leadId ? 1 : 0) + others.length;
+  const ratio = settings?.staffRatio ?? null;
+  const overRatio = ratio != null && staffCount > 0 && clients.size > ratio * staffCount;
+  const staffUnavailable = !clients.size ? "Add clients first to choose staff."
+    : !suggestions || !staff.length ? "Loading staff…"
+    : !eligibleLeads.length ? "No staff member is assigned to all of these clients. Assign staff in client management, or remove a client."
+    : null;
+  // Not while the client list reloads: the assignments aren't known yet.
+  const canSave = !busy && !!suggestions && !!date && rangeValid && days.length > 0 && timesValid && placeValid && !!lead && clients.size > 0 && clients.size <= MAX_ROSTER;
 
   const toggle = (set: Set<string>, id: string) => {
     const next = new Set(set);
@@ -167,7 +230,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
             serviceCode: program === "se" ? "H2023-GROUP" : CI_PROGRAMS[program].serviceCodes[0],
             ...(locationId ? { locationId } : {}),
             leadEmployeeId: leadId,
-            employeeIds: [...new Set([leadId, ...otherStaff])],
+            employeeIds: [leadId, ...others],
             clientIds: [...clients],
             notes: notes.trim() || undefined,
           });
@@ -325,28 +388,22 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
               {newPlace.address?.address && <span className={cn(DRAWER_HINT, "col-span-2")}>{newPlace.address.address}</span>}
             </div>
           )}
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className={DRAWER_LABEL}>Lead staff member</span>
-            <select className={DRAWER_FIELD} value={leadId} onChange={(e) => setLeadId(e.target.value)}>
-              <option value="">Choose staff</option>
-              {staff.map((e) => <option key={e.id} value={e.id}>{e.fullName || e.email}</option>)}
-            </select>
-            <span className={DRAWER_HINT}>Every client's shift is assigned to the lead, who takes attendance.</span>
-          </label>
-          {staff.length > 1 && (
-            <details className="rounded-[10px] border border-[#dcdfe2] px-3.5 py-2.5 dark:border-white/15">
-              <summary className="cursor-pointer text-[14px] text-[#10141a] dark:text-[#f4f6f7]">Other staff on the outing{otherStaff.size ? ` (${otherStaff.size})` : ""}</summary>
-              <ul className="mt-2 flex max-h-40 flex-col gap-1 overflow-y-auto">
-                {staff.filter((e) => e.id !== leadId).map((e) => (
-                  <li key={e.id}>
-                    <label className="flex cursor-pointer items-center gap-2 text-[14px]">
-                      <input type="checkbox" className="h-4 w-4 accent-[#003839]" checked={otherStaff.has(e.id)} onChange={() => setOtherStaff((s) => toggle(s, e.id))} />
-                      {e.fullName || e.email}
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </details>
+            {staffUnavailable ? (
+              <span className={DRAWER_HINT}>{staffUnavailable}</span>
+            ) : (
+              <>
+                <StaffDropdown label="Lead staff member" placeholder="Select staff" options={eligibleLeads} selected={[leadId]} onPick={setLeadId} />
+                <span className={DRAWER_HINT}>Every client's shift is assigned to the lead, who takes attendance.</span>
+              </>
+            )}
+          </div>
+          {!staffUnavailable && otherOptions.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className={DRAWER_LABEL}>Other staff on the outing (optional)</span>
+              <StaffDropdown multiple label="Other staff on the outing" placeholder="Select staff" options={otherOptions} selected={others} onPick={(id) => setOtherStaff((s) => toggle(s, id))} />
+            </div>
           )}
           {ratio != null && staffCount > 0 && clients.size > 0 && (
             overRatio ? (
@@ -378,23 +435,47 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
         </DrawerSection>
 
         <DrawerSection title="When">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <label className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
-              <span className={DRAWER_LABEL}>Start date</span>
-              <input type="date" className={DRAWER_FIELD} value={date} onChange={(e) => setDate(e.target.value)} />
-            </label>
-            <label className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
-              <span className={DRAWER_LABEL}>End date (optional)</span>
-              <input type="date" className={DRAWER_FIELD} value={endDate} min={date} onChange={(e) => setEndDate(e.target.value)} aria-invalid={!rangeValid} />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className={DRAWER_LABEL}>Clock in</span>
-              <input type="time" className={DRAWER_FIELD} value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className={DRAWER_LABEL}>Clock out</span>
-              <input type="time" className={DRAWER_FIELD} value={endTime} onChange={(e) => setEndTime(e.target.value)} aria-invalid={!timesValid} />
-            </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {([
+              { label: "Start date", name: "Start date", value: date, set: setDate, invalid: false },
+              { label: "End date (optional)", name: "End date", value: endDate, set: setEndDate, invalid: !rangeValid },
+            ]).map((field) => (
+              <div key={field.name} className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className={DRAWER_LABEL}>{field.label}</span>
+                  {field.name === "End date" && endDate && (
+                    <button type="button" onClick={() => setEndDate("")} aria-label="Clear end date" className={cn(DRAWER_HINT, "cursor-pointer underline")}>Clear</button>
+                  )}
+                </div>
+                <CustomDatePicker
+                  date={field.value ? parseISO(field.value) : null}
+                  setDate={(picked) => field.set(picked ? format(picked, "yyyy-MM-dd") : "")}
+                  ariaLabel={`${field.name}${field.value ? `: ${formatCivilDate(field.value)}` : ""}`}
+                  placeholder="Select date"
+                  className={cn(DATE_FIELD, field.invalid && "border-[#b42318]")}
+                  // The picker stops at the current month unless told otherwise.
+                  endMonth={new Date(new Date().getFullYear() + 2, 11)}
+                />
+              </div>
+            ))}
+            {([
+              { label: "Clock in", value: startTime, set: setStartTime, invalid: false },
+              { label: "Clock out", value: endTime, set: setEndTime, invalid: !timesValid },
+            ]).map((field) => (
+              <div key={field.label} className="flex flex-col gap-1.5">
+                <span className={DRAWER_LABEL}>{field.label}</span>
+                <TimePicker value={field.value} onChange={field.set}>
+                  <button
+                    type="button"
+                    aria-label={`${field.label} time${field.value ? `: ${field.value}` : ""}`}
+                    className={cn(DRAWER_FIELD, "cursor-pointer", field.invalid && "border-[#b42318]")}
+                  >
+                    <Clock aria-hidden="true" className="h-4 w-4 shrink-0 text-[#5b636b]" />
+                    <span className={field.value ? "" : "text-[#8a979d]"}>{field.value || "Set time"}</span>
+                  </button>
+                </TimePicker>
+              </div>
+            ))}
           </div>
           {endDate && endDate > date && (
             <label className="-mt-1 flex cursor-pointer items-center gap-2 text-[13px] text-[#34434c] dark:text-[#c9d3d6]">

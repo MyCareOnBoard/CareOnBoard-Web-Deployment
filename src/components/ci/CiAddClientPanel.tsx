@@ -6,6 +6,8 @@ import {
   ciApi,
   apiErrorMessage,
   createOutingShifts,
+  authorizationAllows,
+  listProgramStaff,
   shiftTemplateFor,
   type CiRosterSuggestion,
   type CiSession,
@@ -25,6 +27,7 @@ export function CiAddClientPanel({ open, onOpenChange, session, agencyId, onAdde
   const { toast } = useToast();
   const [suggestions, setSuggestions] = useState<CiRosterSuggestion[] | null>(null);
   const [loadError, setLoadError] = useState("");
+  const [lead, setLead] = useState<{ id?: string; uid?: string; userId?: string }>({});
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -38,22 +41,30 @@ export function CiAddClientPanel({ open, onOpenChange, session, agencyId, onAdde
     setSuggestions(null);
     setLoadError("");
     const controller = new AbortController();
-    ciApi.rosterSuggestions({ date: session.date, program: session.program, locationId: session.location?.id }, controller.signal)
-      .then(setSuggestions)
+    // The lead's record too: authorizations may name them by user id rather than employee id.
+    Promise.all([
+      ciApi.rosterSuggestions({ date: session.date, program: session.program, locationId: session.location?.id }, controller.signal),
+      listProgramStaff(agencyId, controller.signal),
+    ])
+      .then(([list, staff]) => {
+        setLead(staff.find((e) => e.id === session.leadEmployeeId) || { id: session.leadEmployeeId });
+        setSuggestions(list);
+      })
       .catch((error) => { if (!controller.signal.aborted) setLoadError(apiErrorMessage(error, "Clients could not be loaded.")); });
     return () => controller.abort();
-  }, [open, session.date, session.program, session.location?.id]);
+  }, [open, agencyId, session.date, session.program, session.location?.id, session.leadEmployeeId]);
 
   const onRoster = useMemo(() => new Set(session.roster.map((r) => r.clientId)), [session.roster]);
   // On the roster but the shift was never created (an earlier add partly failed): offer a retry.
   const needsShift = useMemo(() => new Set(session.roster.filter((r) => !r.shiftId).map((r) => r.clientId)), [session.roster]);
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (suggestions || [])
-      .filter((s) => !onRoster.has(s.clientId) || needsShift.has(s.clientId))
-      .filter((s) => !q || s.clientName.toLowerCase().includes(q) || s.clientRef.toLowerCase().includes(q))
-      .sort((a, b) => Number(!!b.regularAtLocation) - Number(!!a.regularAtLocation) || a.clientName.localeCompare(b.clientName));
-  }, [suggestions, onRoster, needsShift, query]);
+  const addable = (suggestions || []).filter((s) => !onRoster.has(s.clientId) || needsShift.has(s.clientId));
+  // Their shift would go to the outing's lead, so only clients who allow the lead are offered.
+  const allowed = addable.filter((s) => authorizationAllows(s, lead));
+  const hidden = addable.length - allowed.length;
+  const q = query.trim().toLowerCase();
+  const visible = allowed
+    .filter((s) => !q || s.clientName.toLowerCase().includes(q) || s.clientRef.toLowerCase().includes(q))
+    .sort((a, b) => Number(!!b.regularAtLocation) - Number(!!a.regularAtLocation) || a.clientName.localeCompare(b.clientName));
   const nameOf = (id: string) => suggestions?.find((s) => s.clientId === id)?.clientName || id;
   const pickedWithoutGoals = [...picked].filter((id) => suggestions?.find((s) => s.clientId === id)?.goalsApproved === false);
 
@@ -126,10 +137,11 @@ export function CiAddClientPanel({ open, onOpenChange, session, agencyId, onAdde
           </div>
         )}
         {pickedWithoutGoals.length > 0 && <Hint>{pickedWithoutGoals.length === 1 ? "1 client has" : `${pickedWithoutGoals.length} clients have`} no approved goals yet. Staff can't link log rows to goals until they're approved.</Hint>}
+        {hidden > 0 && <Hint>{hidden === 1 ? "1 client is" : `${hidden} clients are`} not listed because their authorization doesn't include this outing's lead.</Hint>}
         {!suggestions && !loadError ? (
           <p className="text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">Loading clients…</p>
         ) : visible.length === 0 && !loadError ? (
-          <p className="text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">{query ? "No clients match." : "Every authorized client is already on this outing."}</p>
+          <p className="text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">{query ? "No clients match." : hidden ? "No other client can be added with this lead." : "Every authorized client is already on this outing."}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-[#edf1f2] rounded-[8px] border border-[#e3e8ea] dark:divide-white/10 dark:border-white/10">
             {visible.map((s) => (

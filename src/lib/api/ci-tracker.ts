@@ -268,6 +268,8 @@ export interface CiRosterSuggestion {
   /** The client's own SDR row for the program: the shift bills under this code. */
   serviceCode: string;
   serviceName?: string | null;
+  /** DSPs the client's authorization allows, one list per restricted day; empty or absent means any. */
+  assignedDspLists?: string[][];
   /** null for programs without a goals document. */
   goalsApproved: boolean | null;
   regularAtLocation?: boolean;
@@ -352,7 +354,7 @@ export const ciApi = {
   markShiftAttendance: async (shiftId: string, mark: { attendance: "absent" | "scheduled"; absenceReasonCode?: CiAbsenceReason | null; absenceReason?: string | null }) =>
     unwrap<{ shiftId: string; attendanceOutcome: string | null; absenceReason: string | null; absenceReasonCode: CiAbsenceReason | null }>(await axiosClient.put(`${BASE}/attendance/shifts/${encodeURIComponent(shiftId)}`, mark)),
 
-  rosterSuggestions: async (params: { date: string; program: CiProgram; locationId?: string }, signal?: AbortSignal) =>
+  rosterSuggestions: async (params: { date: string; dates?: string; program: CiProgram; locationId?: string }, signal?: AbortSignal) =>
     unwrap<CiRosterSuggestion[]>(await axiosClient.get(`${BASE}/roster-suggestions`, { params, signal })),
   clientGoals: async (clientId: string, program: CiProgram = "ci", signal?: AbortSignal) =>
     unwrap<CiClientGoals>(await axiosClient.get(`${BASE}/clients/${encodeURIComponent(clientId)}/goals`, { params: { program }, signal })),
@@ -547,4 +549,13 @@ export async function ensureProgramGoalsDocuments(
     return true;
   }));
   return results.filter((r) => r.status === "fulfilled" && r.value).length;
+}
+
+/** Whether the client's authorization lets this staff member work every day asked about. */
+export function authorizationAllows(
+  suggestion: Pick<CiRosterSuggestion, "assignedDspLists"> | undefined,
+  staff: { id?: string; uid?: string; userId?: string },
+): boolean {
+  const ids = [staff.id, staff.uid, staff.userId].filter(Boolean);
+  return (suggestion?.assignedDspLists ?? []).every((list) => list.some((id) => ids.includes(id)));
 }
