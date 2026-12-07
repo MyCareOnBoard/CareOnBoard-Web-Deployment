@@ -18,7 +18,8 @@ import type {SaveState} from '../useSingleRowNote';
 const SERVICE_NAMES: Record<string, string> = {
     'hha-personal-care': 'Personal care',
     'hha-service-log': 'Home health aide',
-    'community-based': 'Individual supports',
+    'community-based': 'Community based supports',
+    'individual-supports': 'Individual supports',
     'community-inclusion': 'Community inclusion',
     'day-habilitation': 'Day habilitation',
     'prevocational-training': 'Prevocational training',

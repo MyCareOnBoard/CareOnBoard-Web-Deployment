@@ -56,6 +56,7 @@ export interface SubmittedNoteDetails {
   activityLogId?: string;
   id: string;
   activityType: string;
+  shiftId?: string | null;
   description: string;
   metadata: Record<string, any>;
   notes: SubmittedNoteDetail[];

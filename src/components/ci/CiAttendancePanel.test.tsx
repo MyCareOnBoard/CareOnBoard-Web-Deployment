@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   saveAttendance: vi.fn(),
   weeklyStatus: vi.fn(),
   getSession: vi.fn(),
+  getSettings: vi.fn(),
 }));
 vi.mock("@/lib/api/ci-tracker", async () => ({
   ...(await vi.importActual<typeof import("@/lib/api/ci-tracker")>("@/lib/api/ci-tracker")),
@@ -28,6 +29,7 @@ const session = {
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
   api.listSessions.mockResolvedValue([session]);
+  api.getSettings.mockResolvedValue({ allowGroupRespite: false });
   api.saveAttendance.mockImplementation(async (_id: string, marks: unknown[]) => ({ ...session, marks }));
   api.weeklyStatus.mockResolvedValue({
     weekStart: "2026-11-23", weekEnd: "2026-11-29", dueAt: null,
@@ -41,19 +43,21 @@ describe("CiAttendancePanel", () => {
   it("takes attendance by client reference, with did-not-attend and save", async () => {
     render(<MemoryRouter><CiAttendancePanel program="ci" date="2026-11-23" view="attendance" onClose={vi.fn()} /></MemoryRouter>);
     expect(await screen.findByText("Client ABC123")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Clock in all" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Clock out all" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in all" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out all" })).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Did not attend" })[1]);
-    fireEvent.change(screen.getByLabelText("Why didn't Client DEF456 attend?"), { target: { value: "Sick" } });
+    expect(screen.getByRole("button", { name: "Mark did not attend" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Illness" }));
+    fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value: "Sick" } });
     fireEvent.click(screen.getByRole("button", { name: "Mark did not attend" }));
     fireEvent.click(screen.getByRole("button", { name: "Mark all present" }));
     fireEvent.click(screen.getByRole("button", { name: "Save attendance" }));
 
     await waitFor(() => expect(api.saveAttendance).toHaveBeenCalledTimes(1));
-    const marks = api.saveAttendance.mock.calls[0][1] as Array<{ clientId: string; attendance: string; absenceReason: string | null }>;
+    const marks = api.saveAttendance.mock.calls[0][1] as Array<{ clientId: string; attendance: string; absenceReason: string | null; absenceReasonCode?: string | null }>;
     expect(marks.find((m) => m.clientId === "c1")?.attendance).toBe("attended");
-    expect(marks.find((m) => m.clientId === "c2")).toMatchObject({ attendance: "absent", absenceReason: "Sick" });
+    expect(marks.find((m) => m.clientId === "c2")).toMatchObject({ attendance: "absent", absenceReason: "Sick", absenceReasonCode: "illness" });
   });
 
   it("adds guests who aren't clients and sends them with the save", async () => {

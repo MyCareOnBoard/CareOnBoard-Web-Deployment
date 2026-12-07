@@ -20,8 +20,7 @@ import {useNoteVisit} from '../useNoteVisit';
 import type {SaveState, SubmitResult} from '../useSingleRowNote';
 import {APP_TIME_ZONE} from '@/lib/shift-time';
 
-const TITLE = noteListLabel('community-based');
-const NOTE_TYPE = 'community-based';
+type NoteType = 'community-based' | 'individual-supports';
 
 type Entry = {
     id: string;
@@ -30,6 +29,8 @@ type Entry = {
     endTime: string;
     activity: string;
     description: string;
+    /** Individual supports only: the ISP outcome this entry served. */
+    ispOutcome: string;
     originalStartDate?: string;
     originalEndDate?: string;
     dateTimeEdited?: boolean;
@@ -50,19 +51,22 @@ const span = (entry: Entry) => {
     if (start == null || end == null) return null;
     return end > start ? end - start : end < start ? end + 1440 - start : 0;
 };
-const blank = (date: Date | undefined): Entry => ({id: '', date, startTime: '', endTime: '', activity: '', description: ''});
+const blank = (date: Date | undefined, ispOutcome = ''): Entry => ({id: '', date, startTime: '', endTime: '', activity: '', description: '', ispOutcome});
 const dayKey = (date: Date | undefined) => date ? format(date, 'yyyy-MM-dd') : '';
 const entryLabel = (entry: Entry) => [entry.date ? format(entry.date, 'EEE d MMM') : '', entry.startTime && entry.endTime ? `${entry.startTime}–${entry.endTime}` : ''].filter(Boolean).join(' · ');
 const units = (minutes: number) => Math.round(minutes / 15);
 const hm = (minutes: number) => `${Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)} h ` : ''}${minutes % 60} min`;
 
-export default function CommunityBasedPage() {
+export default function CommunityBasedPage({noteType = 'community-based'}: {noteType?: NoteType}) {
     const id = new URLSearchParams(useLocation().search).get('id');
     if (!id) return <NoteUnavailable message="No note selected."/>;
-    return <CommunityBasedForm key={id} activityLogId={id}/>;
+    return <CommunityBasedForm key={id} activityLogId={id} noteType={noteType}/>;
 }
 
-function CommunityBasedForm({activityLogId}: {activityLogId: string}) {
+function CommunityBasedForm({activityLogId, noteType}: {activityLogId: string; noteType: NoteType}) {
+    const NOTE_TYPE = noteType;
+    const TITLE = noteListLabel(noteType);
+    const isIS = noteType === 'individual-supports';
     const {user} = useAuth();
     const signer = user?.fullName ?? '';
     const visitData = useNoteVisit(activityLogId, user?.agency?.name ?? '');
@@ -98,9 +102,10 @@ function CommunityBasedForm({activityLogId}: {activityLogId: string}) {
             const start = noteTimedFields(note.startDate, zone);
             const end = noteTimedFields(note.endDate, zone);
             return {id: note.id, date: start.date, startTime: start.time, endTime: end.time, originalStartDate: note.startDate, originalEndDate: note.endDate,
-                activity: note.metadata?.activity ?? '', description: note.metadata?.description ?? ''};
+                activity: note.metadata?.activity ?? '', description: note.metadata?.description ?? '',
+                ispOutcome: note.metadata?.ispOutcome ?? (activityLog.metadata?.ISPOutcome ?? '')};
         });
-        const list = rows.length ? rows : [blank(noteServiceDate(activityLog.serviceDate ?? undefined))];
+        const list = rows.length ? rows : [blank(noteServiceDate(activityLog.serviceDate ?? undefined), activityLog.metadata?.ISPOutcome ?? '')];
         entriesRef.current = list;
         setEntries(list);
         if (!rows.length) setEditing(0);
@@ -130,7 +135,7 @@ function CommunityBasedForm({activityLogId}: {activityLogId: string}) {
                     id: current.id,
                     startDate: !current.dateTimeEdited && current.originalStartDate ? current.originalStartDate : `${format(current.date, 'yyyy-MM-dd')}T${current.startTime}`,
                     endDate: !current.dateTimeEdited && current.originalEndDate ? current.originalEndDate : `${noteEndDate(current.date, current.startTime, current.endTime, activityLog?.serviceDates)}T${current.endTime}`,
-                    metadata: {activity: current.activity, description: current.description},
+                    metadata: {activity: current.activity, description: current.description, ...(isIS ? {ispOutcome: current.ispOutcome} : {})},
                 }}).unwrap();
                 failedSaves.current.delete(key);
                 setSaveState('saved');
@@ -226,7 +231,7 @@ function CommunityBasedForm({activityLogId}: {activityLogId: string}) {
         return list;
     }), [entries, shiftStart, shiftEnd, activityLog?.serviceDates]);
 
-    const complete = (entry: Entry) => Boolean(entry.date && entry.startTime && entry.endTime && entry.activity.trim() && entry.description.trim());
+    const complete = (entry: Entry) => Boolean(entry.date && entry.startTime && entry.endTime && entry.activity.trim() && entry.description.trim() && (!isIS || entry.ispOutcome.trim()));
     const filled = useMemo(() => entries.filter(entry => entry.startTime || entry.endTime || entry.activity.trim() || entry.description.trim()), [entries]);
     const logged = filled.reduce((total, entry) => total + (span(entry) ?? 0), 0);
 
@@ -236,16 +241,16 @@ function CommunityBasedForm({activityLogId}: {activityLogId: string}) {
         if (!filled.length) list.push({id: 'entries', text: 'Add at least one activity entry', target: 'entries'});
         filled.forEach(entry => {
             const index = entries.indexOf(entry);
-            if (!complete(entry)) list.push({id: `entry-${index}`, text: `Finish entry ${index + 1}: date, times, activity and how it helped`, target: 'entries'});
+            if (!complete(entry)) list.push({id: `entry-${index}`, text: `Finish entry ${index + 1}: date, times, activity${isIS ? ', ISP outcome' : ''} and how it helped`, target: 'entries'});
             if (problems[index]?.length) list.push({id: `time-${index}`, text: `Entry ${index + 1}: ${problems[index][0]}`, target: 'entries'});
         });
         if (!confirmed) list.push({id: 'sign-off', text: 'Tick the sign-off confirmation', target: 'sign-off'});
         return list;
-    }, [strategies.length, filled, entries, problems, confirmed]);
+    }, [strategies.length, filled, entries, problems, confirmed, isIS]);
 
     const addEntry = () => {
         if (busy) return;
-        entriesRef.current = [...entriesRef.current, blank(serviceDay)];
+        entriesRef.current = [...entriesRef.current, blank(serviceDay, activityLog?.metadata?.ISPOutcome ?? '')];
         setEntries(entriesRef.current);
         setEditing(entriesRef.current.length - 1);
     };
@@ -280,6 +285,7 @@ function CommunityBasedForm({activityLogId}: {activityLogId: string}) {
                 </span>
             </div>
             <p className="mt-1.5 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">{entry.activity || 'No activity yet'}</p>
+            {isIS && entry.ispOutcome ? <p className="mt-0.5 text-[12px] text-[#00494a] dark:text-[#7fe0e2]">ISP outcome: {entry.ispOutcome}</p> : null}
             {entry.description ? <p className="mt-0.5 whitespace-pre-wrap text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">{entry.description}</p> : null}
             {problems[index]?.map(problem => <p key={problem} className="mt-1.5 text-[12px] text-[#b3261e] dark:text-[#f3a08c]">{problem}</p>)}
         </li>;
@@ -310,6 +316,9 @@ function CommunityBasedForm({activityLogId}: {activityLogId: string}) {
         <label className="mt-3 block text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]" data-note-field="activity">Individualized activity
             <input aria-label="Individualized activity" value={entry.activity} disabled={disabled} maxLength={300} placeholder="What did you do? e.g. “Put groceries away”" onChange={event => updateEntry(index, 'activity', event.target.value)} className={cn(INPUT, 'mt-1')}/>
         </label>
+        {isIS ? <label className="mt-3 block text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]" data-note-field="ispOutcome">ISP outcome this activity served
+            <input aria-label="ISP outcome this activity served" value={entry.ispOutcome} disabled={disabled} maxLength={500} placeholder="The outcome from the client's ISP" onChange={event => updateEntry(index, 'ispOutcome', event.target.value)} className={cn(INPUT, 'mt-1')}/>
+        </label> : null}
         <label className="mt-3 block text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]" data-note-field="description">How the activity helped the outcome
             <textarea aria-label="How the activity helped the outcome" value={entry.description} disabled={disabled} rows={3} maxLength={2000} placeholder="Tell us about the activity and how it helped the client work toward their ISP outcome."
                 onChange={event => updateEntry(index, 'description', event.target.value)} className={cn(INPUT, 'mt-1 h-auto py-2.5 leading-relaxed')}/>
@@ -338,7 +347,7 @@ function CommunityBasedForm({activityLogId}: {activityLogId: string}) {
         print={() => [
             {title: 'ISP outcome', lines: [activityLog?.metadata?.ISPOutcome || '—']},
             {title: 'Service strategies', lines: strategyLabels.length ? strategyLabels : ['—']},
-            ...filled.map((entry, index) => ({title: `Entry ${index + 1}: ${entryLabel(entry)}`, lines: [`${entry.activity}. ${entry.description}`]})),
+            ...filled.map((entry, index) => ({title: `Entry ${index + 1}: ${entryLabel(entry)}`, lines: [`${entry.activity}. ${entry.description}`, ...(isIS && entry.ispOutcome ? [`ISP outcome: ${entry.ispOutcome}`] : [])]})),
         ]}>
         {({attempted, comments}) => locked ? <>
             {plan(comments)}

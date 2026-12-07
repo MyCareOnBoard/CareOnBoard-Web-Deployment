@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, MapPin, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, Navigation, Users } from "lucide-react";
 import { Link } from "react-router";
 import { useToast } from "@/hooks/use-toast";
 import { clockIn, clockOut } from "@/lib/api/shifts";
@@ -14,11 +14,16 @@ import {
   nowClock,
   todayCivil,
   ATTENDANCE_LABELS,
+  ABSENCE_REASONS,
+  absenceReasonLabel,
+  groupPrograms,
   MAX_GUESTS,
   newGuestId,
   CI_PROGRAMS,
+  type CiAbsenceReason,
   type CiAttendanceMark,
   type CiProgram,
+  type CiSettings,
   type CiRosterEntry,
   type CiGuest,
   type CiSession,
@@ -26,6 +31,7 @@ import {
 } from "@/lib/api/ci-tracker";
 import { CiWeekList } from "@/components/ci/CiWeeklyLogGrid";
 import type { CareView } from "@/components/ci/carePanel";
+import { useTripPanel } from "@/components/movements/tripPanel";
 
 const BUTTON = "inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#e3e8ea] bg-white px-3 text-[13px] font-semibold text-[#10141a] hover:bg-[#f3f5f6] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-transparent dark:text-[#f4f6f7] dark:hover:bg-white/5";
 const PRIMARY = "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#003839] px-4 text-[14px] font-semibold text-white hover:bg-[#00494a] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#00a3a7] dark:text-[#06292a]";
@@ -50,8 +56,23 @@ function position(): Promise<{ latitude: number; longitude: number }> {
  * take attendance for an outing (clock the group in or out, did not attend) and see how
  * this week's logs stand. Clients appear only by their short reference.
  */
-export function CiAttendancePanel({ program, date, view, onClose }: { program: CiProgram | null; date: string | null; view: CareView; onClose: () => void }) {
+export function CiAttendancePanel({ program, date, view, onClose, onSwitchProgram }: {
+  program: CiProgram | null;
+  date: string | null;
+  view: CareView;
+  onClose: () => void;
+  /** Switch the panel to another program's sheet. */
+  onSwitchProgram?: (program: CiProgram) => void;
+}) {
   const [busy, setBusy] = useState(false);
+  const [settings, setSettings] = useState<CiSettings | null>(null);
+  useEffect(() => {
+    if (!program) return;
+    const controller = new AbortController();
+    ciApi.getSettings().then(setSettings).catch(() => undefined);
+    return () => controller.abort();
+  }, [program]);
+  const programs = groupPrograms(settings);
   const [dirty, setDirty] = useState(false);
   const [footer, setFooter] = useState<ReactNode>(null);
   const label = program ? CI_PROGRAMS[program].label : "";
@@ -63,6 +84,18 @@ export function CiAttendancePanel({ program, date, view, onClose }: { program: C
   return (
     <SidePanel open={program !== null} onOpenChange={(open) => { if (!open) requestClose(); }} busy={busy}
       title={label} description="Clients are shown by reference number only." footer={footer}>
+      {program && onSwitchProgram && programs.length > 1 && (
+        <div role="tablist" aria-label="Program" className="mx-5 mb-3 flex shrink-0 flex-wrap gap-1.5">
+          {programs.map((p) => (
+            <button key={p} type="button" role="tab" aria-selected={p === program} disabled={dirty || busy}
+              title={dirty ? "Save or undo this attendance first" : undefined}
+              onClick={() => onSwitchProgram(p)}
+              className={`cursor-pointer rounded-full border px-3 py-1 text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-60 ${p === program ? "border-[#003839] bg-[#003839] text-white" : "border-[#e3e8ea] text-[#10141a] dark:border-white/10 dark:text-[#f4f6f7]"}`}>
+              {CI_PROGRAMS[p].label}
+            </button>
+          ))}
+        </div>
+      )}
       {program && <PanelTabs key={`${program}:${date ?? ""}:${view}`} program={program} initialDate={date ?? todayCivil()} initialView={view} onBusy={setBusy} onDirty={setDirty} onFooter={setFooter} />}
     </SidePanel>
   );
@@ -76,8 +109,9 @@ function PanelTabs({ program, initialDate, initialView, onBusy, onDirty, onFoote
   onDirty: (dirty: boolean) => void;
   onFooter: (node: ReactNode) => void;
 }) {
-  const [tab, setTab] = useState<CareView>(initialView);
-  const tabs: { value: CareView; label: string }[] = [{ value: "attendance", label: "Attendance" }, { value: "week", label: "This week's logs" }];
+  const weekly = CI_PROGRAMS[program].weeklyLog;
+  const [tab, setTab] = useState<CareView>(weekly ? initialView : "attendance");
+  const tabs: { value: CareView; label: string }[] = weekly ? [{ value: "attendance", label: "Attendance" }, { value: "week", label: "This week's logs" }] : [{ value: "attendance", label: "Attendance" }];
   return (
     <>
       <div role="tablist" aria-label="View" className="mx-5 mb-4 flex shrink-0 gap-1 rounded-[10px] bg-[#f0f4f5] p-1 dark:bg-white/5">
@@ -144,8 +178,10 @@ function AttendanceBody({ program, initialDate, onBusy, onDirty, onFooter }: {
   const [guestName, setGuestName] = useState("");
   const [absentFor, setAbsentFor] = useState<string | null>(null);
   const [absentReason, setAbsentReason] = useState("");
+  const [absentCode, setAbsentCode] = useState<CiAbsenceReason | "">("");
   const [saving, setSaving] = useState(false);
   const [clocking, setClocking] = useState(false);
+  const trip = useTripPanel();
   const [error, setError] = useState("");
   const label = CI_PROGRAMS[program].label;
 
@@ -184,6 +220,7 @@ function AttendanceBody({ program, initialDate, onBusy, onDirty, onFooter }: {
     signIn: mark?.signIn !== undefined ? mark.signIn : entry.signIn,
     signOut: mark?.signOut !== undefined ? mark.signOut : entry.signOut,
     absenceReason: mark?.absenceReason !== undefined ? mark.absenceReason : entry.absenceReason,
+    absenceReasonCode: mark?.absenceReasonCode !== undefined ? mark.absenceReasonCode : entry.absenceReasonCode ?? null,
   });
   const edit = (entry: CiRosterEntry, patch: Partial<CiAttendanceMark>) =>
     setDraft((prev) => {
@@ -224,30 +261,42 @@ function AttendanceBody({ program, initialDate, onBusy, onDirty, onFooter }: {
     }
   }
 
+  /**
+   * Sign the group in or out on each client's own shift: EVV clock in/out with this
+   * device's location, or (EVV-exempt services) a client sign-in/out with no location.
+   * The shift keeps the times, so billing and payroll read the same values.
+   */
   async function clockAll(direction: "in" | "out") {
     if (!session) return;
-    const targets = session.roster.filter((r) => r.shiftId && r.attendance !== "absent");
-    if (!targets.length) return;
+    const targets = session.roster.filter((r) => r.shiftId && r.attendance !== "absent"
+      && (direction === "in" ? !r.shift?.clockedInAt : !!r.shift?.clockedInAt && !r.shift?.clockedOutAt));
+    if (!targets.length) {
+      toast({ title: direction === "in" ? "Everyone is already signed in" : "No one is signed in to sign out" });
+      return;
+    }
     setClocking(true);
     try {
-      const coords = await position();
+      const needsLocation = targets.some((r) => r.shift?.signInMethod !== "attendance");
+      const coords = needsLocation ? await position() : null;
       const failed: string[] = [];
       for (const entry of targets) {
+        const attendanceOnly = entry.shift?.signInMethod === "attendance";
         try {
-          await (direction === "in" ? clockIn : clockOut)(entry.shiftId!, coords);
+          await (direction === "in" ? clockIn : clockOut)(entry.shiftId!, attendanceOnly ? { attendance: true } : coords!);
         } catch (err) {
           failed.push(`${entry.clientRef}: ${apiErrorMessage(err, "failed")}`);
         }
       }
+      const verb = direction === "in" ? "Signed in" : "Signed out";
       if (failed.length) {
-        toast({ title: `Clocked ${direction} ${targets.length - failed.length} of ${targets.length}`, description: failed.join("; "), variant: "destructive" });
+        toast({ title: `${verb} ${targets.length - failed.length} of ${targets.length}`, description: failed.join("; "), variant: "destructive" });
       } else {
-        toast({ title: `Clocked ${direction} for ${targets.length} client${targets.length === 1 ? "" : "s"}` });
+        toast({ title: `${verb} ${targets.length} client${targets.length === 1 ? "" : "s"}` });
       }
       const fresh = await ciApi.getSession(session.id).catch(() => null);
       if (fresh) setSessions((prev) => prev?.map((s) => (s.id === fresh.id ? fresh : s)) ?? prev);
     } catch (err) {
-      toast({ title: `Couldn't clock ${direction}`, description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
+      toast({ title: `Couldn't sign ${direction}`, description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
     } finally {
       setClocking(false);
     }
@@ -255,10 +304,11 @@ function AttendanceBody({ program, initialDate, onBusy, onDirty, onFooter }: {
 
   function confirmAbsent() {
     const entry = session?.roster.find((r) => r.clientId === absentFor);
-    if (!entry || !absentReason.trim()) return;
-    edit(entry, { attendance: "absent", absenceReason: absentReason.trim(), signIn: null, signOut: null });
+    if (!entry || !absentCode || (absentCode === "other" && !absentReason.trim())) return;
+    edit(entry, { attendance: "absent", absenceReasonCode: absentCode, absenceReason: absentReason.trim() || null, signIn: null, signOut: null });
     setAbsentFor(null);
     setAbsentReason("");
+    setAbsentCode("");
   }
 
   // The footer lives in the panel shell; keep it in step with this body's state.
@@ -308,10 +358,12 @@ function AttendanceBody({ program, initialDate, onBusy, onDirty, onFooter }: {
             {session.notes && <p className="mt-1 text-[13px] text-[#2a3138] dark:text-[#c9d1d4]">{session.notes}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={BUTTON} disabled={clocking} onClick={() => void clockAll("in")}>Clock in all</button>
-            <button type="button" className={BUTTON} disabled={clocking} onClick={() => void clockAll("out")}>Clock out all</button>
+            <button type="button" className={BUTTON} disabled={clocking} onClick={() => void clockAll("in")}>Sign in all</button>
+            <button type="button" className={BUTTON} disabled={clocking} onClick={() => void clockAll("out")}>Sign out all</button>
             <button type="button" className={BUTTON} onClick={markAllPresent}>Mark all present</button>
+            <button type="button" className={BUTTON} onClick={trip.open}><Navigation aria-hidden="true" className="h-4 w-4" />Start trip</button>
           </div>
+          <p className={SUB}>Signing in records the time on each client's shift: an EVV clock in, or a client sign-in for EVV-exempt services.</p>
 
           <ul aria-label="Attendees" className="flex flex-col gap-3">
             {session.roster.map((entry) => {
@@ -324,8 +376,14 @@ function AttendanceBody({ program, initialDate, onBusy, onDirty, onFooter }: {
                     <p className="text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Client {entry.clientRef}</p>
                     <span className={SUB}>{ATTENDANCE_LABELS[cur.attendance]}{mark ? " (not saved)" : ""}</span>
                   </div>
+                  {entry.shift?.clockedInAt && !absent && (
+                    <p className={`mt-1 ${SUB}`}>
+                      {entry.shift.signInMethod === "attendance" ? "Signed in" : "Clocked in"} {new Date(entry.shift.clockedInAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                      {entry.shift.clockedOutAt ? `, out ${new Date(entry.shift.clockedOutAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""} on the shift
+                    </p>
+                  )}
                   {absent ? (
-                    <p className={`mt-1 ${SUB}`}>{cur.absenceReason || "No reason given"}</p>
+                    <p className={`mt-1 ${SUB}`}>{absenceReasonLabel(cur)}</p>
                   ) : (
                     <div className="mt-2 grid grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1 text-[12px] font-medium text-[#5d6b73] dark:text-[#9aa4a8]">Sign in
@@ -338,18 +396,28 @@ function AttendanceBody({ program, initialDate, onBusy, onDirty, onFooter }: {
                   )}
                   {absentFor === entry.clientId ? (
                     <div className="mt-2 flex flex-col gap-2">
+                      <fieldset>
+                        <legend className="mb-1.5 text-[13px] font-medium text-[#10141a] dark:text-[#f4f6f7]">Why didn't Client {entry.clientRef} attend?</legend>
+                        <div className="flex flex-wrap gap-1.5">
+                          {ABSENCE_REASONS.map((r) => (
+                            <label key={r.value} className={`cursor-pointer rounded-full border px-3 py-1 text-[13px] ${absentCode === r.value ? "border-[#003839] bg-[#003839] text-white" : "border-[#e3e8ea] text-[#10141a] dark:border-white/10 dark:text-[#f4f6f7]"}`}>
+                              <input type="radio" className="sr-only" name={`absent-${entry.clientId}`} checked={absentCode === r.value} onChange={() => setAbsentCode(r.value)} />{r.label}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
                       <label className="flex flex-col gap-1 text-[13px] font-medium text-[#10141a] dark:text-[#f4f6f7]">
-                        Why didn't Client {entry.clientRef} attend?
-                        <input autoFocus value={absentReason} maxLength={300} onChange={(e) => setAbsentReason(e.target.value)} className={`${FIELD} px-3`} />
+                        {absentCode === "other" ? "Reason" : "Note (optional)"}
+                        <input value={absentReason} maxLength={300} onChange={(e) => setAbsentReason(e.target.value)} className={`${FIELD} px-3`} />
                       </label>
                       <div className="flex justify-end gap-2">
                         <button type="button" className={BUTTON} onClick={() => setAbsentFor(null)}>Cancel</button>
-                        <button type="button" className={BUTTON} disabled={!absentReason.trim()} onClick={confirmAbsent}>Mark did not attend</button>
+                        <button type="button" className={BUTTON} disabled={!absentCode || (absentCode === "other" && !absentReason.trim())} onClick={confirmAbsent}>Mark did not attend</button>
                       </div>
                     </div>
                   ) : (
                     <button type="button" className={`mt-2 cursor-pointer text-[13px] font-medium underline underline-offset-2 ${absent ? "text-[#007679] dark:text-[#7fe0e2]" : "text-[#b42318] dark:text-[#ffb4a9]"}`}
-                      onClick={() => absent ? edit(entry, { attendance: "attended", absenceReason: null }) : (setAbsentFor(entry.clientId), setAbsentReason(""))}>
+                      onClick={() => absent ? edit(entry, { attendance: "attended", absenceReason: null, absenceReasonCode: null }) : (setAbsentFor(entry.clientId), setAbsentReason(""), setAbsentCode(""))}>
                       {absent ? "Mark present" : "Did not attend"}
                     </button>
                   )}

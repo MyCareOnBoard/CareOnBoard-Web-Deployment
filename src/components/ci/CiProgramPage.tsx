@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import {
   AlertTriangle, ArrowLeft, ArrowRight, Building2, Clock, Download, FileClock, Loader2, LogIn, LogOut,
-  MapPin, Search, Settings, UserPlus, UserRound, Users, UserX,
+  Briefcase, HandHeart, Hammer, Home, MapPin, Search, Settings, UserPlus, UserRound, Users, UserX,
 } from "lucide-react";
+import { CiOneToOneSheet } from "@/components/ci/CiOneToOneSheet";
+import { AgencyTrips } from "@/components/movements/AgencyTrips";
 import { AgencyPageHeader, AgencyStatCard } from "@/components/agency/AgencyShell";
 import { CiWeeklyLogGrid } from "@/components/ci/CiWeeklyLogGrid";
 import { CiAddClientPanel } from "@/components/ci/CiAddClientPanel";
@@ -15,13 +17,18 @@ import { useEffectiveAgencyMode } from "@/hooks/useEffectiveAgencyMode";
 import { cn } from "@/lib/utils";
 import { Routes } from "@/routes/constants";
 import {
-  ATTENDANCE_LABELS, CI_PROGRAMS, addDays, apiErrorMessage, ciApi, formatCivilDate, formatClock, listProgramStaff, nowClock, rosterLabel, todayCivil,
-  type CiAttendance, type CiAttendanceMark, type CiDashboard, type CiProgram, type CiRosterEntry, type CiSession,
+  ABSENCE_REASONS, CI_PROGRAMS, CI_PROGRAM_KEYS, absenceReasonLabel, addDays, apiErrorMessage, ciApi, formatCivilDate, formatClock, listProgramStaff, nowClock, rosterLabel, todayCivil,
+  type CiAbsenceReason, type CiAttendance, type CiAttendanceMark, type CiDashboard, type CiProgram, type CiRosterEntry, type CiSession,
 } from "@/lib/api/ci-tracker";
 
 const COPY: Record<CiProgram, { title: string; description: string; picker: string; icon: typeof MapPin; history: string; noun: string }> = {
   ci: { title: "Community inclusion", description: "Group outings and community activities. Record who came and for how long.", picker: "Outing", icon: MapPin, history: Routes.agency.communityInclusionHistory, noun: "outing" },
   day: { title: "Day program", description: "Day program attendance. Record who came and for how long.", picker: "Site", icon: Building2, history: Routes.agency.dayProgramHistory, noun: "day program" },
+  prevoc: { title: "Prevocational training", description: "Prevocational training attendance, group and one-to-one.", picker: "Session", icon: Hammer, history: Routes.agency.communityInclusionHistory, noun: "session" },
+  se: { title: "Supported employment", description: "Supported employment attendance: group outings and one-to-one shifts.", picker: "Group", icon: Briefcase, history: Routes.agency.communityInclusionHistory, noun: "group session" },
+  respite: { title: "Respite", description: "Respite attendance. Times come from each client's shift.", picker: "Group", icon: Home, history: Routes.agency.communityInclusionHistory, noun: "group respite" },
+  cbs: { title: "Community based supports", description: "Community based supports shifts and who was signed in.", picker: "Session", icon: HandHeart, history: Routes.agency.communityInclusionHistory, noun: "session" },
+  is: { title: "Individual supports", description: "Individual supports shifts and who was signed in.", picker: "Session", icon: UserRound, history: Routes.agency.communityInclusionHistory, noun: "session" },
 };
 
 const NOTE_LABEL: Record<string, { label: string; tone: string }> = {
@@ -50,7 +57,7 @@ function Pill({ label, tone }: { label: string; tone: string }) {
   );
 }
 
-type Draft = Pick<CiRosterEntry, "attendance" | "signIn" | "signOut" | "absenceReason">;
+type Draft = Pick<CiRosterEntry, "attendance" | "signIn" | "signOut" | "absenceReason" | "absenceReasonCode">;
 
 const BUTTON = "inline-flex h-10 cursor-pointer items-center gap-2 rounded-[8px] border border-[#dcdfe2] bg-white px-3.5 text-sm font-medium text-[#10141a] transition-colors hover:bg-[#f4f5f6] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:bg-transparent dark:text-[#f4f6f7] dark:hover:bg-white/5";
 const PRIMARY = "inline-flex h-10 cursor-pointer items-center gap-2 rounded-[8px] bg-[#003839] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#00494a] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#00a3a7] dark:text-[#06292a]";
@@ -62,9 +69,8 @@ const TIME = "h-8 w-[104px] rounded-[7px] border border-[#dcdfe2] bg-white px-2 
  * and for how long, each client's activity log and goals, and this week's log grid.
  * Outings are scheduled in Shift management (Add schedule → Group outing).
  */
-export function CiProgramPage({ program }: { program: CiProgram }) {
+export function CiProgramPage({ program: defaultProgram }: { program: CiProgram }) {
   const mode = useEffectiveAgencyMode();
-  const copy = COPY[program];
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -73,6 +79,12 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
   const canEditSettings = user?.userType === UserType.AGENCY || user?.userType === UserType.AGENCY_STAFF;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [params, setParams] = useSearchParams();
+  // One page for every program's attendance sheet: ?program= switches it.
+  const requestedProgram = params.get("program") as CiProgram | null;
+  const program: CiProgram = requestedProgram && requestedProgram in CI_PROGRAMS ? requestedProgram : defaultProgram;
+  const copy = COPY[program];
+  const def = CI_PROGRAMS[program];
+  const movementId = params.get("movementId");
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? (params.get("date") as string) : todayCivil();
   const weekStartParam = params.get("weekStart");
   const [sessions, setSessions] = useState<CiSession[] | null>(null);
@@ -80,6 +92,7 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [absentFor, setAbsentFor] = useState<string | null>(null);
   const [absentReason, setAbsentReason] = useState("");
+  const [absentCode, setAbsentCode] = useState<CiAbsenceReason | "">("");
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   const [week, setWeek] = useState<CiDashboard | null>(null);
@@ -107,6 +120,7 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
   }, [date, program]);
 
   const loadWeek = useCallback(async () => {
+    if (!CI_PROGRAMS[program].weeklyLog) { setWeek(null); return; }
     try {
       setWeek(await ciApi.dashboard({ weekStart: weekStartParam || date, program }));
     } catch {
@@ -143,6 +157,20 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
 
   if (mode === "hha" || mode === "sc") return <Navigate to={Routes.agency.dashboard} replace />;
 
+  const setProgram = (next: CiProgram) => {
+    if (dirty && !window.confirm("Leave without saving this attendance?")) return;
+    const p = new URLSearchParams(params);
+    if (next === defaultProgram) p.delete("program"); else p.set("program", next);
+    p.delete("ciSessionId");
+    p.delete("weekStart");
+    setSessionId(null);
+    setParams(p, { replace: true });
+  };
+  const setMovement = (id: string | null) => {
+    const p = new URLSearchParams(params);
+    if (id) p.set("movementId", id); else p.delete("movementId");
+    setParams(p, { replace: true });
+  };
   const setDate = (next: string) => {
     const p = new URLSearchParams(params);
     p.set("date", next);
@@ -154,22 +182,24 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
     const base = session?.roster.find((r) => r.clientId === clientId);
     if (!base) return;
     setDrafts((prev) => {
-      const current = prev[clientId] ?? { attendance: base.attendance, signIn: base.signIn, signOut: base.signOut, absenceReason: base.absenceReason };
+      const current = prev[clientId] ?? { attendance: base.attendance, signIn: base.signIn, signOut: base.signOut, absenceReason: base.absenceReason, absenceReasonCode: base.absenceReasonCode ?? null };
       return { ...prev, [clientId]: { ...current, ...patch } };
     });
   };
-  const signIn = (e: CiRosterEntry) => edit(e.clientId, { attendance: "attended", signIn: e.signIn || nowClock(), absenceReason: null });
+  const signIn = (e: CiRosterEntry) => edit(e.clientId, { attendance: "attended", signIn: e.signIn || nowClock(), absenceReason: null, absenceReasonCode: null });
   const signOut = (e: CiRosterEntry) => edit(e.clientId, { attendance: e.attendance === "scheduled" ? "attended" : e.attendance, signOut: nowClock() });
+  const absentValid = !!absentCode && (absentCode !== "other" || !!absentReason.trim());
   const confirmAbsent = () => {
-    if (!absentFor || !absentReason.trim()) return;
-    edit(absentFor, { attendance: "absent", absenceReason: absentReason.trim(), signIn: null, signOut: null });
+    if (!absentFor || !absentValid) return;
+    edit(absentFor, { attendance: "absent", absenceReasonCode: absentCode || null, absenceReason: absentReason.trim() || null, signIn: null, signOut: null });
     setAbsentFor(null);
     setAbsentReason("");
+    setAbsentCode("");
   };
 
   const save = async () => {
     if (!session || !dirty) return;
-    const marks: CiAttendanceMark[] = Object.entries(drafts).map(([clientId, d]) => ({ clientId, attendance: d.attendance as CiAttendance, absenceReason: d.absenceReason, signIn: d.signIn, signOut: d.signOut }));
+    const marks: CiAttendanceMark[] = Object.entries(drafts).map(([clientId, d]) => ({ clientId, attendance: d.attendance as CiAttendance, absenceReason: d.absenceReason, absenceReasonCode: d.absenceReasonCode ?? null, signIn: d.signIn, signOut: d.signOut }));
     setSaving(true);
     try {
       const updated = await ciApi.saveAttendance(session.id, marks);
@@ -191,7 +221,7 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${program === "ci" ? "community-inclusion" : "day-program"}-${week.weekStart}.csv`;
+      a.download = `${program === "ci" ? "community-inclusion" : program === "day" ? "day-program" : program}-${week.weekStart}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (error) {
@@ -215,13 +245,23 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
               <button type="button" className={BUTTON} onClick={() => setSettingsOpen(true)}><Settings aria-hidden="true" className="h-4 w-4" />Settings</button>
             )}
             <button type="button" className={BUTTON} onClick={() => navigate(copy.history)}><FileClock aria-hidden="true" className="h-4 w-4" />History</button>
-            <button type="button" className={BUTTON} disabled={!session} onClick={() => setAddOpen(true)}><UserPlus aria-hidden="true" className="h-4 w-4" />Add attendee</button>
-            <button type="button" className={PRIMARY} disabled={!dirty || saving} onClick={save}>
+            {def.groupOuting && <button type="button" className={BUTTON} disabled={!session} onClick={() => setAddOpen(true)}><UserPlus aria-hidden="true" className="h-4 w-4" />Add attendee</button>}
+            {def.groupOuting && <button type="button" className={PRIMARY} disabled={!dirty || saving} onClick={save}>
               {saving && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}Save attendance
-            </button>
+            </button>}
           </>
         }
       />
+
+      <div role="tablist" aria-label="Program" className="flex flex-wrap gap-2">
+        {CI_PROGRAM_KEYS.map((key) => (
+          <button key={key} type="button" role="tab" aria-selected={key === program} onClick={() => setProgram(key)}
+            className={cn("cursor-pointer rounded-full border px-3.5 py-1.5 text-[13px] font-medium",
+              key === program ? "border-[#003839] bg-[#003839] text-white dark:border-[#00a3a7] dark:bg-[#00a3a7] dark:text-[#06292a]" : "border-[#dcdfe2] text-[#10141a] hover:bg-[#f4f5f6] dark:border-white/15 dark:text-[#f4f6f7]")}>
+            {CI_PROGRAMS[key].label}
+          </button>
+        ))}
+      </div>
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" aria-label="Previous day" className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-[#dcdfe2] hover:bg-[#f4f5f6] dark:border-white/15" onClick={() => setDate(addDays(date, -1))}><ArrowLeft aria-hidden="true" className="h-4 w-4" /></button>
@@ -251,6 +291,8 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
 
       {loadError && <p role="alert" className="rounded-[10px] bg-[#fde8e6] px-4 py-3 text-sm text-[#b42318]">{loadError}</p>}
 
+      {def.groupOuting && (
+        <>
       {session ? (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[12px] border border-[#cfe6e6] bg-[#f2f9f9] px-4 py-3 text-sm text-[#10141a] dark:border-[#1f4d4e] dark:bg-[#0f2a2b] dark:text-[#e6eef0]">
           <span className="flex items-center gap-1.5 font-medium"><MapPin aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />{session.location?.name || "No location"}{session.location?.address?.address ? ` · ${session.location.address.address}` : ""}</span>
@@ -315,7 +357,7 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
                         </span>
                       </span>
                     </th>
-                    <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{CI_PROGRAMS[program].label}</td>
+                    <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{e.serviceCode || def.label}{e.shift?.signInMethod === "attendance" ? <span className="block text-xs text-[#5b636b]">EVV exempt: client sign-in</span> : null}</td>
                     <td className="px-3 py-2.5">
                       {absent ? "—" : e.signIn ? (
                         <input type="time" aria-label={`Sign in time for ${rosterLabel(e)}`} value={e.signIn} onChange={(ev) => edit(e.clientId, { signIn: ev.target.value, attendance: present ? e.attendance : "attended" })} className={TIME} />
@@ -332,7 +374,7 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
                     </td>
                     <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{leadName}</td>
                     <td className="px-3 py-2.5">
-                      {absent ? <Pill label="Did not attend" tone="neutral" /> :
+                      {absent ? <span title={absenceReasonLabel(e)}><Pill label="Did not attend" tone="neutral" /></span> :
                         e.signOut ? <Pill label="Signed out" tone="green" /> :
                         present ? <Pill label={e.attendance === "late" ? "Arrived late" : "On site"} tone="neutral" /> :
                         <Pill label="Not arrived" tone="amber" />}
@@ -357,12 +399,12 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
                     </td>
                     <td className="px-3 py-2.5 text-right">
                       {!absent && !present && (
-                        <button type="button" className="cursor-pointer text-xs font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]" onClick={() => { setAbsentFor(e.clientId); setAbsentReason(""); }}>
+                        <button type="button" className="cursor-pointer text-xs font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]" onClick={() => { setAbsentFor(e.clientId); setAbsentReason(""); setAbsentCode(""); }}>
                           Did not attend
                         </button>
                       )}
                       {absent && (
-                        <button type="button" className="cursor-pointer text-xs font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]" onClick={() => edit(e.clientId, { attendance: "scheduled", absenceReason: null })}>
+                        <button type="button" className="cursor-pointer text-xs font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]" onClick={() => edit(e.clientId, { attendance: "scheduled", absenceReason: null, absenceReasonCode: null })}>
                           Undo
                         </button>
                       )}
@@ -374,25 +416,42 @@ export function CiProgramPage({ program }: { program: CiProgram }) {
           </table>
         </div>
         <p className="border-t border-[#f0f1f3] px-4 py-2.5 text-xs text-[#5b636b] dark:border-white/5 dark:text-[#9aa4a8]">
-          Changes stay a draft until you press Save attendance. Saving marks each client's shift Attended or Did not attend, and an attended client's activity log is then due by the end of the week.
+          Changes stay a draft until you press Save attendance. Saving marks each client's shift Attended or Did not attend{def.weeklyLog ? ", and an attended client's activity log is then due by the end of the week" : ""}.
         </p>
       </div>
 
       {absentFor && (
-        <div role="dialog" aria-modal="false" aria-label="Did not attend" className="flex flex-wrap items-end gap-3 rounded-[12px] border border-[#e4e7ea] bg-white p-4 dark:border-white/10 dark:bg-[#1b232b]">
-          <label className="flex min-w-[260px] flex-1 flex-col gap-1 text-sm">
-            <span className="font-medium"><UserX aria-hidden="true" className="mr-1 inline h-4 w-4" />Why didn't {rosterLabel(session?.roster.find((r) => r.clientId === absentFor) ?? { clientRef: "this client" })} attend?</span>
-            <input autoFocus value={absentReason} maxLength={300} onChange={(e) => setAbsentReason(e.target.value)} onKeyDown={(e) => e.key === "Enter" && confirmAbsent()} placeholder="For example: sick, family trip" className="h-10 rounded-[8px] border border-[#dcdfe2] px-3 dark:border-white/15 dark:bg-[#141b21]" />
-          </label>
+        <div role="group" aria-label="Did not attend" className="flex flex-wrap items-end gap-3 rounded-[12px] border border-[#e4e7ea] bg-white p-4 dark:border-white/10 dark:bg-[#1b232b]">
+          <fieldset className="flex min-w-[260px] flex-1 flex-col gap-2 text-sm">
+            <legend className="mb-1 font-medium"><UserX aria-hidden="true" className="mr-1 inline h-4 w-4" />Why didn't {rosterLabel(session?.roster.find((r) => r.clientId === absentFor) ?? { clientRef: "this client" })} attend?</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {ABSENCE_REASONS.map((o) => (
+                <label key={o.value} className={cn("cursor-pointer rounded-full border px-3 py-1 text-[13px]", absentCode === o.value ? "border-[#003839] bg-[#003839] text-white" : "border-[#dcdfe2] dark:border-white/15")}>
+                  <input type="radio" name="outing-absent" className="sr-only" checked={absentCode === o.value} onChange={() => setAbsentCode(o.value)} />{o.label}
+                </label>
+              ))}
+            </div>
+            <input value={absentReason} maxLength={300} onChange={(e) => setAbsentReason(e.target.value)} onKeyDown={(e) => e.key === "Enter" && confirmAbsent()} aria-label="Reason" placeholder={absentCode === "other" ? "Reason" : "Note (optional)"} className="h-10 rounded-[8px] border border-[#dcdfe2] px-3 dark:border-white/15 dark:bg-[#141b21]" />
+          </fieldset>
           <button type="button" className={BUTTON} onClick={() => setAbsentFor(null)}>Cancel</button>
-          <button type="button" className={PRIMARY} disabled={!absentReason.trim()} onClick={confirmAbsent}>Mark did not attend</button>
+          <button type="button" className={PRIMARY} disabled={!absentValid} onClick={confirmAbsent}>Mark did not attend</button>
         </div>
       )}
 
-      <div className="flex justify-end">
-        <button type="button" className={BUTTON} disabled={!week} onClick={exportWeek}><Download aria-hidden="true" className="h-4 w-4" />Export week (CSV)</button>
-      </div>
-      <CiWeeklyLogGrid week={week} notesHref={Routes.agency.notes} />
+        </>
+      )}
+
+      <CiOneToOneSheet program={program} date={date} staffNames={staffNames} canMark={canEditSettings} />
+      <AgencyTrips date={date} staffNames={staffNames} openId={movementId} onOpenChange={setMovement} />
+
+      {def.weeklyLog && (
+        <>
+          <div className="flex justify-end">
+            <button type="button" className={BUTTON} disabled={!week} onClick={exportWeek}><Download aria-hidden="true" className="h-4 w-4" />Export week (CSV)</button>
+          </div>
+          <CiWeeklyLogGrid week={week} notesHref={Routes.agency.notes} />
+        </>
+      )}
 
       {session && (
         <CiAddClientPanel

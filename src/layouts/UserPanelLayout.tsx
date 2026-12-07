@@ -17,9 +17,11 @@ import { roleLabel } from "@/lib/roleLabel";
 import { UserPanelAccountMenu } from "@/layouts/UserPanelAccountMenu";
 import { CiAttendancePanel } from "@/components/ci/CiAttendancePanel";
 import { useCarePanel } from "@/components/ci/carePanel";
+import { MovementTracker } from "@/components/movements/MovementTracker";
+import { TRIP_PARAM, useTripPanel } from "@/components/movements/tripPanel";
 
-// Incidents, community inclusion and day program sit together under "Care & support".
-// Incidents is a page; the two programs open as panels over the current page.
+// Incidents, the program attendance sheets and trips sit together under "Care & support".
+// Incidents is a page; Programs and Trips open as panels over the current page.
 const CARE_GROUP = "Care & support";
 
 const navItems: NavItem[] = [
@@ -34,8 +36,8 @@ const navItems: NavItem[] = [
     label: CARE_GROUP, path: Routes.userPanel.incident, icon: HandHeart,
     children: [
       { label: "Incidents", path: Routes.userPanel.incident },
-      { label: "Community inclusion", path: Routes.userPanel.communityInclusion },
-      { label: "Day program", path: Routes.userPanel.dayProgram },
+      { label: "Programs", path: Routes.userPanel.communityInclusion },
+      { label: "Trips", path: `${Routes.userPanel.shiftManagement}?${TRIP_PARAM}=open` },
     ],
   },
   { label: "Announcements", path: Routes.userPanel.announcements, icon: Megaphone },
@@ -80,6 +82,7 @@ export default function UserPanelDashboardLayout({ children }: { children?: Reac
   const excludedPage = isSc && excludedPaths.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`));
   const carePanel = useCarePanel();
   const openCare = carePanel.open;
+  const openTrip = useTripPanel().open;
   const visibleNavItems = useMemo(() => isSc
     // Support coordinators don't run outings: Incident stays a plain menu item.
     ? navItems.filter((item) => !item.path || ![Routes.userPanel.notes.index, Routes.userPanel.planOfCare].includes(item.path))
@@ -90,8 +93,8 @@ export default function UserPanelDashboardLayout({ children }: { children?: Reac
       ...item,
       children: item.children?.map((child) =>
         child.path === Routes.userPanel.communityInclusion ? { ...child, onSelect: () => openCare("ci") }
-        : child.path === Routes.userPanel.dayProgram ? { ...child, onSelect: () => openCare("day") } : child),
-    } : item), [isSc, openCare]);
+        : child.label === "Trips" ? { ...child, onSelect: openTrip } : child),
+    } : item), [isSc, openCare, openTrip]);
   const [collapsed] = useSidebarCollapsed();
   const userRole = roleLabel({ applicantType: user?.applicantType, role: user?.profile?.role || user?.role });
 
@@ -123,7 +126,8 @@ export default function UserPanelDashboardLayout({ children }: { children?: Reac
         <AnnouncementBanner endpoint="/employeePortal/announcements" viewAllPath={Routes.userPanel.announcements} className="mx-4 mb-4 sm:mx-8" />
         <div className="px-4 sm:px-8">{excludedPage ? <Navigate to={Routes.userPanel.dashboard} replace /> : isSc && location.pathname === Routes.userPanel.shiftManagement ? <Navigate to={Routes.userPanel.manualShiftManagement} replace /> : children ?? <Outlet />}</div>
       </main>
-      {!isSc && <CiAttendancePanel program={carePanel.program} date={carePanel.date} view={carePanel.view} onClose={carePanel.close} />}
+      {!isSc && <CiAttendancePanel program={carePanel.program} date={carePanel.date} view={carePanel.view} onClose={carePanel.close} onSwitchProgram={(next) => openCare(next, { date: carePanel.date ?? undefined })} />}
+      {!isSc && <MovementTracker />}
       <ScrollToTopButton />
     </div>}
     </ProtectedRoute>

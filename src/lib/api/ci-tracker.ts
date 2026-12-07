@@ -11,7 +11,7 @@ import { createGoalDocument, getDocumentsByClient, DocumentType, SubmissionStatu
 
 const BASE = "/communityInclusions";
 
-export type CiProgram = "ci" | "day";
+export type CiProgram = "ci" | "day" | "prevoc" | "se" | "respite" | "cbs" | "is";
 export type CiAttendance = "scheduled" | "attended" | "absent" | "late" | "left_early";
 export type CiDayCell = "none" | "not_marked" | "did_not_attend" | "missing" | "draft" | "submitted" | "approved";
 export type CiWeekState = "on_track" | "due_soon" | "overdue" | "complete";
@@ -19,11 +19,53 @@ export type CiProgress = "not_observed" | "emerging" | "progressing" | "met";
 export type CiAlignment = "aligned" | "partly" | "not_aligned";
 export type CiLocationCategory = "library" | "park" | "store" | "community_center" | "place_of_worship" | "volunteer_site" | "other";
 
-export const CI_PROGRAMS: Record<CiProgram, { label: string; serviceCodes: string[]; notesType: string; goalsType: string }> = {
-  ci: { label: "Community inclusion", serviceCodes: ["H2015-CI"], notesType: "community-inclusion", goalsType: "community_inclusion_individualized_goals" },
-  day: { label: "Day program", serviceCodes: ["H2015", "H2015-CENTER"], notesType: "day-habilitation", goalsType: "day_habilitation_individualized_goals" },
+export interface CiProgramDef {
+  label: string;
+  serviceCodes: string[];
+  notesType: string;
+  /** Individualized goals document type; null where notes link an ISP outcome or nothing. */
+  goalsType: string | null;
+  /** Logs due weekly against approved goals (CI, day program, prevoc). */
+  weeklyLog: boolean;
+  /** Can be scheduled as a group outing: respite only with the agency's setting. */
+  groupOuting: boolean | "setting";
+}
+
+/** Mirrors PROGRAMS in the backend's ci-core.js. Labels are title case for pickers. */
+export const CI_PROGRAMS: Record<CiProgram, CiProgramDef> = {
+  ci: { label: "Community Inclusion", serviceCodes: ["H2015-CI"], notesType: "community-inclusion", goalsType: "community_inclusion_individualized_goals", weeklyLog: true, groupOuting: true },
+  day: { label: "Day Program", serviceCodes: ["H2015", "H2015-CENTER"], notesType: "day-habilitation", goalsType: "day_habilitation_individualized_goals", weeklyLog: true, groupOuting: true },
+  prevoc: { label: "Prevocational Training", serviceCodes: ["H2025"], notesType: "prevocational-training", goalsType: "prevocational_training_individualized_goals", weeklyLog: true, groupOuting: true },
+  se: { label: "Supported Employment", serviceCodes: ["H2023", "H2023-GROUP"], notesType: "supported-employment-pre", goalsType: null, weeklyLog: false, groupOuting: true },
+  respite: { label: "Respite", serviceCodes: ["S5150", "S5151", "T1005"], notesType: "respite-log", goalsType: null, weeklyLog: false, groupOuting: "setting" },
+  cbs: { label: "Community Based Supports", serviceCodes: ["H2014-CBS"], notesType: "community-based", goalsType: null, weeklyLog: false, groupOuting: false },
+  is: { label: "Individual Supports", serviceCodes: ["T2015", "T2020", "T2021", "T2015-SHARED"], notesType: "individual-supports", goalsType: null, weeklyLog: false, groupOuting: false },
 };
-export const CI_NOTE_TYPES = Object.values(CI_PROGRAMS).map((p) => p.notesType);
+export const CI_PROGRAM_KEYS = Object.keys(CI_PROGRAMS) as CiProgram[];
+/** Note types with a weekly goals log (the weekly grid and weekly due dates). */
+export const CI_NOTE_TYPES = Object.values(CI_PROGRAMS).filter((p) => p.weeklyLog).map((p) => p.notesType);
+/** Programs that can be a group outing (respite needs Allow group respite). */
+export const groupPrograms = (settings?: Pick<CiSettings, "allowGroupRespite"> | null): CiProgram[] =>
+  CI_PROGRAM_KEYS.filter((p) => CI_PROGRAMS[p].groupOuting === true || (CI_PROGRAMS[p].groupOuting === "setting" && !!settings?.allowGroupRespite));
+/** Label in group outing pickers: supported employment outings are group SE only. */
+export const groupOutingLabel = (program: CiProgram) => (program === "se" ? "Supported Employment Group (H2023-GROUP)" : CI_PROGRAMS[program].label);
+
+/** Quick picks for Did not attend; Other needs a written reason. */
+export type CiAbsenceReason = "illness" | "hospital" | "family" | "refused" | "transport" | "other";
+export const ABSENCE_REASONS: { value: CiAbsenceReason; label: string }[] = [
+  { value: "illness", label: "Illness" },
+  { value: "hospital", label: "Hospital" },
+  { value: "family", label: "Family" },
+  { value: "refused", label: "Refused" },
+  { value: "transport", label: "Transport" },
+  { value: "other", label: "Other" },
+];
+export const absenceReasonLabel = (entry: { absenceReason?: string | null; absenceReasonCode?: string | null }) => {
+  const pick = ABSENCE_REASONS.find((r) => r.value === entry.absenceReasonCode)?.label;
+  if (!pick) return entry.absenceReason || "No reason given";
+  return entry.absenceReason && entry.absenceReason !== pick ? `${pick}: ${entry.absenceReason}` : pick;
+};
+
 export const CI_LOCATION_CATEGORIES: { value: CiLocationCategory; label: string }[] = [
   { value: "library", label: "Library" },
   { value: "park", label: "Park" },
@@ -45,9 +87,22 @@ export const CI_ALIGNMENT: { value: CiAlignment; label: string }[] = [
   { value: "not_aligned", label: "Not aligned" },
 ];
 
+/**
+ * The program an SDR service code belongs to: the exact code, else the bare HCPCS code it
+ * starts with ("H2025HI", "T2015 U8"). Career planning and extended employment share
+ * H2023 but are not supported employment. Mirrors programForService in ci-core.js.
+ */
 export function programForServiceCode(code?: string | null): CiProgram | null {
-  if (!code) return null;
-  return (Object.keys(CI_PROGRAMS) as CiProgram[]).find((p) => CI_PROGRAMS[p].serviceCodes.includes(code)) ?? null;
+  const upper = (code || "").trim().toUpperCase();
+  if (!upper) return null;
+  const exact = CI_PROGRAM_KEYS.find((p) => CI_PROGRAMS[p].serviceCodes.includes(upper));
+  if (exact) return exact;
+  if (/CAREER|EXTENDED|PCP/.test(upper)) return null;
+  if (upper.split(/[^A-Z0-9]+/).includes("CBS")) return "cbs";
+  const base = upper.replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  if (base === "H2015") return /CI/.test(upper.slice(5)) ? "ci" : "day";
+  const bases: Partial<Record<CiProgram, string[]>> = { prevoc: ["H2025"], se: ["H2023"], respite: ["S5150", "S5151", "T1005"], is: ["T2015", "T2020", "T2021"] };
+  return (Object.keys(bases) as CiProgram[]).find((p) => bases[p]!.includes(base)) ?? null;
 }
 
 export interface CiAddress {
@@ -66,6 +121,16 @@ export interface CiLocation {
   active?: boolean;
 }
 
+/** How a client's shift is signed in, and the times the shift itself recorded. */
+export interface CiShiftState {
+  /** "attendance": EVV-exempt, the DSP signs the client in; "clock": EVV clock in. */
+  signInMethod: "attendance" | "clock";
+  clockedInAt: string | null;
+  clockedOutAt: string | null;
+  clockMethod: string | null;
+  shiftStatus: string | null;
+}
+
 export interface CiRosterEntry {
   clientId: string;
   clientRef: string;
@@ -73,6 +138,10 @@ export interface CiRosterEntry {
   shiftId: string | null;
   attendance: CiAttendance;
   absenceReason: string | null;
+  absenceReasonCode?: CiAbsenceReason | null;
+  /** The client's own SDR code this outing bills them under. */
+  serviceCode?: string | null;
+  shift?: CiShiftState | null;
   signIn: string | null;
   signOut: string | null;
   markedAt: string | null;
@@ -115,7 +184,7 @@ export const MAX_GUESTS = 20;
 export const newGuestId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 export interface CiWarning {
-  code: "RATIO_EXCEEDED" | "NO_APPROVED_GOALS";
+  code: "RATIO_EXCEEDED" | "NO_APPROVED_GOALS" | "NO_SERVICE_ROW";
   clientId?: string;
   allowed?: number;
   clientCount?: number;
@@ -127,7 +196,7 @@ export interface CiShiftTemplate {
   endTime: string;
   serviceCode: string;
   notesType: string;
-  goalsType: string;
+  goalsType: string | null;
   location: string | null;
 }
 
@@ -207,13 +276,18 @@ export interface CiSettings {
   requireLibraryLocation: boolean;
   requireGoalPerRow: boolean;
   staffRatio: number | null;
+  allowGroupRespite: boolean;
 }
 
 export interface CiRosterSuggestion {
   clientId: string;
   clientName: string;
   clientRef: string;
-  goalsApproved: boolean;
+  /** The client's own SDR row for the program: the shift bills under this code. */
+  serviceCode: string;
+  serviceName?: string | null;
+  /** null for programs without a goals document. */
+  goalsApproved: boolean | null;
   regularAtLocation?: boolean;
 }
 
@@ -235,8 +309,27 @@ export interface CiAttendanceMark {
   clientId: string;
   attendance: CiAttendance;
   absenceReason?: string | null;
+  absenceReasonCode?: CiAbsenceReason | null;
   signIn?: string | null;
   signOut?: string | null;
+}
+
+/** A one-to-one program shift (not on an outing) on the program's attendance sheet. */
+export interface CiProgramShift extends Partial<CiShiftState> {
+  shiftId: string;
+  clientId: string;
+  clientRef: string;
+  clientName?: string;
+  employeeId: string | null;
+  date: string;
+  startTime: string | null;
+  endTime: string | null;
+  serviceCode: string | null;
+  status: string | null;
+  attendanceOutcome: "absent" | "attended" | null;
+  absenceReason: string | null;
+  absenceReasonCode: CiAbsenceReason | null;
+  noteState: string | null;
 }
 
 interface Envelope<T> {
@@ -258,8 +351,8 @@ export const ciApi = {
     unwrap<CiSession[]>(await axiosClient.get(`${BASE}/sessions`, { params, signal })),
   getSession: async (id: string, signal?: AbortSignal) => unwrap<CiSession>(await axiosClient.get(`${BASE}/sessions/${encodeURIComponent(id)}`, { signal })),
   createSession: async (input: CreateCiSessionInput) => {
-    const response = await axiosClient.post<Envelope<CiSession> & { warnings: CiWarning[]; shiftTemplate: CiShiftTemplate }>(`${BASE}/sessions`, input);
-    return { session: response.data.data, warnings: response.data.warnings || [], shiftTemplate: response.data.shiftTemplate };
+    const response = await axiosClient.post<Envelope<CiSession> & { warnings: CiWarning[]; shiftTemplate: CiShiftTemplate; clientServiceCodes?: Record<string, string> }>(`${BASE}/sessions`, input);
+    return { session: response.data.data, warnings: response.data.warnings || [], shiftTemplate: response.data.shiftTemplate, clientServiceCodes: response.data.clientServiceCodes || {} };
   },
   updateSession: async (id: string, patch: Partial<Omit<CreateCiSessionInput, "program" | "date" | "clientIds">> & { addClientIds?: string[]; removeClientIds?: string[] }) =>
     unwrap<CiSession>(await axiosClient.patch(`${BASE}/sessions/${encodeURIComponent(id)}`, patch)),
@@ -267,6 +360,12 @@ export const ciApi = {
   saveAttendance: async (id: string, marks: CiAttendanceMark[], guests?: CiGuest[]) =>
     unwrap<CiSession>(await axiosClient.put(`${BASE}/sessions/${encodeURIComponent(id)}/attendance`, guests ? { marks, guests } : { marks })),
   cancelSession: async (id: string, reason: string) => unwrap<CiSession>(await axiosClient.post(`${BASE}/sessions/${encodeURIComponent(id)}/cancel`, { reason })),
+
+  programShifts: async (params: { program: CiProgram; from: string; to: string; employeeId?: string }, signal?: AbortSignal) =>
+    unwrap<CiProgramShift[]>(await axiosClient.get(`${BASE}/attendance/shifts`, { params, signal })),
+  /** Did not attend on a one-to-one shift, or "scheduled" to undo it. */
+  markShiftAttendance: async (shiftId: string, mark: { attendance: "absent" | "scheduled"; absenceReasonCode?: CiAbsenceReason | null; absenceReason?: string | null }) =>
+    unwrap<{ shiftId: string; attendanceOutcome: string | null; absenceReason: string | null; absenceReasonCode: CiAbsenceReason | null }>(await axiosClient.put(`${BASE}/attendance/shifts/${encodeURIComponent(shiftId)}`, mark)),
 
   rosterSuggestions: async (params: { date: string; program: CiProgram; locationId?: string }, signal?: AbortSignal) =>
     unwrap<CiRosterSuggestion[]>(await axiosClient.get(`${BASE}/roster-suggestions`, { params, signal })),
@@ -365,7 +464,7 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
 
 /** One outing's shift fields, from the create response or rebuilt from the outing. */
 export function shiftTemplateFor(session: CiSession): CiShiftTemplate {
-  const program = CI_PROGRAMS[session.program];
+  const program = CI_PROGRAMS[session.program] ?? CI_PROGRAMS.ci;
   return {
     date: session.date,
     startTime: session.startTime,
@@ -395,6 +494,8 @@ export async function createOutingShifts(args: {
   employeeId: string;
   template: CiShiftTemplate;
   clientIds: string[];
+  /** Each client's own SDR code; the template's code is the fallback. */
+  serviceCodes?: Record<string, string | null | undefined>;
 }): Promise<OutingShiftResult[]> {
   const results: OutingShiftResult[] = [];
   for (const clientId of args.clientIds) {
@@ -408,9 +509,9 @@ export async function createOutingShifts(args: {
         startTime: args.template.startTime,
         endTime: args.template.endTime,
         location: args.template.location || "Community",
-        serviceCode: args.template.serviceCode,
+        serviceCode: args.serviceCodes?.[clientId] || args.template.serviceCode,
         notesType: args.template.notesType,
-        goalsType: args.template.goalsType,
+        ...(args.template.goalsType ? { goalsType: args.template.goalsType } : {}),
         status: ShiftStatus.PENDING,
         type: ShiftType.AUTOMATIC,
         submissionStatus: SubmissionStatus.DRAFT,
@@ -444,7 +545,7 @@ export async function findProgramGoalsDocument(clientId: string, goalsType: stri
 }
 
 /**
- * Community inclusion and day program goals live in one Individualized Goals document per
+ * Community inclusion, day program and prevoc goals live in one Individualized Goals document per
  * client (not one per shift). Starts a draft on Goals & documents for each client that has
  * none yet, so the agency sees what still needs writing. Returns how many drafts it started.
  */
@@ -453,6 +554,7 @@ export async function ensureProgramGoalsDocuments(
   program: CiProgram,
   clients: { id: string; name: string }[],
 ): Promise<number> {
+  if (!CI_PROGRAMS[program].goalsType) return 0;
   const goalsType = CI_PROGRAMS[program].goalsType as DocumentType;
   const results = await Promise.allSettled(clients.map(async (client) => {
     if (await findProgramGoalsDocument(client.id, goalsType)) return false;

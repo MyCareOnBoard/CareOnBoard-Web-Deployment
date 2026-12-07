@@ -40,6 +40,7 @@ export default function AgencyEditNote(
 
     switch (submittedNote.activityType) {
       case 'community-based':
+      case 'individual-supports':
         return (
           <AgencyCommunityBasedNote
             submissionId={submissionId}

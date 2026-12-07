@@ -44,7 +44,7 @@ type ActivityRow = {
 };
 
 /** Note types whose rows link to the client's approved goals. */
-const GOAL_PROGRAMS: Record<string, CiProgram> = {'community-inclusion': 'ci', 'day-habilitation': 'day'};
+const GOAL_PROGRAMS: Record<string, CiProgram> = {'community-inclusion': 'ci', 'day-habilitation': 'day', 'prevocational-training': 'prevoc'};
 
 const SUPPORT = ['Independent', 'Verbal prompts', 'Hands-on help'];
 const CONNECTIONS = ['Club or group members', 'Staff where we went', 'Members of the public', 'Shop or cafe staff', 'Friends', 'Family', 'Other'];

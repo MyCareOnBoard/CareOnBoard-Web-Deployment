@@ -50,7 +50,7 @@ export default function CommunityInclusionSection({ view, onApply }: {
           Program
           <select value={program} onChange={(e) => setProgram(e.target.value as CiProgram | "all")} className="h-9 rounded-lg border border-[#dce7e8] bg-white px-2 text-sm text-[#10141a]">
             <option value="all">Both</option>
-            {(Object.keys(CI_PROGRAMS) as CiProgram[]).map((key) => <option key={key} value={key}>{CI_PROGRAMS[key].label}</option>)}
+            {(Object.keys(CI_PROGRAMS) as CiProgram[]).filter((key) => CI_PROGRAMS[key].weeklyLog).map((key) => <option key={key} value={key}>{CI_PROGRAMS[key].label}</option>)}
           </select>
         </label>
       </div>

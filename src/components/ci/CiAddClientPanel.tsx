@@ -71,7 +71,9 @@ export function CiAddClientPanel({ open, onOpenChange, session, agencyId, onAdde
     try {
       const toAdd = clientIds.filter((id) => !onRoster.has(id));
       const updated = toAdd.length ? await ciApi.updateSession(session.id, { addClientIds: toAdd }) : session;
-      const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: session.leadEmployeeId, template: shiftTemplateFor(session), clientIds });
+      // Each client bills under their own SDR row: from the roster once added, else the suggestion.
+      const serviceCodes = Object.fromEntries(clientIds.map((id) => [id, updated.roster.find((r) => r.clientId === id)?.serviceCode || suggestions?.find((s) => s.clientId === id)?.serviceCode]));
+      const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: session.leadEmployeeId, template: shiftTemplateFor(session), clientIds, serviceCodes });
       const failed = results.filter((r) => !r.ok);
       // Re-read so shift links and log states are current.
       const fresh = await ciApi.getSession(session.id).catch(() => updated);

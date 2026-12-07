@@ -21,6 +21,7 @@ import axiosClient from "@/lib/axios"
 import {Routes} from "@/routes/constants"
 import {roleLabel} from "@/lib/roleLabel"
 import {SetPasswordCard} from "@/pages/family/components/SetPasswordCard"
+import {FamilyTripsCard} from "@/pages/family/components/FamilyTripsCard"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -693,6 +694,7 @@ export default function FamilyDashboardPage() {
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
                 {/* Left: 2 cols wide */}
                 <div className="flex flex-col gap-5 lg:col-span-2">
+                    <FamilyTripsCard/>
                     <ServiceHoursCard service={data.serviceHours}/>
                     <RecentActivitiesCard activities={data.recentActivities}/>
                 </div>

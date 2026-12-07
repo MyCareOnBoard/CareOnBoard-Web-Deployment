@@ -26,6 +26,9 @@ import { useReverseGeocode } from "@/hooks/useReverseGeocode";
 import { useEmployeeShifts } from "@/hooks/useEmployeeShifts";
 import { toDateKey } from "@/pages/userPanel/dashboard/overviewStats";
 import { cn } from "@/lib/utils";
+import { useTripPanel } from "@/components/movements/tripPanel";
+import { useCarePanel } from "@/components/ci/carePanel";
+import { CI_PROGRAMS, CI_PROGRAM_KEYS } from "@/lib/api/ci-tracker";
 
 /** Days shown in the strip, and how many of them sit before the selected day. */
 const STRIP_DAYS = 9;
@@ -88,6 +91,8 @@ const checkLocationMatch = (
 export default function ShiftManagementPage() {
   const { user } = useAuth();
   const [noteSearchParams] = useSearchParams();
+  const tripPanel = useTripPanel();
+  const carePanel = useCarePanel();
   const selectedNoteShift = noteSearchParams.get('shiftId');
   // "Write shift note" goes straight to the note page, like "Fill now" on the Notes page.
   const { open: openNote, startingShift: noteStartingShiftId } = useOpenNote();
@@ -394,6 +399,8 @@ export default function ShiftManagementPage() {
             locationError={locationError}
             busy={actionBusy}
             onAction={handleShiftAction}
+            onStartTrip={tripPanel.open}
+            onOpenSheet={() => carePanel.open(CI_PROGRAM_KEYS.find((key) => CI_PROGRAMS[key].notesType === currentShift.notesType) ?? "ci")}
           />
         )}
 

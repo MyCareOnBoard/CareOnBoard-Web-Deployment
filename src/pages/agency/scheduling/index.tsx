@@ -710,6 +710,7 @@ export default function SchedulingPage() {
     const clockedIn = item.shifts.filter((s) => clockSummary(s).clockIn).length;
     const status = outingStatus(item.shifts);
     const attendanceRoute = program === "day" ? Routes.agency.dayProgram : Routes.agency.communityInclusions;
+    const attendanceProgram: Record<string, string> = program && program !== "ci" && program !== "day" ? { program } : {};
     const extraStaff = Math.max(0, (session?.employeeIds?.length || 1) - 1);
     return (
       <React.Fragment key={`outing-${item.sessionId}`}>
@@ -754,7 +755,7 @@ export default function SchedulingPage() {
             <div className="flex items-center justify-end gap-2">
               {actor === "agency" && (
                 <Link
-                  to={`${attendanceRoute}?${new URLSearchParams({ date: lead.date, ciSessionId: item.sessionId }).toString()}`}
+                  to={`${attendanceRoute}?${new URLSearchParams({ ...attendanceProgram, date: lead.date, ciSessionId: item.sessionId }).toString()}`}
                   className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm font-medium text-[#0b5c5d] hover:underline dark:text-[#7fd3d3]"
                 >
                   Attendance <ChevronRight className="h-4 w-4" aria-hidden />

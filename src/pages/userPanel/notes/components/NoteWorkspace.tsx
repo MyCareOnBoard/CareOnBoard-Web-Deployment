@@ -14,6 +14,7 @@ import {
     IncidentCard, NoteColumns, NoteHeader, NotePageFrame, NotePageSkeleton, NoteProgressCard, NoteUnavailable, OverdueBanner, SaveIndicator,
     ValidationBanner, dayAtTime, dueSubtitle, longServiceDay, serviceLabel, type NoteIssue, type ProgressStep,
 } from './NotePageKit';
+import MovementReportCard from '@/components/movements/MovementReportCard';
 import ReviewDrawer, {ReviewFacts, type ReviewSection, type ReviewWarning} from './ReviewDrawer';
 import {ChangesRequestedCard, ConversationCard, CorrectionDialog, HistoryCard, NeedChangeCard, ReturnedBanner} from './NoteThread';
 
@@ -174,12 +175,14 @@ export default function NoteWorkspace({activityLogId, noteType, title, visitData
             main={children({attempted, comments, timezone})}
             side={note.locked ? <>
                 <HistoryCard events={history} timezone={timezone} loading={historyLoading}/>
+                <MovementReportCard shiftId={log?.shiftId} timezone={timezone}/>
                 {approved && <NeedChangeCard onRequest={() => setCorrecting(true)} requested={correctionRequested}/>}
                 {comments.length ? <ConversationCard activityLogId={activityLogId} comments={comments} timezone={timezone} canPost myName={signer}/> : null}
             </> : <>
                 {returned ? commentsCards : <NoteProgressCard steps={steps}/>}
                 {returned ? <NoteProgressCard steps={steps}/> : null}
                 {side}
+                <MovementReportCard shiftId={log?.shiftId} timezone={timezone}/>
                 {!returned && comments.length ? commentsCards : null}
                 <IncidentCard/>
             </>}/>

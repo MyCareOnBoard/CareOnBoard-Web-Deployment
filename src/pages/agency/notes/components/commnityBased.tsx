@@ -19,6 +19,8 @@ type ActivityRow = {
   endTime: string;
   activity: string;
   description: string;
+  /** Individual supports notes: the ISP outcome the entry served. */
+  ispOutcome?: string;
 };
 
 type ServiceStrategy = {
@@ -137,6 +139,7 @@ export default function AgencyCommunityBasedNote(
           metadata: {
             activity: newActivity.activity,
             description: newActivity.description,
+            ...(newActivity.ispOutcome ? {ispOutcome: newActivity.ispOutcome} : {}),
           }
         }
       }).unwrap();
@@ -154,6 +157,7 @@ export default function AgencyCommunityBasedNote(
           metadata: {
             activity: newActivity.activity,
             description: newActivity.description,
+            ...(newActivity.ispOutcome ? {ispOutcome: newActivity.ispOutcome} : {}),
           }
         }
       }).unwrap().catch(error => {
@@ -210,6 +214,7 @@ export default function AgencyCommunityBasedNote(
         }) : "",
         activity: note.metadata?.activity || "",
         description: note.metadata?.description || "",
+        ispOutcome: note.metadata?.ispOutcome || undefined,
       }));
       setActivities([
         ...modifyActivityNotes,
@@ -466,7 +471,7 @@ export default function AgencyCommunityBasedNote(
                       )}
                     </div>
                     {/* Description */}
-                    <div className="px-4 py-3 flex items-center justify-center">
+                    <div className="px-4 py-3 flex flex-col items-center justify-center">
                       {isEditable ? (
                         <ContentEditableCell
                           value={activity.description}
@@ -479,6 +484,7 @@ export default function AgencyCommunityBasedNote(
                           {activity.description}
                         </span>
                       )}
+                      {activity.ispOutcome ? <span className="mt-1 block text-[12px] text-[#00494a]">ISP outcome: {activity.ispOutcome}</span> : null}
                     </div>
                   </div>
                 ))}

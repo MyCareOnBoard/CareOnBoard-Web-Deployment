@@ -7,7 +7,15 @@ import type { CiProgram } from "@/lib/api/ci-tracker";
  * `?care=<program>&careDate=YYYY-MM-DD&careView=week` so the sidebar, the shift
  * details, the dashboard and the Notes banner can all open them without leaving the page.
  */
-const SLUGS: Record<CiProgram, string> = { ci: "community-inclusion", day: "day-program" };
+const SLUGS: Record<CiProgram, string> = {
+  ci: "community-inclusion",
+  day: "day-program",
+  prevoc: "prevocational-training",
+  se: "supported-employment",
+  respite: "respite",
+  cbs: "community-based-supports",
+  is: "individual-supports",
+};
 
 export const CARE_PARAM = "care";
 export const CARE_DATE_PARAM = "careDate";

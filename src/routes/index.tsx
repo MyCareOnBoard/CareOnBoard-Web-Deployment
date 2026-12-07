@@ -742,6 +742,10 @@ export const router = createBrowserRouter([
                 Component: CommunityBasedPage,
             },
             {
+                path: Routes.userPanel.notes.individualSupports,
+                element: <CommunityBasedPage noteType="individual-supports"/>,
+            },
+            {
                 path: Routes.userPanel.notes.communityInclusion,
                 Component: CommunityInclusionPage,
             },

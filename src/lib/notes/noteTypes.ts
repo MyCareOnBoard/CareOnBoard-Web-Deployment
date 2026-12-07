@@ -13,6 +13,7 @@ export type NoteTypeId =
   | "career-planning"
   | "community-based"
   | "community-inclusion"
+  | "individual-supports"
   | "day-habilitation"
   | "prevocational-training"
   | "supported-employment-intervention"
@@ -39,6 +40,12 @@ export const NOTE_TYPES: NoteTypeDef[] = [
     id: "community-based",
     title: "Community Based / Individual Supports",
     shortLabel: "Community Based",
+    clientType: "ddd",
+  },
+  {
+    id: "individual-supports",
+    title: "Individual Supports – Service Log",
+    shortLabel: "Individual Supports",
     clientType: "ddd",
   },
   {
@@ -118,6 +125,7 @@ export const NOTE_ROUTES: Record<NoteTypeId, string> = {
   "career-planning": Routes.userPanel.notes.careerPlanning,
   "community-based": Routes.userPanel.notes.communityBased,
   "community-inclusion": Routes.userPanel.notes.communityInclusion,
+  "individual-supports": Routes.userPanel.notes.individualSupports,
   "day-habilitation": Routes.userPanel.notes.dayHabilitation,
   "prevocational-training": Routes.userPanel.notes.preVocationalTraining,
   "supported-employment-intervention": Routes.userPanel.notes.supportedEmploymentIntervention,

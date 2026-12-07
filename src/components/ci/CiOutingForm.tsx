@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Loader2, Search, X } from "lucide-react";
-import { DrawerNote, DrawerSection, DrawerSegmented, DRAWER_ERROR, DRAWER_FIELD, DRAWER_HINT, DRAWER_LABEL, DRAWER_PRIMARY, DRAWER_SECONDARY } from "@/components/agency/ScheduleDrawerParts";
+import { DrawerNote, DrawerSection, DRAWER_ERROR, DRAWER_FIELD, DRAWER_HINT, DRAWER_LABEL, DRAWER_PRIMARY, DRAWER_SECONDARY } from "@/components/agency/ScheduleDrawerParts";
 import { getNoteTitle } from "@/lib/notes/noteTypes";
 import { cn } from "@/lib/utils";
 import { formatDuration, scheduledMinutes } from "@/pages/agency/scheduling/shift-board";
@@ -15,6 +15,9 @@ import {
   ensureProgramGoalsDocuments,
   CI_LOCATION_CATEGORIES,
   CI_PROGRAMS,
+  CI_PROGRAM_KEYS,
+  groupOutingLabel,
+  groupPrograms,
   listProgramStaff,
   formatCivilDate,
   todayCivil,
@@ -122,19 +125,21 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
         setPlaceId(created.id);
         locationId = created.id;
       }
-      const { session, shiftTemplate } = await ciApi.createSession({
+      const { session, shiftTemplate, clientServiceCodes } = await ciApi.createSession({
         program,
         date,
         startTime,
         endTime,
-        serviceCode: CI_PROGRAMS[program].serviceCodes[0],
+        serviceCode: program === "se" ? "H2023-GROUP" : CI_PROGRAMS[program].serviceCodes[0],
         ...(locationId ? { locationId } : {}),
         leadEmployeeId: leadId,
         employeeIds: [...new Set([leadId, ...otherStaff])],
         clientIds: [...clients],
         notes: notes.trim() || undefined,
       });
-      const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: leadId, template: shiftTemplate, clientIds: [...clients] });
+      // Each client's shift bills under their own SDR row (code and modifiers) for the service.
+      const serviceCodes = Object.fromEntries([...clients].map((id) => [id, clientServiceCodes[id] || suggestions?.find((s) => s.clientId === id)?.serviceCode]));
+      const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: leadId, template: shiftTemplate, clientIds: [...clients], serviceCodes });
       const created = results.flatMap((r) => (r.ok && r.shift ? [r.shift] : []));
       const failed = results.filter((r) => !r.ok);
       // Start one draft Individualized Goals document per client that has
@@ -157,6 +162,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   }
 
   const program_ = CI_PROGRAMS[program];
+  const available = groupPrograms(settings);
   const leadName = staff.find((e) => e.id === leadId)?.fullName;
   const shiftHours = timesValid ? formatDuration(scheduledMinutes({ startTime, endTime }) ?? 0) : null;
   const pickable = visible.filter((s) => !clients.has(s.clientId));
@@ -168,14 +174,19 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
           {kindSwitch}
           <div className="flex flex-col gap-1.5">
             <span className={DRAWER_LABEL}>Service</span>
-            <DrawerSegmented
-              label="Service"
+            <select
+              aria-label="Service"
+              className={cn(DRAWER_FIELD, "cursor-pointer")}
               value={program}
-              options={(Object.keys(CI_PROGRAMS) as CiProgram[]).map((key) => ({ value: key, label: CI_PROGRAMS[key].label }))}
-              onChange={setProgram}
               disabled={busy}
-            />
-            <span className={DRAWER_HINT}>Billed as {program_.serviceCodes[0]}. Only clients authorized for this service on the date are listed.</span>
+              onChange={(e) => setProgram(e.target.value as CiProgram)}
+            >
+              {CI_PROGRAM_KEYS.filter((key) => CI_PROGRAMS[key].groupOuting).map((key) => {
+                const off = !available.includes(key);
+                return <option key={key} value={key} disabled={off}>{groupOutingLabel(key)}{off ? " (turn on Allow group respite in Settings)" : ""}</option>;
+              })}
+            </select>
+            <span className={DRAWER_HINT}>Each client is billed under their own SDR row for this service. Only clients authorized for it on the date are listed.</span>
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -233,7 +244,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
                       className="flex w-full cursor-pointer flex-col px-3.5 py-2 text-left hover:bg-[#f4f5f6] dark:hover:bg-white/5"
                     >
                       <span className="text-[14px] text-[#10141a] dark:text-[#f4f6f7]">{s.clientName}</span>
-                      <span className="text-[12px] text-[#5b636b]">{s.clientRef}{s.regularAtLocation ? " · Has been here before" : ""}{s.goalsApproved ? "" : " · Goals not approved"}</span>
+                      <span className="text-[12px] text-[#5b636b]">{s.clientRef}{s.serviceCode ? ` · ${s.serviceCode}` : ""}{s.regularAtLocation ? " · Has been here before" : ""}{s.goalsApproved === false ? " · Goals not approved" : ""}</span>
                     </button>
                   ))}
                 </div>
@@ -313,10 +324,10 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
             </div>
             <div className="flex flex-col gap-1.5">
               <span className={DRAWER_LABEL}>Goals type</span>
-              <span className={cn(DRAWER_FIELD, "bg-[#f4f5f6] dark:bg-white/5")}>Individualized goals</span>
+              <span className={cn(DRAWER_FIELD, "bg-[#f4f5f6] dark:bg-white/5")}>{program_.goalsType ? "Individualized goals" : program === "respite" ? "None (attendance only)" : "ISP outcome on each note"}</span>
             </div>
           </div>
-          <p className={`-mt-2 ${DRAWER_HINT}`}>Set by the service. One log per client per day, due by the end of the week.</p>
+          <p className={`-mt-2 ${DRAWER_HINT}`}>{program_.weeklyLog ? "Set by the service. One log per client per day, due by the end of the week." : "Set by the service. Each client's note is due after their shift."}</p>
           <label className="flex flex-col gap-1.5">
             <span className={DRAWER_LABEL}>Notes for staff (optional)</span>
             <textarea className={`${DRAWER_FIELD} h-20 py-2.5`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />

@@ -61,6 +61,7 @@ const LIST_LABELS: Record<string, string> = {
     'hha-service-log': 'HHA service activity log',
     'community-based': 'Community based activities log',
     'community-inclusion': 'Community inclusion log',
+    'individual-supports': 'Individual supports service log',
     'day-habilitation': 'Day habilitation log',
     'prevocational-training': 'Prevocational training log',
     'supported-employment-intervention': 'Supported employment log',

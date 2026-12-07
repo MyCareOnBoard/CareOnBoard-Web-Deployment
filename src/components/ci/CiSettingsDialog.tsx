@@ -154,6 +154,13 @@ export function CiSettingsDialog({ open, onOpenChange }: { open: boolean; onOpen
                     <span className={cn(DRAWER_HINT, "block")}>Log rows whose place isn't a saved library are also flagged.</span>
                   </span>
                 </label>
+                <label className={CHECK_ROW}>
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#003839]" checked={!!settings.allowGroupRespite} onChange={(e) => set("allowGroupRespite", e.target.checked)} />
+                  <span>
+                    Allow group respite
+                    <span className={cn(DRAWER_HINT, "block")}>Lets Respite be picked for a group outing. Leave off if your respite is one-to-one only.</span>
+                  </span>
+                </label>
               </Section>
 
               <Section title="Saved places" subtitle="Places staff pick from when they schedule an outing or fill in a log row.">

@@ -125,6 +125,7 @@ export const Routes = {
             index: "/user-panel/notes",
             communityBased: "/user-panel/notes/community-based",
             communityInclusion: "/user-panel/notes/community-inclusion",
+            individualSupports: "/user-panel/notes/individual-supports",
             dayHabilitation: "/user-panel/notes/day-habilitation",
             preVocationalTraining: "/user-panel/notes/prevocational-training",
             respiteLog: "/user-panel/notes/respite-log",

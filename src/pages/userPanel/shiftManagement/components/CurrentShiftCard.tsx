@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {Clock, LocateFixed, Loader2, Lock, UserCheck} from 'lucide-react';
+import {ClipboardList, Clock, LocateFixed, Loader2, Lock, Route, UserCheck} from 'lucide-react';
 import {ShiftActionStatus, ShiftStatus, type Shift} from '@/lib/api/shifts';
 import {formatCountdown, getExpiryState} from '@/lib/shift-expiry';
 import {cn} from '@/lib/utils';
@@ -84,13 +84,17 @@ interface Props {
     locationError: boolean;
     busy: boolean;
     onAction: () => void;
+    /** Opens the trip tracker; shown once the client is signed in. */
+    onStartTrip?: () => void;
+    /** Opens the program sheet for a group outing shift, which signs clients in instead of this card. */
+    onOpenSheet?: () => void;
 }
 
 /**
  * Slim bar above the timeline for today's actionable shift: what it is, the
  * location the clock checks against, and the Clock in / Clock out button.
  */
-export default function CurrentShiftCard({shift, minutesLeft, userLocation, locationError, busy, onAction}: Props) {
+export default function CurrentShiftCard({shift, minutesLeft, userLocation, locationError, busy, onAction, onStartTrip, onOpenSheet}: Props) {
     const expiry = useExpiry(shift);
     const now = useNow();
     const running = shift.status === ShiftStatus.ONGOING || shift.actionStatus === ShiftActionStatus.CLOCK_OUT;
@@ -98,7 +102,9 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
     // EVV-exempt services have no clock in: the DSP signs the client in and out instead.
     const signIn = isSignInShift(shift);
     const actionLabel = shiftActionLabel(shift);
-    const showAction = shift.actionStatus && !(clockIn && expiry?.isExpired);
+    // Group outing clients are signed in on the program sheet, so the card doesn't offer a second sign-in.
+    const outing = Boolean(shift.ciSessionId && onOpenSheet);
+    const showAction = shift.actionStatus && !(clockIn && expiry?.isExpired) && !(outing && clockIn);
     const clockInWindow = useClockInOpen(shift);
     const locked = clockIn && !clockInWindow.open;
     const countdown = running ? null : startsIn(shift, now);
@@ -132,7 +138,7 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
             {running && shift.clockedInAt && <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">
                 <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true"/>Client signed in {safeTime(shift.clockedInAt)} · Timesheet fills on sign-out
             </p>}
-            <p className="mt-0.5 text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">{SIGN_IN_HINT}</p>
+            <p className="mt-0.5 text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">{outing && clockIn ? 'Group outing · sign clients in on the program sheet.' : SIGN_IN_HINT}</p>
             </> : <>
             {/* Clock in / out checks the device's position against the client's address. */}
             <p className={cn('mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]', locationError && 'text-[#b3371c] dark:text-[#f3a08c]')}>
@@ -143,6 +149,15 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
         {clockIn && expiry?.isExpiringWindow && <span role="status" aria-live="polite" className="sr-only">
             {`Shift expires in ${Math.ceil(expiry.msUntilHardExpiry / 60000)} minutes`}
         </span>}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {outing && clockIn && <button type="button" onClick={onOpenSheet}
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[6px] bg-[#003839] px-4 text-[14px] font-semibold text-white hover:bg-[#00494a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] dark:bg-[#00a3a7] dark:text-[#06292a]">
+            <ClipboardList className="h-4 w-4" aria-hidden="true"/>Open program sheet
+        </button>}
+        {running && onStartTrip && <button type="button" onClick={onStartTrip}
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[6px] border border-[#c4cdd1] bg-white px-4 text-[14px] font-semibold text-[#10141a] hover:bg-[#f3f5f6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] dark:border-white/20 dark:bg-transparent dark:text-[#f4f6f7] dark:hover:bg-white/5">
+            <Route className="h-4 w-4" aria-hidden="true"/>Start trip
+        </button>}
         {showAction && <button type="button" onClick={onAction} disabled={busy || locked}
             className={cn('inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[6px] px-4 text-[14px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed',
                 locked ? 'bg-white/70 text-[#5d6b73] dark:bg-white/10 dark:text-[#9aa4a8]'
@@ -153,5 +168,6 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
                 : signIn ? <UserCheck className="h-4 w-4" aria-hidden="true"/> : <Clock className="h-4 w-4" aria-hidden="true"/>}
             {locked && clockInWindow.opensAt ? `${signIn ? 'Sign in' : 'Clock in'} opens at ${format(clockInWindow.opensAt, 'h:mm aaa')}` : actionLabel}
         </button>}
+        </div>
     </section>;
 }
