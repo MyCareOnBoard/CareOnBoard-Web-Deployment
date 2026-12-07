@@ -709,8 +709,8 @@ export default function SchedulingPage() {
     const expanded = expandedOutings.has(item.sessionId);
     const clockedIn = item.shifts.filter((s) => clockSummary(s).clockIn).length;
     const status = outingStatus(item.shifts);
-    const attendanceRoute = program === "day" ? Routes.agency.dayProgram : Routes.agency.communityInclusions;
-    const attendanceProgram: Record<string, string> = program && program !== "ci" && program !== "day" ? { program } : {};
+    const attendanceRoute = Routes.agency.communityInclusions;
+    const attendanceProgram: Record<string, string> = program && program !== "ci" ? { program } : {};
     const extraStaff = Math.max(0, (session?.employeeIds?.length || 1) - 1);
     return (
       <React.Fragment key={`outing-${item.sessionId}`}>
