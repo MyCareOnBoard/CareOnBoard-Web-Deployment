@@ -13,6 +13,9 @@ export type EvvMode = "required" | "exempt" | "intermittent";
 export type EvvSource = "service" | "sdr" | "default" | "client";
 export type AuthorizationStatus = "active" | "expiring" | "expired" | "undated";
 export type RenewalStatus = "active" | "renewal_in_progress" | "renewal_submitted" | "not_renewing";
+/** A DDD program key, or "none" when the agency marked the service as not a program. */
+export type ProgramChoice = "ci" | "day" | "prevoc" | "se" | "respite" | "cbs" | "is" | "none";
+export type ProgramSource = "set" | "name" | "code" | null;
 
 export interface AuthorizationRow {
   id: string;
@@ -31,6 +34,12 @@ export interface AuthorizationRow {
   evvMode: EvvMode;
   evvSource: EvvSource;
   evvModeSet: EvvMode | null;
+  /** DDD only: the program this row belongs to (null when none), why, and the agency's own choice. */
+  programKey?: Exclude<ProgramChoice, "none"> | null;
+  programSource?: ProgramSource;
+  programKeySet?: ProgramChoice | null;
+  /** DDD row that matches no program and isn't a known non-program service: worth a look. */
+  programUnmatched?: boolean;
   status: AuthorizationStatus;
   deadline: string | null;
   deadlineKind: "authorization" | "reassessment" | null;
@@ -82,6 +91,7 @@ export interface AuthorizationHistoryEntry {
 
 export interface AuthorizationUpdate {
   evvMode?: EvvMode | null;
+  programKey?: ProgramChoice | null;
   nextReassessmentDate?: string | null;
   renewalStatus?: RenewalStatus;
   responsibleStaffId?: string | null;
@@ -113,6 +123,23 @@ export const serviceAuthorizationsApi = {
 };
 
 // ---------- Display helpers ----------
+
+export const PROGRAM_CHOICE_LABELS: Record<ProgramChoice, string> = {
+  ci: "Community Inclusion",
+  day: "Day Habilitation",
+  prevoc: "Prevocational Training",
+  se: "Supported Employment",
+  respite: "Respite",
+  cbs: "Community Based Supports",
+  is: "Individual Supports",
+  none: "Not a program service",
+};
+
+export const PROGRAM_SOURCE_LABELS: Record<Exclude<ProgramSource, null>, string> = {
+  set: "Set on this service",
+  name: "From the SDR service name",
+  code: "From the service code",
+};
 
 export const EVV_MODE_LABELS: Record<EvvMode, string> = {
   required: "EVV required",

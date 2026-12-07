@@ -87,24 +87,6 @@ export const CI_ALIGNMENT: { value: CiAlignment; label: string }[] = [
   { value: "not_aligned", label: "Not aligned" },
 ];
 
-/**
- * The program an SDR service code belongs to: the exact code, else the bare HCPCS code it
- * starts with ("H2025HI", "T2015 U8"). Career planning and extended employment share
- * H2023 but are not supported employment. Mirrors programForService in ci-core.js.
- */
-export function programForServiceCode(code?: string | null): CiProgram | null {
-  const upper = (code || "").trim().toUpperCase();
-  if (!upper) return null;
-  const exact = CI_PROGRAM_KEYS.find((p) => CI_PROGRAMS[p].serviceCodes.includes(upper));
-  if (exact) return exact;
-  if (/CAREER|EXTENDED|PCP/.test(upper)) return null;
-  if (upper.split(/[^A-Z0-9]+/).includes("CBS")) return "cbs";
-  const base = upper.replace(/[^A-Z0-9]/g, "").slice(0, 5);
-  if (base === "H2015") return /CI/.test(upper.slice(5)) ? "ci" : "day";
-  const bases: Partial<Record<CiProgram, string[]>> = { prevoc: ["H2025"], se: ["H2023"], respite: ["S5150", "S5151", "T1005"], is: ["T2015", "T2020", "T2021"] };
-  return (Object.keys(bases) as CiProgram[]).find((p) => bases[p]!.includes(base)) ?? null;
-}
-
 export interface CiAddress {
   address?: string;
   countyState?: string;

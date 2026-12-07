@@ -82,7 +82,15 @@ export type ScAssessmentHistoryEntry = {
   submittedBy: string;
 };
 
+/** Where a service row's program came from: the agency's choice, the SDR name, or the code. */
+export type ServiceProgramSource = "set" | "name" | "code" | null;
+
 export interface Client {
+  /**
+   * DDD only, computed by the API on every read: the program (ci, day, prevoc, se,
+   * respite, cbs, is) of each service row, keyed by row id. Null key = not a program.
+   */
+  serviceProgramKeys?: Record<string, { key: string | null; source: ServiceProgramSource }>;
   /** Set when the client was created straight from a folder upload; cleared once reviewed. */
   importReview?: { source: "folder_upload"; status: "needs_review" | "reviewed"; folderName?: string; notes?: string[] };
   scEnrollment?: ScEnrollment;

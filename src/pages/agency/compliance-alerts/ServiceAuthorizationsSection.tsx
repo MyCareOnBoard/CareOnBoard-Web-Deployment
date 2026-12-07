@@ -9,12 +9,15 @@ import {
   nextReminderText,
   EVV_MODE_LABELS,
   EVV_SOURCE_LABELS,
+  PROGRAM_CHOICE_LABELS,
+  PROGRAM_SOURCE_LABELS,
   RENEWAL_STATUS_LABELS,
   type AuthorizationHistoryEntry,
   type AuthorizationList,
   type AuthorizationOwner,
   type AuthorizationRow,
   type EvvMode,
+  type ProgramChoice,
   type RenewalStatus,
 } from "@/lib/api/service-authorizations";
 import type { ComplianceView } from "./workspaceScope";
@@ -42,13 +45,14 @@ const HISTORY_FIELDS: Record<string, string> = {
   renewalStatus: "Renewal status",
   responsibleStaffId: "Responsible staff",
   evvMode: "EVV mode",
+  programKey: "Program",
   hours: "Hours",
   units: "Units",
 };
 
 function matches(row: AuthorizationRow, condition: Condition) {
   if (condition === "all") return true;
-  if (condition === "active") return row.status === "expired" || row.status === "expiring" || row.outstandingDocuments.length > 0;
+  if (condition === "active") return row.status === "expired" || row.status === "expiring" || row.outstandingDocuments.length > 0 || Boolean(row.programUnmatched);
   return row.status === condition;
 }
 
@@ -179,6 +183,11 @@ export default function ServiceAuthorizationsSection({ view, mode, onApply }: {
                     <td className="px-4 py-3">
                       <p className="text-[#10141a]">{EVV_MODE_LABELS[row.evvMode]}</p>
                       <p className="text-xs text-[#5e7378]">{EVV_SOURCE_LABELS[row.evvSource]}</p>
+                      {row.program === "ddd" && (row.programKey
+                        ? <p className="mt-1 text-xs text-[#5e7378]">{PROGRAM_CHOICE_LABELS[row.programKey]}{row.programSource ? ` · ${PROGRAM_SOURCE_LABELS[row.programSource]}` : ""}</p>
+                        : row.programUnmatched
+                          ? <p className="mt-1 text-xs text-[#b42318]">Program not matched. Edit to pick one, or mark it as not a program service.</p>
+                          : null)}
                       {row.outstandingDocuments.length > 0 && (
                         <p className="mt-1 text-xs text-[#b42318]">Needed: {row.outstandingDocuments.map((doc) => `${doc.label} (${doc.state})`).join(", ")}</p>
                       )}
@@ -222,6 +231,7 @@ function EditDialog({ row, owners, onClose, onSaved }: {
   const [reassessment, setReassessment] = useState(row.nextReassessmentDate || "");
   const [renewal, setRenewal] = useState<RenewalStatus>(row.renewalStatus);
   const [evvMode, setEvvMode] = useState<EvvMode | "">(row.evvModeSet || "");
+  const [programKey, setProgramKey] = useState<ProgramChoice | "">(row.programKeySet || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   // Someone already assigned may no longer be in the list (left the agency).
@@ -236,6 +246,7 @@ function EditDialog({ row, owners, onClose, onSaved }: {
         nextReassessmentDate: reassessment || null,
         renewalStatus: renewal,
         evvMode: evvMode || null,
+        ...(row.program === "ddd" ? { programKey: programKey || null } : {}),
       }));
     } catch (err) {
       setError(apiErrorMessage(err, "The changes could not be saved."));
@@ -283,6 +294,14 @@ function EditDialog({ row, owners, onClose, onSaved }: {
                 : "Applies to this client's service only. Other clients on the same service are not changed."}
             </p>
           </div>
+          {row.program === "ddd" && <div>
+            <label htmlFor={`${id}-program`} className={LABEL}>Program</label>
+            <select id={`${id}-program`} value={programKey} onChange={(e) => setProgramKey(e.target.value as ProgramChoice | "")} className={FIELD}>
+              <option value="">Match from the SDR service name{row.programKeySet ? "" : row.programKey ? ` (${PROGRAM_CHOICE_LABELS[row.programKey]})` : " (no match)"}</option>
+              {(Object.keys(PROGRAM_CHOICE_LABELS) as ProgramChoice[]).map((key) => <option key={key} value={key}>{PROGRAM_CHOICE_LABELS[key]}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-[#5e7378]">Sets the attendance sheet, note type and trip tracking for this client's service. Pick one only when the SDR name doesn't match.</p>
+          </div>}
           {error && <p role="alert" className="text-sm text-[#b42318]">{error}</p>}
         </div>
         <DialogFooter>
@@ -390,6 +409,7 @@ function historyValue(field: string, value: string | null | undefined, owners: A
   if (!value) return "none";
   if (field.endsWith("Date")) return formatCivilDate(value);
   if (field === "evvMode") return EVV_MODE_LABELS[value as EvvMode] || value;
+  if (field === "programKey") return PROGRAM_CHOICE_LABELS[value as ProgramChoice] || value;
   if (field === "renewalStatus") return RENEWAL_STATUS_LABELS[value as RenewalStatus] || value;
   if (field === "responsibleStaffId") return owners.find((owner) => owner.id === value)?.name || "another staff member";
   return value;

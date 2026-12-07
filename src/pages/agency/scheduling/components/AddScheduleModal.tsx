@@ -32,7 +32,7 @@ import {
   serializeIspOutcomesForShift,
 } from "@/pages/agency/scheduling/isp-outcomes";
 import { findOutcomeStatementsForServiceCode } from "@/pages/shared/client-management/utils/outcomeServices";
-import { programNoteDefaults } from "@/pages/agency/scheduling/program-note-defaults";
+import { asProgram, programNoteDefaults } from "@/pages/agency/scheduling/program-note-defaults";
 import { getClientServicesForOperations } from "@/pages/shared/client-management/utils/clientServicesForOperations";
 import {
   sanitizeWeeklyPartsFromUnknown,
@@ -1082,7 +1082,7 @@ export default function AddScheduleModal({
       setFormData((prev) => ({
         ...prev,
         ...(selectedClient?.type === "ddd" && agencyMode !== "hha"
-          ? programNoteDefaults(service?.code || "", prev)
+          ? programNoteDefaults(asProgram(service ? selectedClient?.serviceProgramKeys?.[service.id]?.key : null), prev)
           : {}),
         serviceAuthorizationId: value,
         serviceCode: service?.code || "",
