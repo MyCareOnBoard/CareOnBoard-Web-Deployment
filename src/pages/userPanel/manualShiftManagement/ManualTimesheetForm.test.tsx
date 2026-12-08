@@ -1,6 +1,6 @@
 import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
-import {beforeEach, expect, it, vi} from 'vitest';
-import {listAssignedTimesheetClients, listShifts, ShiftType, SubmissionStatus, type AssignedTimesheetClient, type Shift} from '@/lib/api/shifts';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {createShift, deleteShift, listAssignedTimesheetClients, listShifts, updateShift, ShiftType, SubmissionStatus, type AssignedTimesheetClient, type Shift} from '@/lib/api/shifts';
 import ManualTimesheetForm, {useTimesheetState} from './ManualTimesheetForm';
 
 vi.mock('@/utils/auth', () => ({useAuth: () => ({user: {id: 'emp', uid: 'emp-uid', agencyId: 'agency', applicantType: 'dsp', fullName: 'Ama Mensah'}})}));
@@ -22,6 +22,9 @@ vi.mock('@/lib/api/shifts', async importOriginal => ({
     ...await importOriginal<object>(),
     listAssignedTimesheetClients: vi.fn(),
     listShifts: vi.fn(),
+    createShift: vi.fn(),
+    updateShift: vi.fn(),
+    deleteShift: vi.fn(),
 }));
 
 const ci = {code: 'H2015', name: 'Community Inclusion', evvMode: 'exempt' as const};
@@ -92,4 +95,67 @@ it('reopens a multi-client draft with the switch on', async () => {
     await waitFor(async () => expect(await outingSwitch()).toHaveAttribute('aria-checked', 'true'));
     expect(await screen.findByRole('group', {name: 'Clients on the outing'})).toHaveTextContent('2 selected');
     expect(screen.getByLabelText('Outing service')).toHaveValue('H2015');
+});
+
+describe('saving a group outing next to another draft', () => {
+    const draft = (clientId: string, date: string, groupTimesheetId: string | null) => ({
+        id: `shift-${clientId}-${date}`, clientId, serviceCode: 'H2015', type: ShiftType.MANUAL, submissionStatus: SubmissionStatus.DRAFT,
+        groupTimesheetId, location: '1 Main St', date, startTime: '09:00 AM', endTime: '01:00 PM',
+    }) as unknown as Shift;
+    const shifts = (list: Shift[]) => ({shifts: list}) as unknown as Awaited<ReturnType<typeof listShifts>>;
+    const outingA = draft('client-aaaa1111', '2026-12-08', 'group-1');
+    const outingB = draft('client-bbbb2222', '2026-12-08', 'group-1');
+    // The outing's old date, moved to the 8th on the form.
+    const movedA = draft('client-aaaa1111', '2026-12-07', 'group-1');
+    // C's own timesheet, on the same date as the outing.
+    const separateC = draft('client-cccc3333', '2026-12-08', null);
+
+    const save = async () => {
+        render(<Harness/>);
+        expect(await screen.findByRole('group', {name: 'Clients on the outing'})).toHaveTextContent('2 selected');
+        // The save re-reads the drafts and also sees the outing's old date.
+        vi.mocked(listShifts).mockResolvedValue(shifts([outingA, outingB, movedA, separateC]));
+        fireEvent.click(screen.getByRole('button', {name: 'Save progress'}));
+    };
+
+    beforeEach(() => {
+        vi.mocked(listShifts).mockResolvedValue(shifts([outingA, outingB, separateC]));
+        vi.mocked(updateShift).mockResolvedValue({} as Awaited<ReturnType<typeof updateShift>>);
+        vi.mocked(deleteShift).mockResolvedValue({} as Awaited<ReturnType<typeof deleteShift>>);
+    });
+
+    it("leaves C's draft out of the outing and untouched", async () => {
+        await save();
+        await waitFor(() => expect(deleteShift).toHaveBeenCalledWith(movedA.id));
+        expect(vi.mocked(updateShift).mock.calls.map(([id]) => id).sort()).toEqual([outingA.id, outingB.id]);
+        expect(deleteShift).toHaveBeenCalledTimes(1);
+        expect(createShift).not.toHaveBeenCalled();
+        expect(screen.getByText(/You have more saved timesheets/)).toBeInTheDocument();
+    });
+
+    it('turning the outing off updates the reopened rows instead of creating new ones', async () => {
+        render(<Harness/>);
+        expect(await screen.findByRole('group', {name: 'Clients on the outing'})).toHaveTextContent('2 selected');
+        fireEvent.click(await outingSwitch());
+        fireEvent.click(screen.getByRole('button', {name: 'Save progress'}));
+        await waitFor(() => expect(deleteShift).toHaveBeenCalledWith(outingB.id));
+        expect(vi.mocked(updateShift).mock.calls.map(([id, body]) => [id, body.groupTimesheetId])).toEqual([[outingA.id, null]]);
+        expect(createShift).not.toHaveBeenCalled();
+        expect(deleteShift).toHaveBeenCalledTimes(1);
+    });
+
+    it('reopens an outing left with one client as a single timesheet', async () => {
+        vi.mocked(listShifts).mockResolvedValue(shifts([outingA, separateC]));
+        render(<Harness/>);
+        await waitFor(() => expect(listShifts).toHaveBeenCalled());
+        await waitFor(async () => expect(await outingSwitch()).toHaveAttribute('aria-checked', 'false'));
+    });
+
+    it('keeps the old date when a write fails', async () => {
+        vi.mocked(updateShift).mockRejectedValueOnce(new Error('offline'));
+        await save();
+        await waitFor(() => expect(updateShift).toHaveBeenCalledTimes(2));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(deleteShift).not.toHaveBeenCalled();
+    });
 });

@@ -24,7 +24,7 @@ import ClientLocationPicker, {assignedClientLabel, OTHER_LOCATION_ID} from './co
 import {Hint} from '@/pages/userPanel/records/RecordsKit';
 import {shortClientId} from '@/pages/userPanel/dashboard/components/UpcomingTasks';
 import {
-    buildManualShiftRequests, dateFromKey, daysToFix, draftKey, emptyWeek, hasEntries, matchDraftLocation, pastSignInDates, submittedRows, weekFrom, weeksFromDrafts,
+    buildManualShiftRequests, dateFromKey, daysToFix, draftKey, emptyWeek, hasEntries, matchDraftLocation, pastSignInDates, sameTimesheet, submittedRows, weekFrom, weeksFromDrafts,
     type PayrollLocationSource, type Signature, type TimesheetWeek,
 } from './timesheetEntries';
 
@@ -111,6 +111,10 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
     const [userSignature, setUserSignature] = useState<Signature | null>(null);
     const [signatureTarget, setSignatureTarget] = useState<SignatureTarget | null>(null);
     const loadedFor = useRef<string | null>(null);
+    const [restoreRequest, setRestoreRequest] = useState(0);
+    // Ids of the drafts the form reopened; only these and this timesheet's own rows are ever changed.
+    const reopenedIds = useRef<Set<string>>(new Set());
+    const [otherDrafts, setOtherDrafts] = useState(false);
     const showNames = canSeeClientNames(user);
 
     // Field staff only: the clients they're assigned to through client services.
@@ -144,15 +148,21 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
             limit: 100,
         }).then(response => {
             if (cancelled) return;
-            const drafts = response.shifts.filter(shift => shift.type === ShiftType.MANUAL && shift.submissionStatus === SubmissionStatus.DRAFT);
-            if (drafts.length === 0) return;
-            const first = drafts[0];
+            const all = response.shifts.filter(shift => shift.type === ShiftType.MANUAL && shift.submissionStatus === SubmissionStatus.DRAFT);
+            if (all.length === 0) return;
+            const first = all[0];
             const draftClient = first.client as Client | undefined;
             const clientId = draftClient?.id || first.clientId || '';
+            // Reopen only the first draft's timesheet; the DSP's other drafts stay as they are.
+            const drafts = all.filter(draft => sameTimesheet(draft, {clientId, groupTimesheetId: first.groupTimesheetId}));
+            // The reopened rows stay this timesheet's even if the outing switch changes its scope.
+            reopenedIds.current = new Set(drafts.map(draft => draft.id));
+            setOtherDrafts(all.length > drafts.length);
             setServiceCode(first.serviceCode || '');
             // A group draft: the other clients' rows carry the same times, so it reopens as a group outing.
             const ids = [...new Set(drafts.map(draft => draft.clientId).filter((id): id is string => Boolean(id)))];
-            const isGroup = !showNames && ids.length > 1;
+            // An outing left with one client reopens as that client's own timesheet.
+            const isGroup = !showNames && Boolean(first.groupTimesheetId) && ids.length > 1;
             setGroupOuting(isGroup);
             setGroupClientIds(isGroup ? [clientId, ...ids.filter(id => id !== clientId)] : []);
             if (clientId && !isGroup) setClient({id: clientId, label: clientLabel({...draftClient, id: clientId}, showNames)});
@@ -174,7 +184,7 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
             // Unmounted before the drafts arrived: try again next time.
             if (loadedFor.current === user.id) loadedFor.current = null;
         };
-    }, [enabled, user?.agencyId, user?.id, showNames]);
+    }, [enabled, user?.agencyId, user?.id, showNames, restoreRequest]);
 
     // Prefill signatures already stored for this user.
     useEffect(() => {
@@ -204,6 +214,11 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
         setDraftLocationSource(null);
         setClientSignature(null);
         setUserSignature(null);
+        // Open the DSP's next saved timesheet, if any.
+        reopenedIds.current = new Set();
+        setOtherDrafts(false);
+        loadedFor.current = null;
+        setRestoreRequest(count => count + 1);
     }, []);
 
     // Once both have loaded, match a restored draft to one of the assigned client's locations.
@@ -291,7 +306,7 @@ export function useTimesheetState({enabled}: {enabled: boolean}) {
         groupOuting, switchGroupOuting, groupServices, groupClientIds, toggleGroupClient, groupId, setGroupId,
         assignedClients, assignedLoading, assignedError, reloadAssigned: () => setAssignedRequest(count => count + 1),
         weeks, setWeeks, clientSignature, setClientSignature, userSignature, setUserSignature,
-        signatureTarget, setSignatureTarget, reset,
+        signatureTarget, setSignatureTarget, reset, reopenedIds, otherDrafts,
     };
 }
 
@@ -315,7 +330,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
         pickedLocationId, payrollSource, pickAssigned, assignedClients, assignedLoading, assignedError, reloadAssigned,
         serviceCode, setServiceCode, clientServices, groupOuting, switchGroupOuting, groupServices, groupClientIds, toggleGroupClient, groupId, setGroupId,
         weeks, setWeeks, clientSignature, setClientSignature, userSignature, setUserSignature,
-        signatureTarget, setSignatureTarget,
+        signatureTarget, setSignatureTarget, reopenedIds, otherDrafts,
     } = state;
     // Field staff carry one program; scope client search to it (DSP -> ddd, Caregiver -> hha).
     const clientType = user?.applicantType === 'support_coordinator' || user?.role === 'support_coordinator'
@@ -528,8 +543,13 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
         return response.shifts;
     };
 
-    /** Updates the draft saved for each date, creates the rest, and deletes drafts no longer on the form. */
-    const writeShifts = async (rows: CreateShiftRequest[], drafts: Shift[]) => {
+    /**
+     * Updates the draft saved for each date, creates the rest, and deletes drafts no longer on the form.
+     * Only this timesheet's drafts are touched, and nothing is deleted unless every write succeeded.
+     */
+    const writeShifts = async (rows: CreateShiftRequest[], allDrafts: Shift[]) => {
+        const drafts = rows.length > 0
+            ? allDrafts.filter(draft => reopenedIds.current.has(draft.id) || sameTimesheet(draft, rows[0])) : [];
         const keys = new Set(rows.map(draftKey));
         const writes = rows.map(row => {
             const draft = drafts.find(item => draftKey(item) === draftKey(row));
@@ -554,8 +574,11 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
                 ...(row.serviceLocationSource ? {serviceLocationSource: row.serviceLocationSource} : {}),
             });
         });
-        const removals = drafts.filter(draft => !keys.has(draftKey(draft))).map(draft => deleteShift(draft.id));
-        const [written, removed] = await Promise.all([Promise.allSettled(writes), Promise.allSettled(removals)]);
+        const written = await Promise.allSettled(writes);
+        // A day moved to another date is a create plus a delete: keep the old draft if anything failed.
+        const removed = written.every(result => result.status === 'fulfilled')
+            ? await Promise.allSettled(drafts.filter(draft => !keys.has(draftKey(draft))).map(draft => deleteShift(draft.id)))
+            : [];
         return {
             saved: written.filter(result => result.status === 'fulfilled').length,
             failed: [...written, ...removed].filter(result => result.status === 'rejected').length,
@@ -680,6 +703,7 @@ export default function ManualTimesheetForm({state, onSubmitted, pinnedFooter = 
             {loadingDrafts && <p role="status" className="flex items-center gap-2 text-sm text-[#5d6b73] dark:text-[#9aa4a8]">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true"/> Loading your saved progress…
             </p>}
+            {otherDrafts && <Hint>You have more saved timesheets. The next one opens after you submit this one.</Hint>}
 
             {!showNames && (group || assignedClients.length > 1) && <div className="flex items-center justify-between gap-4 rounded-[8px] border border-[#e3e8ea] px-4 py-3 dark:border-white/10">
                 <span className="min-w-0">

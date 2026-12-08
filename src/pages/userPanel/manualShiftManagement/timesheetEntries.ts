@@ -184,3 +184,13 @@ export const pastSignInDates = (rows: CreateShiftRequest[], needsSignIn: (row: C
 
 /** Draft key: one row per client and date. */
 export const draftKey = (row: {clientId?: string | null; date: string}) => `${row.clientId || ''}|${row.date}`;
+
+type DraftScope = {clientId?: string | null; groupTimesheetId?: string | null};
+
+/**
+ * Whether a draft belongs to the same timesheet as `scope`: the same group outing, or for a
+ * single client, that client's drafts outside any outing. Other drafts are never read or changed.
+ */
+export const sameTimesheet = (draft: DraftScope, scope: DraftScope) => scope.groupTimesheetId
+    ? draft.groupTimesheetId === scope.groupTimesheetId
+    : !draft.groupTimesheetId && Boolean(scope.clientId) && draft.clientId === scope.clientId;
