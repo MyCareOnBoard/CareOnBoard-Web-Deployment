@@ -310,3 +310,22 @@ describe("CiAttendancePanel", () => {
     expect(screen.queryByText("Community inclusion")).not.toBeInTheDocument();
   });
 });
+
+it("keeps recorded EVV times read-only and uses the returned attendance correction", async () => {
+  const clocks = { clockedInAt: "2026-11-23T15:02:00Z", clockedOutAt: "2026-11-23T18:00:00Z" };
+  const attendance = entry("c1", "ABC123", clocks);
+  const evv = { ...entry("c2", "DEF456", clocks), shift: { ...attendance.shift, signInMethod: "clock", ...clocks } };
+  api.listSessions.mockResolvedValue([{ ...session, roster: [attendance, evv] }]);
+  api.saveAttendance.mockResolvedValue({ ...session, roster: [entry("c1", "ABC123", { ...clocks, clockedOutAt: "2026-11-23T17:46:00Z" }), evv] });
+  renderPanel();
+  const editable = await screen.findByLabelText("Sign out time for Client ABC123");
+  expect(screen.queryByLabelText("Sign in time for Client DEF456")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Sign out time for Client DEF456")).not.toBeInTheDocument();
+  expect(screen.getAllByTitle("Correct EVV times with a manual timesheet")).toHaveLength(2);
+  fireEvent.change(editable, { target: { value: "12:45" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save attendance" }));
+  await waitFor(() => expect(editable).toHaveValue("12:46"));
+  const [, marks] = api.saveAttendance.mock.calls[0];
+  expect(marks).toEqual([expect.objectContaining({ clientId: "c1", signOut: "12:45", attendance: "attended" })]);
+  expect(marks[0]).not.toHaveProperty("signIn");
+});

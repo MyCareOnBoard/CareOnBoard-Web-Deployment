@@ -15,9 +15,10 @@ import { useAuth } from "@/utils/auth";
 import { useToast } from "@/hooks/use-toast";
 import { useEffectiveAgencyMode } from "@/hooks/useEffectiveAgencyMode";
 import { cn } from "@/lib/utils";
+import { shiftTimeZone } from "@/lib/shift-time";
 import { Routes } from "@/routes/constants";
 import {
-  ABSENCE_REASONS, CI_PROGRAMS, CI_PROGRAM_KEYS, absenceReasonLabel, addDays, apiErrorMessage, ciApi, formatCivilDate, formatClock, listProgramStaff, nowClock, rosterLabel, todayCivil,
+  ABSENCE_REASONS, CI_PROGRAMS, CI_PROGRAM_KEYS, absenceReasonLabel, addDays, apiErrorMessage, ciApi, formatCivilDate, formatClock, listProgramStaff, rosterLabel, todayCivil,
   type CiAbsenceReason, type CiAttendance, type CiAttendanceMark, type CiDashboard, type CiProgram, type CiRosterEntry, type CiSession,
 } from "@/lib/api/ci-tracker";
 
@@ -57,7 +58,14 @@ function Pill({ label, tone }: { label: string; tone: string }) {
   );
 }
 
-type Draft = Pick<CiRosterEntry, "attendance" | "signIn" | "signOut" | "absenceReason" | "absenceReasonCode">;
+type Draft = Pick<CiAttendanceMark, "attendance" | "signIn" | "signOut" | "absenceReason" | "absenceReasonCode">;
+const rosterClock = (date: Date) => date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: shiftTimeZone() });
+const mergeAttendance = (entry: CiRosterEntry, draft?: Draft): CiRosterEntry => ({
+  ...entry,
+  signIn: entry.shift?.clockedInAt ? rosterClock(new Date(entry.shift.clockedInAt)) : entry.signIn,
+  signOut: entry.shift?.clockedOutAt ? rosterClock(new Date(entry.shift.clockedOutAt)) : entry.signOut,
+  ...draft,
+});
 
 const BUTTON = "inline-flex h-10 cursor-pointer items-center gap-2 rounded-[8px] border border-[#dcdfe2] bg-white px-3.5 text-sm font-medium text-[#10141a] transition-colors hover:bg-[#f4f5f6] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:bg-transparent dark:text-[#f4f6f7] dark:hover:bg-white/5";
 const PRIMARY = "inline-flex h-10 cursor-pointer items-center gap-2 rounded-[8px] bg-[#003839] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#00494a] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#00a3a7] dark:text-[#06292a]";
@@ -141,11 +149,11 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
 
   const session = sessions?.find((s) => s.id === sessionId) ?? null;
   const roster = useMemo(() => {
-    const entries = (session?.roster ?? []).map((entry) => ({ ...entry, ...drafts[entry.clientId] }));
+    const entries = (session?.roster ?? []).map((entry) => mergeAttendance(entry, drafts[entry.clientId]));
     const q = search.trim().toLowerCase();
     return q ? entries.filter((e) => rosterLabel(e).toLowerCase().includes(q)) : entries;
   }, [session, drafts, search]);
-  const all = useMemo(() => (session?.roster ?? []).map((entry) => ({ ...entry, ...drafts[entry.clientId] })), [session, drafts]);
+  const all = useMemo(() => (session?.roster ?? []).map((entry) => mergeAttendance(entry, drafts[entry.clientId])), [session, drafts]);
   const counts = useMemo(() => ({
     expected: all.length,
     signedIn: all.filter((e) => ["attended", "late", "left_early"].includes(e.attendance) && e.signIn && !e.signOut).length,
@@ -182,12 +190,12 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
     const base = session?.roster.find((r) => r.clientId === clientId);
     if (!base) return;
     setDrafts((prev) => {
-      const current = prev[clientId] ?? { attendance: base.attendance, signIn: base.signIn, signOut: base.signOut, absenceReason: base.absenceReason, absenceReasonCode: base.absenceReasonCode ?? null };
+      const current = prev[clientId] ?? { attendance: base.attendance, absenceReason: base.absenceReason, absenceReasonCode: base.absenceReasonCode ?? null };
       return { ...prev, [clientId]: { ...current, ...patch } };
     });
   };
-  const signIn = (e: CiRosterEntry) => edit(e.clientId, { attendance: "attended", signIn: e.signIn || nowClock(), absenceReason: null, absenceReasonCode: null });
-  const signOut = (e: CiRosterEntry) => edit(e.clientId, { attendance: e.attendance === "scheduled" ? "attended" : e.attendance, signOut: nowClock() });
+  const signIn = (e: CiRosterEntry) => edit(e.clientId, { attendance: "attended", signIn: e.signIn || rosterClock(new Date()), absenceReason: null, absenceReasonCode: null });
+  const signOut = (e: CiRosterEntry) => edit(e.clientId, { attendance: e.attendance === "scheduled" ? "attended" : e.attendance, signOut: rosterClock(new Date()) });
   const absentValid = !!absentCode && (absentCode !== "other" || !!absentReason.trim());
   const confirmAbsent = () => {
     if (!absentFor || !absentValid) return;
@@ -345,6 +353,7 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
               ) : roster.map((e) => {
                 const absent = e.attendance === "absent";
                 const present = ["attended", "late", "left_early"].includes(e.attendance);
+                const evv = e.shift?.signInMethod === "clock";
                 const note = e.noteState ? NOTE_LABEL[e.noteState] ?? { label: e.noteState, tone: "neutral" } : null;
                 return (
                   <tr key={e.clientId} className={cn("border-t border-[#f0f1f3] dark:border-white/5", drafts[e.clientId] && "bg-[#fbfcf3] dark:bg-white/[0.03]")}>
@@ -360,14 +369,14 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
                     <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{e.serviceCode || def.label}{e.shift?.signInMethod === "attendance" ? <span className="block text-xs text-[#5b636b]">EVV exempt: client sign-in</span> : null}</td>
                     <td className="px-3 py-2.5">
                       {absent ? "—" : e.signIn ? (
-                        <input type="time" aria-label={`Sign in time for ${rosterLabel(e)}`} value={e.signIn} onChange={(ev) => edit(e.clientId, { signIn: ev.target.value, attendance: present ? e.attendance : "attended" })} className={TIME} />
+                        evv && e.shift?.clockedInAt ? <span title="Correct EVV times with a manual timesheet">{formatClock(e.signIn)}<span className="sr-only">. Correct EVV times with a manual timesheet</span></span> : <input type="time" aria-label={`Sign in time for ${rosterLabel(e)}`} value={e.signIn} onChange={(ev) => edit(e.clientId, { signIn: ev.target.value, attendance: present ? e.attendance : "attended" })} className={TIME} />
                       ) : (
                         <button type="button" className={cn(SMALL, "border-[#9fd6d7] text-[#0b5c5d]")} onClick={() => signIn(e)}><LogIn aria-hidden="true" className="h-3.5 w-3.5" />Sign in</button>
                       )}
                     </td>
                     <td className="px-3 py-2.5">
                       {absent || !e.signIn ? "—" : e.signOut ? (
-                        <input type="time" aria-label={`Sign out time for ${rosterLabel(e)}`} value={e.signOut} onChange={(ev) => edit(e.clientId, { signOut: ev.target.value })} className={TIME} />
+                        evv && e.shift?.clockedOutAt ? <span title="Correct EVV times with a manual timesheet">{formatClock(e.signOut)}<span className="sr-only">. Correct EVV times with a manual timesheet</span></span> : <input type="time" aria-label={`Sign out time for ${rosterLabel(e)}`} value={e.signOut} onChange={(ev) => edit(e.clientId, { signOut: ev.target.value, attendance: present ? e.attendance : "attended" })} className={TIME} />
                       ) : (
                         <button type="button" className={SMALL} onClick={() => signOut(e)}><LogOut aria-hidden="true" className="h-3.5 w-3.5" />Sign out</button>
                       )}

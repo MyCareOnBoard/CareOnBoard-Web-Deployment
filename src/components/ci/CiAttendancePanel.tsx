@@ -331,7 +331,7 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
   const edit = (entry: CiRosterEntry, patch: Partial<CiAttendanceMark>) =>
     setDraft((prev) => {
       const current = effective(entry, prev[entry.clientId]);
-      return { ...prev, [entry.clientId]: { clientId: entry.clientId, ...current, ...patch } as CiAttendanceMark };
+      return { ...prev, [entry.clientId]: { ...(prev[entry.clientId] ?? { clientId: entry.clientId, attendance: current.attendance, absenceReason: current.absenceReason, absenceReasonCode: current.absenceReasonCode }), ...patch } as CiAttendanceMark };
     });
 
   async function save() {
@@ -542,8 +542,10 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
                   const state = clientState(cur, entry);
                   const absent = state === "absent";
                   const name = `Client ${entry.clientRef}`;
-                  const signIn = cur.signIn ? toDeviceClock(session.date, cur.signIn) : mark ? "" : deviceClock(entry.shift?.clockedInAt);
-                  const signOut = cur.signOut ? toDeviceClock(session.date, cur.signOut) : mark ? "" : deviceClock(entry.shift?.clockedOutAt);
+                  const lockIn = entry.shift?.signInMethod !== "attendance" && !!entry.shift?.clockedInAt;
+                  const lockOut = entry.shift?.signInMethod !== "attendance" && !!entry.shift?.clockedOutAt;
+                  const signIn = !lockIn && mark?.signIn !== undefined ? toDeviceClock(session.date, mark.signIn) : deviceClock(entry.shift?.clockedInAt) || toDeviceClock(session.date, cur.signIn);
+                  const signOut = !lockOut && mark?.signOut !== undefined ? toDeviceClock(session.date, mark.signOut) : deviceClock(entry.shift?.clockedOutAt) || toDeviceClock(session.date, cur.signOut);
                   return [
                     <div key={entry.clientId} role="row" className={ROW}>
                       <div role="cell" className="flex min-w-0 items-center gap-2.5">
@@ -556,8 +558,8 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
                       </div>
                       <div role="cell" className="justify-self-end sm:justify-self-start"><StatusPill {...STATES[state]} /></div>
                       <TimeCell label="Sign in" who={name} value={absent ? null : signIn}
-                        onChange={(v) => edit(entry, { signIn: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" ? "attended" : cur.attendance })} />
-                      <TimeCell label="Sign out" who={name} value={absent ? null : signOut} onChange={(v) => edit(entry, { signOut: toOutingClock(session.date, v) })} />
+                        locked={lockIn} onChange={lockIn ? undefined : (v) => edit(entry, { signIn: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" ? "attended" : cur.attendance })} />
+                      <TimeCell label="Sign out" who={name} value={absent ? null : signOut} locked={lockOut} onChange={lockOut ? undefined : (v) => edit(entry, { signOut: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" && entry.shift?.clockedInAt ? "attended" : cur.attendance })} />
                       <div role="cell" className="col-span-2 sm:col-span-1 sm:text-right">
                         {absentFor !== entry.clientId && (
                           <button type="button" className={cn(LINK, absent ? LINK_OK : LINK_BAD)}
@@ -636,14 +638,14 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
   );
 }
 
-function TimeCell({ label, who, value, onChange }: { label: string; who: string; value: string | null; onChange?: (value: string) => void }) {
+function TimeCell({ label, who, value, locked, onChange }: { label: string; who: string; value: string | null; locked?: boolean; onChange?: (value: string) => void }) {
   return (
     <div role="cell">
       <span className="mb-1 block text-[11px] font-semibold text-[#5d6b73] sm:hidden dark:text-[#9aa4a8]">{label}</span>
       {value === null || (!onChange && !value)
         ? <span className={cn(SUB, "block")}>—</span>
         : !onChange
-        ? <span className={cn(TITLE, "block font-medium tabular-nums")}>{formatClock(value)}</span>
+        ? <span title={locked ? "Correct EVV times with a manual timesheet" : undefined} className={cn(TITLE, "block font-medium tabular-nums")}>{formatClock(value)}{locked && <span className="sr-only">. Correct EVV times with a manual timesheet</span>}</span>
         : <input type="time" aria-label={`${label} time for ${who}`} className={cn(FIELD, "h-9 tabular-nums")} value={value} onChange={(e) => onChange(e.target.value)} />}
     </div>
   );
