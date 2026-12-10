@@ -171,6 +171,32 @@ describe("CiAttendancePanel", () => {
     expect(staffRows).toEqual([{ employeeId: "e2", signIn: expect.stringMatching(/^\d{2}:\d{2}$/), signOut: null }]);
   });
 
+  it("signs a staff member in at the time of the tap, not when the sheet was drawn", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-11-23T15:00:00Z"));
+      renderPanel();
+      const staff = await screen.findByRole("table", { name: "Staff" });
+      vi.setSystemTime(new Date("2026-11-23T15:25:00Z"));
+      fireEvent.click(within(staff).getAllByRole("button", { name: "Sign in" })[0]);
+      await waitFor(() => expect(api.saveAttendance).toHaveBeenCalledTimes(1));
+      const [, , , staffRows] = api.saveAttendance.mock.calls[0] as [string, unknown[], unknown, Array<{ signIn: string }>];
+      expect(staffRows[0].signIn).toBe("10:25");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps Start trip on when switching to this week's logs", async () => {
+    api.listSessions.mockResolvedValue([{ ...session, roster: [entry("c1", "ABC123", { clockedInAt: "2026-11-23T15:02:00Z" }), entry("c2", "DEF456")] }]);
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start trip" })).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(screen.getByRole("tab", { name: "This week's logs" }));
+    await screen.findByText("0 of 1 logs submitted");
+    expect(screen.getByRole("button", { name: "Start trip" })).toHaveAttribute("aria-disabled", "false");
+  });
+
   it("always shows Start trip, and the live trip with its map while one runs", async () => {
     renderPanel();
     await screen.findByText("Client ABC123");

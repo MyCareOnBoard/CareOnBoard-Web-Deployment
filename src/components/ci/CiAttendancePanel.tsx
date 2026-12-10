@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Navigation, Plus, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import { useToast } from "@/hooks/use-toast";
@@ -136,6 +136,14 @@ export function CiAttendancePanel({ program, date, view, sessionId, onClose, onS
   const [dirty, setDirty] = useState(false);
   const [footer, setFooter] = useState<ReactNode>(null);
   const [header, setHeader] = useState<SheetHeader | null>(null);
+  // The attendance tab says whether a client is signed in; the logs tab keeps the last answer for this sheet.
+  const sheetKey = `${program}:${date ?? ""}:${view}:${sessionId ?? ""}`;
+  const [trippable, setTrippable] = useState({ key: sheetKey, value: false });
+  const canTrip = trippable.key === sheetKey && trippable.value;
+  const onHeader = useCallback((next: SheetHeader | null) => {
+    setHeader(next);
+    if (next) setTrippable({ key: sheetKey, value: !!next.canTrip });
+  }, [sheetKey]);
   const tripPanel = useTripPanel();
   const { trip } = useLiveTrip();
   const now = useTicker(!!trip);
@@ -151,8 +159,8 @@ export function CiAttendancePanel({ program, date, view, sessionId, onClose, onS
       Trip · {formatDurationMinutes(minutesSince(trip.startedAt, now))}
     </button>
   ) : (
-    <button type="button" aria-label="Start trip" aria-disabled={!header?.canTrip} title={header?.canTrip ? "Start trip" : "Sign in a client to start a trip"}
-      className={cn(TRIP, TRIP_IDLE, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")} onClick={() => header?.canTrip && tripPanel.open()}>
+    <button type="button" aria-label="Start trip" aria-disabled={!canTrip} title={canTrip ? "Start trip" : "Sign in a client to start a trip"}
+      className={cn(TRIP, TRIP_IDLE, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")} onClick={() => canTrip && tripPanel.open()}>
       <Navigation aria-hidden="true" className="h-4 w-4" /><span className="hidden sm:inline">Start trip</span>
     </button>
   );
@@ -171,8 +179,8 @@ export function CiAttendancePanel({ program, date, view, sessionId, onClose, onS
           ))}
         </div>
       )}
-      {program && <PanelTabs key={`${program}:${date ?? ""}:${view}:${sessionId ?? ""}`} program={program} initialDate={date ?? todayCivil()} initialView={view} sessionId={sessionId ?? null}
-        onBusy={setBusy} onDirty={setDirty} onFooter={setFooter} onHeader={setHeader} />}
+      {program && <PanelTabs key={sheetKey} program={program} initialDate={date ?? todayCivil()} initialView={view} sessionId={sessionId ?? null}
+        onBusy={setBusy} onDirty={setDirty} onFooter={setFooter} onHeader={onHeader} />}
     </SidePanel>
   );
 }
@@ -706,12 +714,14 @@ function StaffTable({ session, ids, viewerIds, busy, canSign, onSign }: {
             const mark = session.staffAttendance?.[id] ?? null;
             const state = staffState(mark);
             const name = session.staffNames?.[id] || "Staff member";
-            const now = outingNow();
-            const next: { label: string; row: CiStaffMarkInput } = state === "none"
-              ? { label: "Sign in", row: { employeeId: id, signIn: now, signOut: null } }
-              : state === "in"
-                ? { label: "Sign out", row: { employeeId: id, signIn: mark!.signIn, signOut: now < mark!.signIn! ? mark!.signIn : now } }
-                : { label: "Undo sign-out", row: { employeeId: id, signIn: mark!.signIn, signOut: null } };
+            const label = state === "none" ? "Sign in" : state === "in" ? "Sign out" : "Undo sign-out";
+            // The time is read on the tap, not when the row was drawn.
+            const row = (): CiStaffMarkInput => {
+              const now = outingNow();
+              if (state === "none") return { employeeId: id, signIn: now, signOut: null };
+              if (state === "in") return { employeeId: id, signIn: mark!.signIn, signOut: now < mark!.signIn! ? mark!.signIn : now };
+              return { employeeId: id, signIn: mark!.signIn, signOut: null };
+            };
             return (
               <div key={id} role="row" className={ROW}>
                 <div role="cell" className="flex min-w-0 items-center gap-2.5">
@@ -729,7 +739,7 @@ function StaffTable({ session, ids, viewerIds, busy, canSign, onSign }: {
                 <TimeCell label="Sign out" who={name} value={toDeviceClock(session.date, mark?.signOut)} />
                 <div role="cell" className="col-span-2 sm:col-span-1 sm:text-right">
                   {canSign(id) && (
-                    <button type="button" disabled={busy} className={cn(LINK, state === "out" ? LINK_BAD : LINK_OK)} onClick={() => onSign(next.row)}>{next.label}</button>
+                    <button type="button" disabled={busy} className={cn(LINK, state === "out" ? LINK_BAD : LINK_OK)} onClick={() => onSign(row())}>{label}</button>
                   )}
                 </div>
               </div>

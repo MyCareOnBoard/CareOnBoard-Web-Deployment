@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 import { CalendarDays, CirclePlus } from "lucide-react";
 import { addDays, differenceInCalendarDays, format, startOfDay } from "date-fns";
 import { Shift, ShiftActionStatus, ShiftStatus, formatShiftLocation, categorizeShifts, clockIn as apiClockIn, clockOut as apiClockOut } from "@/lib/api/shifts";
-import { APP_TIME_ZONE, dateKeyIn, shiftInstants, shiftTimesIn, viewerTimeZone } from "@/lib/shift-time";
+import { APP_TIME_ZONE, dateKeyIn, shiftInstants, shiftStartAt, shiftTimesIn, viewerTimeZone } from "@/lib/shift-time";
 import { ClockOutModal } from "./ClockOutModal";
 import { ClockInModal } from "./ClockInModal";
 import { LocationErrorModal } from "./LocationErrorModal";
@@ -157,7 +157,11 @@ export default function ShiftManagementPage() {
   );
   const todayShifts = { ...todayLoad, shifts: todayList };
   const currentShift = useMemo(
-    () => categorizeShifts(todayList, viewerZone).current ?? todayList.find(shift => isInProgress(shift, now)) ?? null,
+    () => categorizeShifts(todayList, viewerZone).current ?? todayList.find(shift => isInProgress(shift, now))
+      // The banner stays until the shift is completed or expired, even after its start or end time.
+      ?? [...todayList].filter(shift => shift.status !== ShiftStatus.COMPLETED && shift.status !== ShiftStatus.EXPIRED)
+        .sort((a, b) => (shiftStartAt(a)?.getTime() ?? Infinity) - (shiftStartAt(b)?.getTime() ?? Infinity))[0]
+      ?? null,
     [todayList, viewerZone, now],
   );
   const clockInWindow = useClockInOpen(currentShift);
@@ -168,10 +172,10 @@ export default function ShiftManagementPage() {
   const currentRunning = currentShift?.status === ShiftStatus.ONGOING || currentShift?.actionStatus === ShiftActionStatus.CLOCK_OUT;
   // The shift after the one in the Clock in / Clock out card (or the next one at all when there is none).
   const nextShift = useMemo(
-    () => nextUpcomingShift(todayList, now, currentShift?.actionStatus ? currentShift.id : undefined),
+    () => nextUpcomingShift(todayList, now, currentShift?.id),
     [todayList, now, currentShift],
   );
-  const upNextId = currentShift?.actionStatus && !currentRunning ? currentShift.id : nextShift?.id;
+  const upNextId = currentShift && !currentRunning ? currentShift.id : nextShift?.id;
 
   const selectedKey = toDateKey(selectedDay);
   const dayShifts = useMemo(() => stripShifts.shifts.filter(shift => shiftTimesIn(shift, viewerZone).dateKey === selectedKey), [stripShifts.shifts, selectedKey, viewerZone]);
@@ -416,7 +420,7 @@ export default function ShiftManagementPage() {
       <section aria-label="Schedule" className="flex flex-1 flex-col gap-4 rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(16,40,44,0.06)] sm:p-6 dark:bg-[#1b232b]">
         <DayStrip windowStart={windowStart} days={STRIP_DAYS} selected={selectedDay} onSelect={selectDay}/>
 
-        {currentShift?.actionStatus && (
+        {currentShift && (
           <CurrentShiftCard
             shift={currentShift}
             minutesLeft={timeRemaining}
