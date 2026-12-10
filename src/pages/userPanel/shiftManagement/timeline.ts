@@ -125,8 +125,8 @@ export function outingProgress(session: CiSession) {
 const sinceText = (minutes: number) => formatDuration(Math.max(1, Math.floor(minutes)));
 
 /**
- * What a timeline card shows. An outing with its session loaded is done only once every present
- * client, guest and staff member has signed out; any other shift goes by its clock in and out.
+ * What a timeline card shows. An outing with its session loaded is done only once the lead
+ * completes it; any other shift goes by its clock in and out.
  */
 export function cardState(shift: Shift, now: Date, session?: CiSession | null): CardState {
     const start = shiftStartAt(shift);
@@ -143,8 +143,9 @@ export function cardState(shift: Shift, now: Date, session?: CiSession | null): 
     };
 
     if (session && session.status !== 'cancelled') {
-        const {present, signedIn, done} = outingProgress(session);
-        if (done) return {status: 'done', progress: 100, text: null};
+        const {present, signedIn} = outingProgress(session);
+        // Done only once the lead completes it, not when everyone has signed out.
+        if (session.status === 'completed') return {status: 'done', progress: 100, text: null};
         return signedIn ? {status: 'live', progress: Math.round(signedIn / present * 100), text: `${signedIn} of ${present} signed in`} : notStarted();
     }
     const tone = shiftTone(shift, now);

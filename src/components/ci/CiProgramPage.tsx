@@ -86,6 +86,7 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
   // Settings are saved by the agency or its office staff (the API allows both).
   const canEditSettings = user?.userType === UserType.AGENCY || user?.userType === UserType.AGENCY_STAFF;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [completing, setCompleting] = useState(false);
   const [params, setParams] = useSearchParams();
   // One page for every program's attendance sheet: ?program= switches it.
   const requestedProgram = params.get("program") as CiProgram | null;
@@ -222,6 +223,20 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
     }
   };
 
+  const complete = async () => {
+    if (!session) return;
+    setCompleting(true);
+    try {
+      const updated = await ciApi.completeSession(session.id);
+      setSessions((prev) => prev?.map((s) => (s.id === updated.id ? updated : s)) ?? prev);
+      toast({ title: "Shift completed", description: "Attendance on this outing is now locked." });
+    } catch (error) {
+      toast({ title: "Couldn't complete the shift", description: apiErrorMessage(error, "Try again."), variant: "destructive" });
+    } finally {
+      setCompleting(false);
+    }
+  };
+
   const exportWeek = async () => {
     if (!week) return;
     try {
@@ -254,9 +269,15 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
             )}
             <button type="button" className={BUTTON} onClick={() => navigate(copy.history)}><FileClock aria-hidden="true" className="h-4 w-4" />History</button>
             {def.groupOuting && <button type="button" className={BUTTON} disabled={!session || session.status === "completed"} title={session?.status === "completed" ? "A completed outing can't take more attendees" : undefined} onClick={() => setAddOpen(true)}><UserPlus aria-hidden="true" className="h-4 w-4" />Add attendee</button>}
-            {def.groupOuting && <button type="button" className={PRIMARY} disabled={!dirty || saving} onClick={save}>
+            {def.groupOuting && <button type="button" className={PRIMARY} disabled={!dirty || saving || session?.status === "completed"} title={session?.status === "completed" ? "Attendance is locked once the shift is completed" : undefined} onClick={save}>
               {saving && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}Save attendance
             </button>}
+            {def.groupOuting && session && session.status !== "completed" && (
+              <button type="button" className={PRIMARY} disabled={!session.readyToComplete || dirty || completing}
+                title={dirty ? "Save attendance first" : session.readyToComplete ? undefined : "Sign everyone out first"} onClick={complete}>
+                {completing && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}Complete shift
+              </button>
+            )}
           </>
         }
       />

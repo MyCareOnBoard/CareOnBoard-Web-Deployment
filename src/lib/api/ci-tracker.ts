@@ -147,6 +147,12 @@ export interface CiSession {
   /** Names of the staff on the outing, by employee id. */
   staffNames?: Record<string, string>;
   status: "scheduled" | "in_progress" | "completed" | "cancelled";
+  /** Every client marked and everyone present signed out: the lead may complete it. */
+  readyToComplete?: boolean;
+  completedAt?: string | null;
+  completedBy?: string | null;
+  /** Each support staff member's own outing shift, by employee id. */
+  staffShiftIds?: Record<string, string>;
   notes: string;
   cancelReason: string | null;
   roster: CiRosterEntry[];
@@ -360,6 +366,7 @@ export const ciApi = {
   /** `guests`, when given, replaces the outing's guest list. */
   saveAttendance: async (id: string, marks: CiAttendanceMark[], guests?: CiGuest[], staff?: CiStaffMarkInput[]) =>
     unwrap<CiSession>(await axiosClient.put(`${BASE}/sessions/${encodeURIComponent(id)}/attendance`, { marks, ...(guests ? { guests } : {}), ...(staff?.length ? { staff } : {}) })),
+  completeSession: async (id: string) => unwrap<CiSession>(await axiosClient.post(`${BASE}/sessions/${encodeURIComponent(id)}/complete`)),
   cancelSession: async (id: string, reason: string) => unwrap<CiSession>(await axiosClient.post(`${BASE}/sessions/${encodeURIComponent(id)}/cancel`, { reason })),
 
   programShifts: async (params: { program: CiProgram; from: string; to: string; employeeId?: string }, signal?: AbortSignal) =>
@@ -520,6 +527,44 @@ export async function createOutingShifts(args: {
       results.push({ clientId, ok: true, shift: response?.shift });
     } catch (error) {
       results.push({ clientId, ok: false, error: apiErrorMessage(error, "The shift could not be created.") });
+    }
+  }
+  return results;
+}
+
+/**
+ * One shift per support staff member, so the outing is on their own dashboard and their
+ * sign-in and sign-out reach payroll. Tied to the outing's first client; never billed.
+ */
+export async function createSupportShifts(args: {
+  agencyId: string;
+  sessionId: string;
+  employeeIds: string[];
+  template: CiShiftTemplate;
+  clientId: string;
+  serviceCode?: string | null;
+}): Promise<{ employeeId: string; ok: boolean; shift?: Shift; error?: string }[]> {
+  const results = [];
+  for (const employeeId of args.employeeIds) {
+    try {
+      const response = await createShift({
+        agencyId: args.agencyId,
+        employeeId,
+        clientId: args.clientId,
+        ciSessionId: args.sessionId,
+        ciRole: "support",
+        date: args.template.date,
+        startTime: args.template.startTime,
+        endTime: args.template.endTime,
+        location: args.template.location || "Community",
+        serviceCode: args.serviceCode || args.template.serviceCode,
+        status: ShiftStatus.PENDING,
+        type: ShiftType.AUTOMATIC,
+        submissionStatus: SubmissionStatus.DRAFT,
+      }, { agencyId: args.agencyId });
+      results.push({ employeeId, ok: true, shift: response?.shift });
+    } catch (error) {
+      results.push({ employeeId, ok: false, error: apiErrorMessage(error, "The shift could not be created.") });
     }
   }
   return results;

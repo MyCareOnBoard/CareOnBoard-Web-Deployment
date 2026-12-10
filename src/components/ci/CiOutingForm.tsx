@@ -15,6 +15,7 @@ import {
   ciApi,
   apiErrorMessage,
   createOutingShifts,
+  createSupportShifts,
   ensureProgramGoalsDocuments,
   CI_LOCATION_CATEGORIES,
   CI_PROGRAMS,
@@ -237,11 +238,15 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
           // Each client's shift bills under their own SDR row (code and modifiers) for the service.
           const serviceCodes = Object.fromEntries([...clients].map((id) => [id, clientServiceCodes[id] || suggestions?.find((s) => s.clientId === id)?.serviceCode]));
           const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: leadId, template: shiftTemplate, clientIds: [...clients], serviceCodes });
+          // Each other staff member gets their own shift, so the outing is on their dashboard.
+          const firstClient = [...clients][0];
+          const support = await createSupportShifts({ agencyId, sessionId: session.id, employeeIds: others, template: shiftTemplate, clientId: firstClient, serviceCode: serviceCodes[firstClient] });
           daysSaved += 1;
-          total += results.length;
-          created.push(...results.flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
+          total += results.length + support.length;
+          created.push(...[...results, ...support].flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
           const label = days.length > 1 ? ` (${formatCivilDate(day)})` : "";
           failedRows.push(...results.filter((r) => !r.ok).map((f) => ({ name: `${nameOf(f.clientId)}${label}`, error: f.error || "" })));
+          failedRows.push(...support.filter((r) => !r.ok).map((f) => ({ name: `${staff.find((e) => e.id === f.employeeId)?.fullName || "Staff"}${label}`, error: f.error || "" })));
         } catch (error) {
           failedRows.push({ name: `Outing on ${formatCivilDate(day)}`, error: apiErrorMessage(error, "Not saved.") });
         }
@@ -254,11 +259,11 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
       const when = days.length > 1 ? ` over ${daysSaved} day${daysSaved === 1 ? "" : "s"}` : "";
       if (failedRows.length) {
         setFailures(failedRows);
-        toast({ title: `Outing saved${when}: ${created.length} of ${total + (days.length - daysSaved) * clients.size} shifts created`, description: "The items below weren't created.", variant: "destructive" });
+        toast({ title: `Outing saved${when}: ${created.length} of ${total + (days.length - daysSaved) * (clients.size + others.length)} shifts created`, description: "The items below weren't created.", variant: "destructive" });
         onCreated(created, false);
         return;
       }
-      toast({ title: "Outing scheduled", description: `${created.length} client shift${created.length === 1 ? "" : "s"} created${when}.` });
+      toast({ title: "Outing scheduled", description: `${created.length} shift${created.length === 1 ? "" : "s"} created${when}.` });
       onCreated(created, true);
     } catch (error) {
       toast({ title: "Outing not saved", description: apiErrorMessage(error, "Please try again."), variant: "destructive" });

@@ -301,7 +301,13 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
 
   const session = sessions?.find((s) => s.id === sessionId) ?? null;
   useEffect(() => { setDraft({}); setGuestDraft(null); setGuestName(""); setAbsentFor(null); }, [sessionId]);
-  useEffect(() => { onBusy(saving || clocking); }, [saving, clocking, onBusy]);
+  const viewerIds = [user?.profile?.id, user?.uid].filter((id): id is string => !!id);
+  const viewerIsLead = !!session && viewerIds.includes(session.leadEmployeeId);
+  // A completed outing is locked; only the lead signs clients and guests in or out.
+  const completed = session?.status === "completed";
+  const canEditClients = viewerIsLead && !completed;
+  const [completing, setCompleting] = useState(false);
+  useEffect(() => { onBusy(saving || clocking || completing); }, [saving, clocking, completing, onBusy]);
 
   const savedGuests = useMemo(() => session?.guests ?? [], [session]);
   const guests = guestDraft ?? savedGuests;
@@ -349,6 +355,21 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
       toast({ title: "Attendance not saved", description: apiErrorMessage(err, "Please try again."), variant: "destructive" });
     } finally {
       setSaving(false);
+    }
+  }
+
+  /** Lead only, once everyone is signed out. Attendance is locked from then on. */
+  async function complete() {
+    if (!session) return;
+    setCompleting(true);
+    try {
+      const updated = await ciApi.completeSession(session.id);
+      setSessions((prev) => prev?.map((s) => (s.id === updated.id ? updated : s)) ?? prev);
+      toast({ title: "Shift completed" });
+    } catch (err) {
+      toast({ title: "Shift not completed", description: apiErrorMessage(err, "Please try again."), variant: "destructive" });
+    } finally {
+      setCompleting(false);
     }
   }
 
@@ -446,28 +467,36 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
       <p className={SUB}>{changes ? plural(changes, "unsaved change") : "No changes yet"}</p>
       <div className="flex gap-2">
         {dirty && <button type="button" className={cn(BUTTON, "h-10")} disabled={saving} onClick={undo}>Undo changes</button>}
-        <button type="button" className={PRIMARY} disabled={!session || !dirty || saving} onClick={() => void save()}>{saving ? "Saving…" : "Save attendance"}</button>
+        {canEditClients && <button type="button" className={PRIMARY} disabled={!session || !dirty || saving} onClick={() => void save()}>{saving ? "Saving…" : "Save attendance"}</button>}
+        {viewerIsLead && !completed && (
+          <button type="button" className={PRIMARY} disabled={!session?.readyToComplete || dirty || completing}
+            title={dirty ? "Save attendance first" : session?.readyToComplete ? undefined : "Sign everyone out first"} onClick={() => void complete()}>
+            {completing ? "Completing…" : "Complete shift"}
+          </button>
+        )}
       </div>
     </div>
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [dirty, saving, session, draft, guestDraft, changes]);
+  ), [dirty, saving, session, draft, guestDraft, changes, completing, viewerIsLead, completed]);
   useEffect(() => { onFooter(footer); }, [footer, onFooter]);
   useEffect(() => () => onFooter(null), [onFooter]);
 
   const onOuting = (m: Movement | null): m is Movement => !!m && !!session
     && (m.sessionId ? m.sessionId === session.id : m.clients.some((c) => session.roster.some((r) => r.clientId === c.clientId)));
-  const viewerIds = [user?.profile?.id, user?.uid].filter((id): id is string => !!id);
   const staffMarks = session?.staffAttendance ?? {};
-  const viewerIsLead = !!session && viewerIds.includes(session.leadEmployeeId);
-  const canSignStaff = (employeeId: string) => viewerIsLead || viewerIds.includes(employeeId);
-  const openClients = session?.roster.filter((r) => r.shiftId && r.attendance !== "absent") ?? [];
+  // Each staff member signs only themselves: their hours feed payroll.
+  const canSignStaff = (employeeId: string) => !completed && viewerIds.includes(employeeId);
+  const openClients = canEditClients ? session?.roster.filter((r) => r.shiftId && r.attendance !== "absent") ?? [] : [];
   const clientsToIn = openClients.filter((r) => !r.shift?.clockedInAt).length;
   const clientsToOut = openClients.filter((r) => r.shift?.clockedInAt && !r.shift?.clockedOutAt).length;
   const staffToIn = staffIds.filter((id) => canSignStaff(id) && !staffMarks[id]?.signIn);
   const staffToOut = staffIds.filter((id) => canSignStaff(id) && staffMarks[id]?.signIn && !staffMarks[id]?.signOut);
   const anyoneIn = !!session?.roster.some((r) => r.shift?.clockedInAt) || staffIds.some((id) => staffMarks[id]?.signIn);
   const toIn = clientsToIn + staffToIn.length;
-  const action: SignAction | null = toIn ? { label: anyoneIn ? `Sign in the other ${toIn}` : "Sign everyone in", direction: "in" }
+  // Support staff only ever sign themselves, so their button says just that.
+  const action: SignAction | null = !viewerIsLead
+    ? staffToIn.length ? { label: "Sign in", direction: "in" } : staffToOut.length ? { label: "Sign out", direction: "out" } : null
+    : toIn ? { label: anyoneIn ? `Sign in the other ${toIn}` : "Sign everyone in", direction: "in" }
     : clientsToOut + staffToOut.length ? { label: "Sign out everyone", direction: "out" } : null;
 
   async function signStaff(rows: CiStaffMarkInput[]) {
@@ -520,7 +549,7 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
       {session && times && (
         <>
           <Progress session={session} states={session.roster.map((entry) => clientState(effective(entry, draft[entry.clientId]), entry))} staffStates={staffIds.map((id) => staffState(staffMarks[id]))}
-            startLabel={times.startLabel} busy={clocking} action={action} onAction={(direction) => void signEveryone(direction)} />
+            startLabel={times.startLabel} busy={clocking} action={completed ? null : action} onAction={(direction) => void signEveryone(direction)} />
           {onOuting(live.trip) ? (
             <LiveTripCard trip={live.trip} now={now} position={live.position} path={live.path} gpsNote={live.gpsNote} onOpen={tripPanel.open} />
           ) : onOuting(live.ended) ? (
@@ -558,10 +587,10 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
                       </div>
                       <div role="cell" className="justify-self-end sm:justify-self-start"><StatusPill {...STATES[state]} /></div>
                       <TimeCell label="Sign in" who={name} value={absent ? null : signIn}
-                        locked={lockIn} onChange={lockIn ? undefined : (v) => edit(entry, { signIn: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" ? "attended" : cur.attendance })} />
-                      <TimeCell label="Sign out" who={name} value={absent ? null : signOut} locked={lockOut} onChange={lockOut ? undefined : (v) => edit(entry, { signOut: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" && entry.shift?.clockedInAt ? "attended" : cur.attendance })} />
+                        locked={lockIn} onChange={lockIn || !canEditClients ? undefined : (v) => edit(entry, { signIn: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" ? "attended" : cur.attendance })} />
+                      <TimeCell label="Sign out" who={name} value={absent ? null : signOut} locked={lockOut} onChange={lockOut || !canEditClients ? undefined : (v) => edit(entry, { signOut: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" && entry.shift?.clockedInAt ? "attended" : cur.attendance })} />
                       <div role="cell" className="col-span-2 sm:col-span-1 sm:text-right">
-                        {absentFor !== entry.clientId && (
+                        {canEditClients && absentFor !== entry.clientId && (
                           <button type="button" className={cn(LINK, absent ? LINK_OK : LINK_BAD)}
                             onClick={() => absent ? edit(entry, { attendance: "attended", absenceReason: null, absenceReasonCode: null }) : (setAbsentFor(entry.clientId), setAbsentReason(""), setAbsentCode(""))}>
                             {absent ? "Mark present" : "Did not attend"}
@@ -608,21 +637,21 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
                       <StatusPill {...(guest.present ? STATES[guest.signOut ? "out" : "in"] : { label: "Not here", tone: "neutral" as Tone })} />
                     </div>
                     <TimeCell label="Sign in" who={guest.name} value={guest.present ? toDeviceClock(session.date, guest.signIn) : null}
-                      onChange={(v) => editGuest(guest.id, { signIn: toOutingClock(session.date, v) })} />
+                      onChange={canEditClients ? (v) => editGuest(guest.id, { signIn: toOutingClock(session.date, v) }) : undefined} />
                     <TimeCell label="Sign out" who={guest.name} value={guest.present ? toDeviceClock(session.date, guest.signOut) : null}
-                      onChange={(v) => editGuest(guest.id, { signOut: toOutingClock(session.date, v) })} />
-                    <div role="cell" className="col-span-2 flex gap-4 sm:col-span-1 sm:justify-end">
+                      onChange={canEditClients ? (v) => editGuest(guest.id, { signOut: toOutingClock(session.date, v) }) : undefined} />
+                    {canEditClients && <div role="cell" className="col-span-2 flex gap-4 sm:col-span-1 sm:justify-end">
                       <button type="button" className={cn(LINK, LINK_OK)}
                         onClick={() => editGuest(guest.id, guest.present ? { present: false, signIn: null, signOut: null } : { present: true, signIn: outingNow() })}>
                         {guest.present ? "Not here" : "Mark here"}
                       </button>
                       <button type="button" aria-label={`Remove guest ${guest.name}`} className={cn(LINK, LINK_BAD)}
                         onClick={() => setGuestDraft(guests.filter((g) => g.id !== guest.id))}>Remove</button>
-                    </div>
+                    </div>}
                   </div>
                 ))}
               </div>
-              {guests.length < MAX_GUESTS ? (
+              {!canEditClients ? null : guests.length < MAX_GUESTS ? (
                 <form className="flex flex-wrap items-center gap-2 border-t border-[#e8edef] px-3 py-2.5 sm:px-4 dark:border-white/10" onSubmit={(e) => { e.preventDefault(); addGuest(); }}>
                   <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-[#007679] dark:text-[#7fe0e2]" />
                   <input aria-label="Guest name" placeholder="Add a guest" value={guestName} maxLength={80} onChange={(e) => setGuestName(e.target.value)} className={cn(FIELD, "h-9 min-w-0 flex-1 px-3")} />
@@ -686,6 +715,9 @@ function Progress({ session, states, staffStates, startLabel, busy, action, onAc
         <div className="h-full rounded-full bg-[#007679] dark:bg-[#7fe0e2]" style={{ width: `${present ? Math.round((signedIn / present) * 100) : 0}%` }} />
       </div>
       {session.notes && <p className="mt-2 text-[13px] text-[#2a3138] dark:text-[#c9d1d4]">{session.notes}</p>}
+      {session.status === "completed" && session.completedAt && (
+        <p className="mt-2 text-[13px] text-[#2a3138] dark:text-[#c9d1d4]">Completed at {formatClock(new Date(session.completedAt).toTimeString().slice(0, 5))}. Attendance is locked.</p>
+      )}
       <button type="button" className={cn(PRIMARY, "mt-3 w-full")} disabled={busy || !action} onClick={() => action && onAction(action.direction)}>
         {busy ? "Working…" : action?.label ?? (everyoneOut ? "Everyone signed out" : "Sign everyone in")}
       </button>
@@ -693,7 +725,7 @@ function Progress({ session, states, staffStates, startLabel, busy, action, onAc
   );
 }
 
-/** Lead and supporting staff. The lead may sign any staff member in or out, supporting staff only themselves. */
+/** Lead and supporting staff. Each signs only themselves in or out. */
 function StaffTable({ session, ids, viewerIds, busy, canSign, onSign }: {
   session: CiSession;
   ids: string[];

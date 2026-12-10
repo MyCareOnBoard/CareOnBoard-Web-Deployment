@@ -53,10 +53,11 @@ describe('cardState', () => {
         expect(state).toMatchObject({status: 'live', text: '1 of 4 signed in', progress: 25});
     });
 
-    it('is completed when everyone has signed out, and not before', () => {
+    it('is done only once the lead completes it, not when everyone has signed out', () => {
         const everyone = {e1: {signIn: '10:00', signOut: '14:00'}, e2: {signIn: '10:00', signOut: '14:00'}};
         const roster = [{clientId: 'c1', attendance: 'attended', signIn: '10:00', signOut: '14:00'}] as CiSession['roster'];
-        expect(cardState(shift({ciSessionId: 'o1'}), at('15:00'), session({roster, staffAttendance: everyone})).status).toBe('done');
+        expect(cardState(shift({ciSessionId: 'o1'}), at('15:00'), session({roster, staffAttendance: everyone})).status).toBe('live');
+        expect(cardState(shift({ciSessionId: 'o1'}), at('15:00'), session({roster, staffAttendance: everyone, status: 'completed'})).status).toBe('done');
         expect(cardState(shift({ciSessionId: 'o1'}), at('15:00'), session({roster, staffAttendance: {e1: everyone.e1}})).status).toBe('live');
     });
 

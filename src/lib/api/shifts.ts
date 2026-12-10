@@ -143,6 +143,8 @@ export interface Shift {
     goalsAndDocumentsId?: string;
     /** Group outing this shift belongs to, and the attendance marked on it. */
     ciSessionId?: string | null;
+    /** "support": an extra staff member's own outing shift (payroll only, never billed). */
+    ciRole?: 'support' | null;
     /** Days of one manual timesheet logged for several clients (a group outing). */
     groupTimesheetId?: string | null;
     attendanceOutcome?: 'attended' | 'absent' | null;
@@ -178,6 +180,8 @@ export interface CreateShiftRequest {
     goalsAndDocumentsId?: string;
     /** Group outing (community inclusion / day program) this per-client shift belongs to. */
     ciSessionId?: string;
+    /** "support": an extra staff member's own outing shift (payroll only, never billed). */
+    ciRole?: 'support';
     /** Shared by every client's days on one manual timesheet logged as a group outing. */
     groupTimesheetId?: string;
     actionStatus?: ShiftActionStatus;
