@@ -1,6 +1,7 @@
 import { Check, X, Minus } from "lucide-react";
 import { Link } from "react-router";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   DAY_CELL_LABELS,
   FLAG_LABELS,
@@ -141,8 +142,24 @@ export function CiWeekList({ week, emptyText = "No attended days this week yet."
           {due && <> · logs due {new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(due)}</>}
         </p>
       )}
-      {!week || week.rows.length === 0 ? (
-        <p className="rounded-[12px] border border-[#e8edef] px-4 py-6 text-center text-[13px] text-[#5b636b] dark:border-white/10 dark:text-[#9aa4a8]">{week ? emptyText : "Loading…"}</p>
+      {!week ? (
+        <ul role="status" aria-label="Loading this week's logs" className="flex flex-col gap-3">
+          {[0, 1].map((i) => (
+            <li key={i} className="rounded-[12px] border border-[#e8edef] p-3 dark:border-white/10">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-32 motion-reduce:animate-none dark:bg-white/10" />
+                <Skeleton className="h-6 w-20 rounded-full motion-reduce:animate-none dark:bg-white/10" />
+              </div>
+              <div className="mt-2 grid grid-cols-7 gap-1">
+                {Array.from({ length: 7 }, (_, d) => <Skeleton key={d} className="mx-auto h-9 w-6 motion-reduce:animate-none dark:bg-white/10" />)}
+              </div>
+              <Skeleton className="mt-2 h-3 w-36 motion-reduce:animate-none dark:bg-white/10" />
+            </li>
+          ))}
+          <li className="sr-only">Loading this week's logs…</li>
+        </ul>
+      ) : week.rows.length === 0 ? (
+        <p className="rounded-[12px] border border-[#e8edef] px-4 py-6 text-center text-[13px] text-[#5b636b] dark:border-white/10 dark:text-[#9aa4a8]">{emptyText}</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {week.rows.map((row) => (

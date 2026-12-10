@@ -245,7 +245,7 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
               <button type="button" className={BUTTON} onClick={() => setSettingsOpen(true)}><Settings aria-hidden="true" className="h-4 w-4" />Settings</button>
             )}
             <button type="button" className={BUTTON} onClick={() => navigate(copy.history)}><FileClock aria-hidden="true" className="h-4 w-4" />History</button>
-            {def.groupOuting && <button type="button" className={BUTTON} disabled={!session} onClick={() => setAddOpen(true)}><UserPlus aria-hidden="true" className="h-4 w-4" />Add attendee</button>}
+            {def.groupOuting && <button type="button" className={BUTTON} disabled={!session || session.status === "completed"} title={session?.status === "completed" ? "A completed outing can't take more attendees" : undefined} onClick={() => setAddOpen(true)}><UserPlus aria-hidden="true" className="h-4 w-4" />Add attendee</button>}
             {def.groupOuting && <button type="button" className={PRIMARY} disabled={!dirty || saving} onClick={save}>
               {saving && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}Save attendance
             </button>}

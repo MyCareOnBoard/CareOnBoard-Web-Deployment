@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CiAttendancePanel } from "./CiAttendancePanel";
+import { setLiveTrip } from "@/components/movements/liveTrip";
+import type { Movement } from "@/lib/api/movements";
 
 const api = vi.hoisted(() => ({
   listSessions: vi.fn(),
@@ -10,24 +12,41 @@ const api = vi.hoisted(() => ({
   getSession: vi.fn(),
   getSettings: vi.fn(),
 }));
+const auth = vi.hoisted(() => ({ user: { uid: "u1", profile: { id: "e1" } } as { uid: string; profile: { id: string } } }));
 vi.mock("@/lib/api/ci-tracker", async () => ({
   ...(await vi.importActual<typeof import("@/lib/api/ci-tracker")>("@/lib/api/ci-tracker")),
   ciApi: api,
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+const shifts = vi.hoisted(() => ({ clockIn: vi.fn(), clockOut: vi.fn() }));
+vi.mock("@/lib/api/shifts", () => shifts);
+vi.mock("@/utils/auth/context/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("@/pages/userPanel/mileage/components/MileageMap", () => ({ default: () => <div data-testid="live-map" /> }));
 
-const entry = (clientId: string, clientRef: string) => ({
+const entry = (clientId: string, clientRef: string, shift: { clockedInAt?: string; clockedOutAt?: string } | null = null) => ({
   clientId, clientRef, shiftId: `s-${clientId}`, attendance: "scheduled", absenceReason: null, signIn: null, signOut: null,
   markedAt: null, noteState: null, goalsApproved: true,
+  shift: shift ? { signInMethod: "attendance", clockedInAt: shift.clockedInAt ?? null, clockedOutAt: shift.clockedOutAt ?? null, clockMethod: null, shiftStatus: null } : null,
 });
 const session = {
   id: "o1", program: "ci", date: "2026-11-23", startTime: "10:00", endTime: "13:00", timeZone: "America/New_York", serviceCode: "H2015-CI",
-  location: { name: "Central library" }, leadEmployeeId: "e1", employeeIds: ["e1"], status: "scheduled", notes: "", cancelReason: null,
+  location: { name: "Central library" }, leadEmployeeId: "e1", employeeIds: ["e1", "e2", "e3"], status: "scheduled", notes: "", cancelReason: null,
+  staffNames: { e1: "Ama Boateng", e2: "Kofi Asare", e3: "Efua Owusu" } as Record<string, string>,
+  staffAttendance: {} as Record<string, { signIn: string | null; signOut: string | null }>,
   roster: [entry("c1", "ABC123"), entry("c2", "DEF456")], counts: { total: 2, attended: 0, absent: 0, scheduled: 2 },
 };
+const trip = (patch: Partial<Movement> = {}): Movement => ({
+  id: "m1", employeeId: "e1", status: "active", clients: [{ clientId: "c1", clientRef: "ABC123", shiftId: "s-c1", droppedOffAt: null }],
+  sessionId: "o1", program: "ci", purposeCode: "community", purposeLabel: "Community outing", purposeNote: "", destination: null,
+  expectedReturnAt: null, startedAt: new Date(Date.now() - 14 * 60000).toISOString(), endedAt: null, endedReason: null, lastPoint: null,
+  distanceMeters: 3218.688, pointCount: 0, report: null, ...patch,
+});
+const renderPanel = (props: Partial<Parameters<typeof CiAttendancePanel>[0]> = {}) =>
+  render(<MemoryRouter><CiAttendancePanel program="ci" date="2026-11-23" view="attendance" onClose={vi.fn()} {...props} /></MemoryRouter>);
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
+  auth.user = { uid: "u1", profile: { id: "e1" } };
   api.listSessions.mockResolvedValue([session]);
   api.getSettings.mockResolvedValue({ allowGroupRespite: false });
   api.saveAttendance.mockImplementation(async (_id: string, marks: unknown[]) => ({ ...session, marks }));
@@ -38,30 +57,195 @@ beforeEach(() => {
       missingDates: ["2026-11-23"], incompleteDates: [], flags: [], goalsApproved: true }],
   });
 });
+afterEach(() => { act(() => setLiveTrip({ trip: null, ended: null })); });
+
+const primaryActions = () => screen.queryAllByRole("button", { name: /^(Sign everyone in|Sign in the other \d+|Sign out everyone)$/ });
 
 describe("CiAttendancePanel", () => {
   it("takes attendance by client reference, with did-not-attend and save", async () => {
-    render(<MemoryRouter><CiAttendancePanel program="ci" date="2026-11-23" view="attendance" onClose={vi.fn()} /></MemoryRouter>);
+    renderPanel();
     expect(await screen.findByText("Client ABC123")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign in all" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign out all" })).toBeInTheDocument();
+    expect(screen.getByText("Central library")).toBeInTheDocument();
+    expect(screen.getByText("0 of 5 signed in")).toBeInTheDocument();
+    const saveButton = screen.getByText("Save attendance");
+    expect(saveButton).toBeDisabled();
+    expect(screen.getByText("No changes yet")).toBeInTheDocument();
+    expect(screen.queryByText("Clients are shown by reference number only.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Mark all present")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Did not attend" })[1]);
-    expect(screen.getByRole("button", { name: "Mark did not attend" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("radio", { name: "Illness" }));
+    fireEvent.click(screen.getAllByText("Did not attend", { selector: "button" })[1]);
+    const confirm = screen.getByText("Mark did not attend");
+    expect(confirm).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Illness"));
     fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value: "Sick" } });
-    fireEvent.click(screen.getByRole("button", { name: "Mark did not attend" }));
-    fireEvent.click(screen.getByRole("button", { name: "Mark all present" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save attendance" }));
+    fireEvent.click(confirm);
+    fireEvent.change(screen.getByLabelText("Sign in time for Client ABC123"), { target: { value: "10:05" } });
+    expect(screen.getByText("2 unsaved changes")).toBeInTheDocument();
+    expect(screen.getByText("1 of 4 signed in")).toBeInTheDocument();
+    fireEvent.click(saveButton);
 
     await waitFor(() => expect(api.saveAttendance).toHaveBeenCalledTimes(1));
-    const marks = api.saveAttendance.mock.calls[0][1] as Array<{ clientId: string; attendance: string; absenceReason: string | null; absenceReasonCode?: string | null }>;
-    expect(marks.find((m) => m.clientId === "c1")?.attendance).toBe("attended");
+    const marks = api.saveAttendance.mock.calls[0][1] as Array<{ clientId: string; attendance: string; signIn: string | null; absenceReason: string | null; absenceReasonCode?: string | null }>;
+    expect(marks.find((m) => m.clientId === "c1")).toMatchObject({ attendance: "attended", signIn: "10:05" });
     expect(marks.find((m) => m.clientId === "c2")).toMatchObject({ attendance: "absent", absenceReason: "Sick", absenceReasonCode: "illness" });
   });
 
+  it("lists clients as table rows, never by name", async () => {
+    renderPanel();
+    const table = await screen.findByRole("table", { name: "Clients" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1]).getByText("Client ABC123")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Not arrived")).toBeInTheDocument();
+    expect(within(rows[1]).getByLabelText("Sign out time for Client ABC123")).toBeInTheDocument();
+  });
+
+  it("offers one primary action that follows the stage", async () => {
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    expect(primaryActions().map((b) => b.textContent)).toEqual(["Sign everyone in"]);
+  });
+
+  it("counts staff with clients: signs in the rest, then everyone out, then shows Completed", async () => {
+    const staffIn = { e1: { signIn: "09:55", signOut: null }, e2: { signIn: "09:58", signOut: null }, e3: { signIn: null, signOut: null } };
+    api.listSessions.mockResolvedValueOnce([{ ...session, staffAttendance: staffIn, roster: [entry("c1", "ABC123", { clockedInAt: "2026-11-23T15:02:00Z" }), entry("c2", "DEF456")] }]);
+    const { unmount } = renderPanel();
+    await screen.findByText("Client ABC123");
+    expect(primaryActions().map((b) => b.textContent)).toEqual(["Sign in the other 2"]);
+    expect(screen.getByText("3 of 5 signed in")).toBeInTheDocument();
+    unmount();
+
+    const allIn = { e1: { signIn: "09:55", signOut: null }, e2: { signIn: "09:58", signOut: null }, e3: { signIn: "10:00", signOut: null } };
+    api.listSessions.mockResolvedValueOnce([{ ...session, staffAttendance: allIn, roster: [entry("c1", "ABC123", { clockedInAt: "2026-11-23T15:02:00Z" }), entry("c2", "DEF456", { clockedInAt: "2026-11-23T15:03:00Z" })] }]);
+    const second = renderPanel();
+    await screen.findByText("Client ABC123");
+    expect(primaryActions().map((b) => b.textContent)).toEqual(["Sign out everyone"]);
+    second.unmount();
+
+    const allOut = { e1: { signIn: "09:55", signOut: "13:05" }, e2: { signIn: "09:58", signOut: "13:05" }, e3: { signIn: "10:00", signOut: "13:05" } };
+    const out = { clockedInAt: "2026-11-23T15:02:00Z", clockedOutAt: "2026-11-23T18:00:00Z" };
+    api.listSessions.mockResolvedValueOnce([{ ...session, status: "completed", staffAttendance: allOut, roster: [entry("c1", "ABC123", out), entry("c2", "DEF456", out)] }]);
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    expect(within(screen.getByRole("region", { name: "Progress" })).getByText("Completed")).toBeInTheDocument();
+    expect(primaryActions()).toHaveLength(0);
+  });
+
+  it("signs the staff the lead may sign, then the clients' shifts, from the main button", async () => {
+    shifts.clockIn.mockResolvedValue({});
+    api.saveAttendance.mockImplementation(async (_id: string, _marks: unknown[], _guests: unknown, staff: Array<{ employeeId: string; signIn: string }>) =>
+      ({ ...session, staffAttendance: Object.fromEntries(staff.map((s) => [s.employeeId, { signIn: s.signIn, signOut: null }])) }));
+    api.getSession.mockResolvedValue(session);
+    api.listSessions.mockResolvedValueOnce([{ ...session, roster: [entry("c1", "ABC123", {}), entry("c2", "DEF456", {})] }]);
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    fireEvent.click(screen.getByText("Sign everyone in"));
+    await waitFor(() => expect(shifts.clockIn).toHaveBeenCalledTimes(2));
+    const [, marks, guests, staff] = api.saveAttendance.mock.calls[0];
+    expect(marks).toEqual([]);
+    expect(guests).toBeUndefined();
+    expect((staff as Array<{ employeeId: string }>).map((s) => s.employeeId)).toEqual(["e1", "e2", "e3"]);
+    expect(shifts.clockIn).toHaveBeenCalledWith("s-c1", { attendance: true });
+  });
+
+  it("lets the lead act on every staff row and support staff only on their own", async () => {
+    const { unmount } = renderPanel();
+    let staff = await screen.findByRole("table", { name: "Staff" });
+    expect(within(staff).getAllByText("Support")).toHaveLength(2);
+    expect(within(staff).getByText("Lead")).toBeInTheDocument();
+    expect(within(staff).getByText("You")).toBeInTheDocument();
+    expect(within(staff).getByText("Kofi Asare")).toBeInTheDocument();
+    expect(within(staff).getAllByRole("button", { name: "Sign in" })).toHaveLength(3);
+    unmount();
+
+    auth.user = { uid: "u2", profile: { id: "e2" } };
+    renderPanel();
+    staff = await screen.findByRole("table", { name: "Staff" });
+    const rows = within(staff).getAllByRole("row");
+    expect(within(staff).getAllByRole("button", { name: "Sign in" })).toHaveLength(1);
+    expect(within(rows[2]).getByText("You")).toBeInTheDocument();
+    expect(within(rows[2]).getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    fireEvent.click(within(rows[2]).getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(api.saveAttendance).toHaveBeenCalledTimes(1));
+    const [, , , staffRows] = api.saveAttendance.mock.calls[0] as [string, unknown[], unknown, Array<{ employeeId: string; signIn: string; signOut: null }>];
+    expect(staffRows).toEqual([{ employeeId: "e2", signIn: expect.stringMatching(/^\d{2}:\d{2}$/), signOut: null }]);
+  });
+
+  it("always shows Start trip, and the live trip with its map while one runs", async () => {
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    expect(screen.getByRole("button", { name: "Start trip" })).toBeInTheDocument();
+
+    act(() => setLiveTrip({ trip: trip(), position: { lat: 40.7, lng: -74.1 }, path: [] }));
+    expect(screen.getByRole("button", { name: /Trip · 14 min/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open trip" })).toBeInTheDocument();
+    expect(screen.getByTestId("live-map")).toBeInTheDocument();
+    expect(screen.getByText("2.0 mi")).toBeInTheDocument();
+
+    act(() => setLiveTrip({ trip: null, ended: trip({ status: "ended", endedAt: new Date().toISOString() }) }));
+    expect(screen.getByRole("button", { name: "Start trip" })).toBeInTheDocument();
+    expect(screen.getByText("Trip ended")).toBeInTheDocument();
+    expect(screen.getByText("Report attached to the shift's notes")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start another trip" }));
+    expect(screen.queryByText("Trip ended")).not.toBeInTheDocument();
+  });
+
+  it("keeps Start trip off until a client is signed in, but never the running trip", async () => {
+    const Search = () => <output data-testid="search">{useLocation().search}</output>;
+    const { unmount } = render(<MemoryRouter><CiAttendancePanel program="ci" date="2026-11-23" view="attendance" onClose={vi.fn()} /><Search /></MemoryRouter>);
+    await screen.findByText("Client ABC123");
+    const start = screen.getByRole("button", { name: "Start trip" });
+    expect(start).toHaveAttribute("aria-disabled", "true");
+    expect(start).toHaveAttribute("title", "Sign in a client to start a trip");
+    fireEvent.click(start);
+    expect(screen.getByTestId("search")).toHaveTextContent("");
+    unmount();
+
+    api.listSessions.mockResolvedValueOnce([{ ...session, roster: [entry("c1", "ABC123", { clockedInAt: "2026-11-23T15:02:00Z" }), entry("c2", "DEF456")] }]);
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start trip" })).toHaveAttribute("aria-disabled", "false"));
+    expect(screen.getByRole("button", { name: "Start trip" })).toHaveAttribute("title", "Start trip");
+  });
+
+  it("enables the trip button while a trip runs even with nobody signed in", async () => {
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    act(() => setLiveTrip({ trip: trip(), position: { lat: 40.7, lng: -74.1 }, path: [] }));
+    expect(screen.getByRole("button", { name: /Trip · 14 min/ })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("shows skeletons shaped like the outing while it loads", async () => {
+    let resolve: (list: unknown[]) => void = () => undefined;
+    api.listSessions.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    renderPanel();
+    expect(screen.getByRole("status", { name: "Loading outings" })).toBeInTheDocument();
+    expect(screen.queryByText("Client ABC123")).not.toBeInTheDocument();
+    await act(async () => resolve([session]));
+    expect(await screen.findByText("Client ABC123")).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading outings" })).not.toBeInTheDocument();
+  });
+
+  it("shows week skeletons while this week's logs load", async () => {
+    api.weeklyStatus.mockReturnValueOnce(new Promise(() => undefined));
+    renderPanel({ view: "week" });
+    expect(await screen.findByRole("status", { name: "Loading this week's logs" })).toBeInTheDocument();
+  });
+
+  it("hides the program switcher when opened for an outing", async () => {
+    api.getSettings.mockResolvedValue({ allowGroupRespite: true });
+    const { unmount } = renderPanel({ onSwitchProgram: vi.fn() });
+    await screen.findByText("Client ABC123");
+    await waitFor(() => expect(screen.getByRole("tablist", { name: "Program" })).toBeInTheDocument());
+    unmount();
+    renderPanel({ onSwitchProgram: vi.fn(), sessionId: "o1" });
+    await screen.findByText("Client ABC123");
+    await waitFor(() => expect(api.getSettings).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("tablist", { name: "Program" })).not.toBeInTheDocument();
+  });
+
   it("adds guests who aren't clients and sends them with the save", async () => {
-    render(<MemoryRouter><CiAttendancePanel program="ci" date="2026-11-23" view="attendance" onClose={vi.fn()} /></MemoryRouter>);
+    renderPanel();
     await screen.findByText("Client ABC123");
     fireEvent.change(screen.getByLabelText("Guest name"), { target: { value: "  Sam (sister) " } });
     fireEvent.click(screen.getByRole("button", { name: "Add guest" }));
@@ -79,7 +263,7 @@ describe("CiAttendancePanel", () => {
   });
 
   it("opens on this week's logs when asked", async () => {
-    render(<MemoryRouter><CiAttendancePanel program="ci" date="2026-11-23" view="week" onClose={vi.fn()} /></MemoryRouter>);
+    renderPanel({ view: "week" });
     expect(await screen.findByText("Client ABC123")).toBeInTheDocument();
     expect(screen.getByText("0 of 1 logs submitted")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "This week's logs" })).toHaveAttribute("aria-selected", "true");

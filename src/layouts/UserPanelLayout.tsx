@@ -126,7 +126,7 @@ export default function UserPanelDashboardLayout({ children }: { children?: Reac
         <AnnouncementBanner endpoint="/employeePortal/announcements" viewAllPath={Routes.userPanel.announcements} className="mx-4 mb-4 sm:mx-8" />
         <div className="px-4 sm:px-8">{excludedPage ? <Navigate to={Routes.userPanel.dashboard} replace /> : isSc && location.pathname === Routes.userPanel.shiftManagement ? <Navigate to={Routes.userPanel.manualShiftManagement} replace /> : children ?? <Outlet />}</div>
       </main>
-      {!isSc && <CiAttendancePanel program={carePanel.program} date={carePanel.date} view={carePanel.view} onClose={carePanel.close} onSwitchProgram={(next) => openCare(next, { date: carePanel.date ?? undefined })} />}
+      {!isSc && <CiAttendancePanel program={carePanel.program} date={carePanel.date} view={carePanel.view} sessionId={carePanel.sessionId} onClose={carePanel.close} onSwitchProgram={(next) => openCare(next, { date: carePanel.date ?? undefined })} />}
       {!isSc && <MovementTracker />}
       <ScrollToTopButton />
     </div>}

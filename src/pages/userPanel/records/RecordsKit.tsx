@@ -119,26 +119,38 @@ interface PanelProps {
     onOpenChange: (open: boolean) => void;
     /** While true the panel can't be closed (a save is running). */
     busy?: boolean;
-    title: string;
-    description: string;
+    title: ReactNode;
+    /** Text, or a block of controls (rendered in a div rather than a paragraph). */
+    description: ReactNode;
     children: ReactNode;
     footer: ReactNode;
+    /** Buttons beside the close button. */
+    actions?: ReactNode;
+    /** About 760px on desktop and full screen on phones, for table-heavy sheets. */
+    wide?: boolean;
 }
 
 /** Right-anchored panel surface: centred on phones, pinned top-right from sm up. */
 export const SIDE_PANEL = 'flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-[440px] flex-col gap-0 overflow-hidden rounded-[16px] border-0 p-0 sm:left-auto sm:right-6 sm:top-6 sm:translate-x-0 sm:translate-y-0 dark:bg-[#1b232b]';
 export const SIDE_PANEL_OVERLAY = 'bg-[#10141a]/30';
+const SIDE_PANEL_WIDE = 'max-sm:h-dvh max-sm:max-h-dvh max-sm:w-screen max-sm:max-w-none max-sm:rounded-none sm:max-w-[760px] sm:max-h-[calc(100dvh-48px)]';
 
 /** Right-anchored form panel with a scrolling body and a pinned footer, as in the designs. */
-export function SidePanel({open, onOpenChange, busy, title, description, children, footer}: PanelProps) {
+export function SidePanel({open, onOpenChange, busy, title, description, children, footer, actions, wide}: PanelProps) {
+    const descriptionClass = 'mt-0.5 text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]';
     return <Dialog open={open} onOpenChange={value => { if (!busy) onOpenChange(value); }}>
-        <DialogContent showCloseButton={false} overlayClassName={SIDE_PANEL_OVERLAY} className={SIDE_PANEL}>
+        <DialogContent showCloseButton={false} overlayClassName={SIDE_PANEL_OVERLAY} className={cn(SIDE_PANEL, wide && SIDE_PANEL_WIDE)}>
             <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-4 pt-5">
-                <div>
+                <div className="min-w-0 flex-1">
                     <DialogTitle className="text-[18px] font-bold text-[#10141a] dark:text-[#f4f6f7]">{title}</DialogTitle>
-                    <DialogDescription className="mt-0.5 text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">{description}</DialogDescription>
+                    {typeof description === 'string'
+                        ? <DialogDescription className={descriptionClass}>{description}</DialogDescription>
+                        : <DialogDescription asChild><div className={descriptionClass}>{description}</div></DialogDescription>}
                 </div>
-                <CloseButton/>
+                <div className="flex shrink-0 items-center gap-2">
+                    {actions}
+                    <CloseButton/>
+                </div>
             </div>
             {children}
             <div className="shrink-0 border-t border-[#edf1f2] px-5 py-4 dark:border-white/10">{footer}</div>

@@ -1,25 +1,36 @@
-import {useEffect, useMemo, useRef} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {MapPin, Users} from 'lucide-react';
 import type {Shift} from '@/lib/api/shifts';
+import {ciApi, type CiSession} from '@/lib/api/ci-tracker';
+import {useCarePanel} from '@/components/ci/carePanel';
+import {Badge} from '@/components/ui/badge';
 import {Skeleton} from '@/components/ui/skeleton';
 import {cn} from '@/lib/utils';
 import {viewerTimeZone} from '@/lib/shift-time';
-import {clientLabel, formatClock, layoutDay, shiftTitle, shiftTone, visibleHours, type ShiftTone} from '../timeline';
+import {cardState, clientLabel, formatClock, layoutDay, shiftAddress, shiftTitle, visibleHours, type CardStatus} from '../timeline';
 import {useNow} from '../useNow';
 
 const HOUR_HEIGHT = 96;
 const LABEL_WIDTH = 84;
 /** Narrowest a lane may get before the grid scrolls sideways. */
 const MIN_LANE_WIDTH = 176;
-/** Each card is this tall whatever the shift length, so short shifts get their own lane. */
-const CARD_HEIGHT = 92;
-const CARD_MIN_SPAN = 60;
+/** Shifts at least this long get the full card; shorter ones get the time and status only. */
+const FULL_MIN_MINUTES = 90;
+const FULL_CARD = 136;
+const COMPACT_CARD = 56;
+/** Lanes are chosen as if every shift were at least this long, so a compact card never covers the next one. */
+const CARD_MIN_SPAN = Math.ceil((COMPACT_CARD + 8) / HOUR_HEIGHT * 60);
+/** Placeholder card height in the skeleton. */
+const SKELETON_CARD = 92;
 
-const toneBar: Record<ShiftTone, string> = {
-    completed: 'bg-[#20a35c]', ongoing: 'bg-[#2b82ff]', upcoming: 'bg-[#b2b2b3] dark:bg-[#5d6b73]', missed: 'bg-[#d53411]',
+const statusStyle: Record<CardStatus, {label: string; bar: string; chip: string; fill: string}> = {
+    upcoming: {label: 'Upcoming', bar: 'bg-[#2b82ff]', chip: 'bg-[#2b82ff]/[0.14] text-[#1f5fbf] dark:text-[#7db1ff]', fill: 'bg-[#2b82ff]'},
+    live: {label: 'In progress', bar: 'bg-[#20a35c]', chip: 'bg-[#20a35c]/15 text-[#157a3f] dark:text-[#52d58a]', fill: 'bg-[#20a35c]'},
+    done: {label: 'Completed', bar: 'bg-[#8a979d] dark:bg-[#5d6b73]', chip: 'bg-[#8a979d]/20 text-[#5d6b73] dark:text-[#9aa4a8]', fill: 'bg-[#8a979d]'},
+    late: {label: 'Needs sign-in', bar: 'bg-[#e0a100]', chip: 'bg-[#e0a100]/[0.18] text-[#8a6100] dark:text-[#f0c14a]', fill: 'bg-[#e0a100]'},
+    missed: {label: 'Missed', bar: 'bg-[#d53411]', chip: 'bg-[#d53411]/[0.12] text-[#b02a0d] dark:text-[#ff8a73]', fill: 'bg-[#d53411]'},
 };
-const toneLabel: Record<ShiftTone, string> = {
-    completed: 'Completed', ongoing: 'In progress', upcoming: 'Upcoming', missed: 'Missed',
-};
+const ROW = 'flex w-full items-center gap-1.5 text-[12px] leading-4 text-[#5d6b73] dark:text-[#9aa4a8]';
 
 /** "11:15 Am" as in the designs' current-time tag. */
 const nowTag = (minutes: number) => formatClock(minutes).replace(/ (a|p)m$/, (_, period: string) => ` ${period.toUpperCase()}m`);
@@ -64,6 +75,21 @@ export default function DayTimeline({shifts, showNow, onOpen}: Props) {
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
     const nowVisible = showNow && nowMinutes >= first * 60 && nowMinutes <= last * 60;
 
+    // One request for the day's outings (the API returns only the viewer's); reloaded when the shifts change or the sheet closes.
+    const outingDates = useMemo(() => cards.filter(card => card.ciSessionId).map(card => String(card.date).slice(0, 10)).sort(), [cards]);
+    const from = outingDates[0];
+    const to = outingDates[outingDates.length - 1];
+    const sheetOpen = !!useCarePanel().program;
+    const [sessions, setSessions] = useState<Map<string, CiSession>>(() => new Map());
+    useEffect(() => {
+        if (!from || !to || sheetOpen) return;
+        const controller = new AbortController();
+        ciApi.listSessions({from, to}, controller.signal)
+            .then(list => setSessions(new Map(list.map(session => [session.id, session]))))
+            .catch(() => undefined);
+        return () => controller.abort();
+    }, [from, to, sheetOpen, shifts]);
+
     // Open near the current time, or the first shift, rather than at the top of the day.
     // Runs when the day's layout changes, not on every clock tick.
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -76,7 +102,8 @@ export default function DayTimeline({shifts, showNow, onOpen}: Props) {
         }
     }, [items, showNow, first, last]);
 
-    const height = Math.max(top(last * 60), ...items.map(item => top(item.start) + CARD_HEIGHT)) + 16;
+    const cardHeight = (item: (typeof items)[number]) => item.fullEnd - item.start >= FULL_MIN_MINUTES ? FULL_CARD : COMPACT_CARD;
+    const height = Math.max(top(last * 60), ...items.map(item => top(item.start) + cardHeight(item) + 8)) + 16;
 
     return <div ref={scrollRef} className="max-h-[max(360px,calc(100dvh-340px))] overflow-auto pb-2 pt-3">
         <div className="relative" style={{height, minWidth: LABEL_WIDTH + lanes * MIN_LANE_WIDTH}}>
@@ -87,21 +114,42 @@ export default function DayTimeline({shifts, showNow, onOpen}: Props) {
 
             <ul aria-label="Shifts on this day">
                 {items.map(item => {
-                    const tone = shiftTone(item.shift, now);
+                    const session = item.shift.ciSessionId ? sessions.get(item.shift.ciSessionId) : undefined;
+                    const state = cardState(item.shift, now, session);
+                    const style = statusStyle[state.status];
+                    const full = cardHeight(item) === FULL_CARD;
                     const range = `${formatClock(item.start)} - ${formatClock(item.fullEnd % (24 * 60))}`;
+                    const subtitle = cardSubtitle(item.shift, groupSize);
+                    const place = item.shift.ciSessionId ? session?.location?.name : shiftAddress(item.shift);
                     const lanePart = `(100% - ${LABEL_WIDTH}px) / ${item.lanes}`;
+                    const chip = <Badge className={cn('h-5 shrink-0 gap-1 border-transparent px-2 py-0 text-[11px] leading-none', style.chip)}>
+                        <span className="size-1.5 rounded-full bg-current" aria-hidden="true"/>{style.label}
+                    </Badge>;
                     return <li key={item.shift.id} className="absolute z-[1]"
                         style={{top: top(item.start), left: `calc(${LABEL_WIDTH}px + ${lanePart} * ${item.lane})`, width: `calc(${lanePart} - 8px)`}}>
-                        <span className={cn('absolute left-0 top-0 w-1 rounded-full', toneBar[tone])} style={{height: Math.max(top(item.end) - top(item.start), 8)}} aria-hidden="true"/>
+                        <span className={cn('absolute left-0 top-0 w-1 rounded-full', style.bar)} style={{height: Math.max(top(item.end) - top(item.start), 8)}} aria-hidden="true"/>
                         <button type="button" onClick={() => onOpen(item.shift)}
-                            aria-label={[shiftTitle(item.shift), range, cardSubtitle(item.shift, groupSize), toneLabel[tone]].join(', ')}
-                            className="absolute left-2 top-1.5 flex w-[calc(100%-8px)] max-w-[240px] cursor-pointer flex-col items-start justify-start gap-1.5 overflow-hidden rounded-[6px] border border-[#e3e8ea] bg-white px-2.5 py-2 text-left transition-colors hover:border-[#c9d3d6] hover:bg-[#f7f9f9] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#007679] dark:border-white/10 dark:bg-[#1b232b] dark:hover:bg-white/[0.04]"
-                            style={{height: CARD_HEIGHT - 8}}>
-                            <span className="w-full truncate text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">{shiftTitle(item.shift)}</span>
-                            <span className="flex w-full flex-col">
-                                <span className="truncate text-[13px] font-medium text-[#10141a] dark:text-[#dbe3e6]">{range}</span>
-                                <span className="truncate text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">{cardSubtitle(item.shift, groupSize)}</span>
-                            </span>
+                            aria-label={[shiftTitle(item.shift), range, subtitle, style.label, state.text].filter(Boolean).join(', ')}
+                            className="absolute left-2 top-1.5 flex w-[calc(100%-8px)] max-w-[240px] cursor-pointer flex-col items-start justify-start gap-1 overflow-hidden rounded-[6px] border border-[#e3e8ea] bg-white px-2.5 py-2 text-left transition-colors hover:border-[#c9d3d6] hover:bg-[#f7f9f9] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#007679] dark:border-white/10 dark:bg-[#1b232b] dark:hover:bg-white/[0.04]"
+                            style={{height: cardHeight(item)}}>
+                            <span className="w-full truncate text-[15px] font-bold leading-5 text-[#10141a] dark:text-[#f4f6f7]">{range}</span>
+                            {full ? <>
+                                <span className="w-full truncate text-[13px] leading-[18px] text-[#5d6b73] dark:text-[#9aa4a8]">{shiftTitle(item.shift)}</span>
+                                <span className={ROW}><Users className="size-3.5 shrink-0" aria-hidden="true"/><span className="truncate">{subtitle}</span></span>
+                                <span className={ROW}>{place ? <><MapPin className="size-3.5 shrink-0" aria-hidden="true"/><span className="truncate">{place}</span></> : null}</span>
+                                <span className="mt-auto flex w-full flex-col gap-1">
+                                    <span className="h-1 w-full overflow-hidden rounded-full bg-[#e3e8ea] dark:bg-white/10" aria-hidden="true">
+                                        <span className={cn('block h-full rounded-full', style.fill)} style={{width: `${state.progress}%`}}/>
+                                    </span>
+                                    <span className="flex w-full items-center justify-between gap-2">
+                                        {chip}
+                                        <span className="truncate text-[11px] text-[#5d6b73] dark:text-[#9aa4a8]">{state.text}</span>
+                                    </span>
+                                </span>
+                            </> : <span className="flex w-full items-center gap-2">
+                                {chip}
+                                <span className="truncate text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">{subtitle}</span>
+                            </span>}
                         </button>
                     </li>;
                 })}
@@ -125,7 +173,7 @@ export function DayTimelineSkeleton() {
             {Array.from({length: hours}, (_, hour) => <Skeleton key={hour} className="absolute left-0 h-4 w-14 -translate-y-1/2 motion-reduce:animate-none dark:bg-white/10" style={{top: hour * HOUR_HEIGHT}}/>)}
             {blocks.map(([start, length, lane]) => <div key={start} className="absolute" style={{top: start * HOUR_HEIGHT, left: `calc(${LABEL_WIDTH}px + (100% - ${LABEL_WIDTH}px) / 2 * ${lane})`, width: `calc((100% - ${LABEL_WIDTH}px) / 2 - 8px)`}}>
                 <Skeleton className="absolute left-0 top-0 w-1 rounded-full motion-reduce:animate-none dark:bg-white/10" style={{height: length * HOUR_HEIGHT}}/>
-                <div className="absolute left-2 top-1.5 flex w-[calc(100%-8px)] max-w-[240px] flex-col gap-2 rounded-[6px] border border-[#e3e8ea] px-2.5 py-2.5 dark:border-white/10" style={{height: CARD_HEIGHT - 8}}>
+                <div className="absolute left-2 top-1.5 flex w-[calc(100%-8px)] max-w-[240px] flex-col gap-2 rounded-[6px] border border-[#e3e8ea] px-2.5 py-2.5 dark:border-white/10" style={{height: SKELETON_CARD - 8}}>
                     <Skeleton className="h-4 w-3/4 motion-reduce:animate-none dark:bg-white/10"/>
                     <Skeleton className="h-3 w-1/2 motion-reduce:animate-none dark:bg-white/10"/>
                     <Skeleton className="h-3 w-1/3 motion-reduce:animate-none dark:bg-white/10"/>

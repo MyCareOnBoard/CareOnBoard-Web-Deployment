@@ -17,6 +17,7 @@ import {
   type MovementPoint,
 } from "@/lib/api/movements";
 import { useTripPanel } from "./tripPanel";
+import { setLiveTrip } from "./liveTrip";
 
 const BUTTON = "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#e3e8ea] bg-white px-3 text-[13px] font-semibold text-[#10141a] hover:bg-[#f3f5f6] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-transparent dark:text-[#f4f6f7] dark:hover:bg-white/5";
 const PRIMARY = "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[#003839] px-4 text-[14px] font-semibold text-white hover:bg-[#00494a] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#00a3a7] dark:text-[#06292a]";
@@ -162,6 +163,9 @@ export function MovementTracker() {
     }
   };
 
+  useEffect(() => { setLiveTrip({ trip, position, path, gpsNote }); }, [trip, position, path, gpsNote]);
+  useEffect(() => () => setLiveTrip({ trip: null, ended: null, position: null, path: [] }), []);
+
   const elapsed = trip ? minutesSince(trip.startedAt, now) : 0;
   const [footer, setFooter] = useState<ReactNode>(null);
 
@@ -190,6 +194,7 @@ export function MovementTracker() {
               const fix = await currentPosition();
               const started = await movementsApi.start({ ...input, position: fix ? { lat: fix.coords.latitude, lng: fix.coords.longitude, accuracy: fix.coords.accuracy } : null });
               if (fix) { const p = { lat: fix.coords.latitude, lng: fix.coords.longitude }; setPosition(p); setPath([p]); }
+              setLiveTrip({ ended: null });
               toast({ title: "Trip started", description: "The client's family can see the trip in their portal." });
               return started;
             })} />
@@ -199,6 +204,7 @@ export function MovementTracker() {
               const ended = await movementsApi.end(trip.id, input);
               setEnding(false);
               setPath([]);
+              setLiveTrip({ ended });
               toast({ title: "Trip ended", description: "The trip report is attached to the shift's notes." });
               panel.close();
               return ended;

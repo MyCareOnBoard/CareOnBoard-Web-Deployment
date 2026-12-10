@@ -116,6 +116,12 @@ export default function ShiftManagementPage() {
   const [selectedDay, setSelectedDay] = useState(() => startOfDay(new Date()));
   const [windowStart, setWindowStart] = useState(() => addDays(startOfDay(new Date()), -DAYS_BEFORE));
   const [openShift, setOpenShift] = useState<Shift | null>(null);
+
+  // Outings are attendance-only: the card opens the program sheet, not the clock-in details.
+  const openCard = (shift: Shift) => {
+    if (shift.ciSessionId) carePanel.open(shift.notesType === "day-habilitation" ? "day" : "ci", { date: shift.date, session: shift.ciSessionId ?? undefined });
+    else setOpenShift(shift);
+  };
   const [timesheetOpen, setTimesheetOpen] = useState(false);
 
   const [showClockInModal, setShowClockInModal] = useState(false);
@@ -443,7 +449,7 @@ export default function ShiftManagementPage() {
           </div>
         ) : (
           <div className="flex-1">
-            <DayTimeline shifts={dayShifts} showNow={isToday} onOpen={setOpenShift}/>
+            <DayTimeline shifts={dayShifts} showNow={isToday} onOpen={openCard}/>
           </div>
         )}
 

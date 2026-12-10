@@ -1,5 +1,6 @@
 import {ShiftStatus, formatShiftLocation, type Shift} from '@/lib/api/shifts';
-import {APP_TIME_ZONE, shiftStartAt, shiftTimesIn} from '@/lib/shift-time';
+import type {CiSession} from '@/lib/api/ci-tracker';
+import {APP_TIME_ZONE, shiftInstants, shiftStartAt, shiftTimesIn} from '@/lib/shift-time';
 import {workedHours} from '@/pages/userPanel/dashboard/overviewStats';
 import {shortClientId} from '@/pages/userPanel/dashboard/components/UpcomingTasks';
 
@@ -98,6 +99,60 @@ export function shiftTone(shift: Shift, now: Date = new Date()): ShiftTone {
     return 'upcoming';
 }
 
+export type CardStatus = 'upcoming' | 'live' | 'done' | 'late' | 'missed';
+
+export interface CardState {
+    status: CardStatus;
+    /** 0-100 for the card's progress bar. */
+    progress: number;
+    /** "Starts in 2h 10m", "2 of 3 signed in", "Started 12 min ago"; null when there is nothing to say. */
+    text: string | null;
+}
+
+/** Present clients, guests and staff on an outing, how many have signed in, and whether all of them have signed out. */
+export function outingProgress(session: CiSession) {
+    const clients = session.roster.filter(entry => entry.attendance !== 'absent')
+        .map(entry => entry.signOut || entry.shift?.clockedOutAt ? 'out' : entry.signIn || entry.shift?.clockedInAt ? 'in' : 'none');
+    const guests = (session.guests ?? []).filter(guest => guest.present !== false)
+        .map(guest => guest.signOut ? 'out' : guest.signIn ? 'in' : 'none');
+    const marks = session.staffAttendance ?? {};
+    const staff = [...new Set([session.leadEmployeeId, ...(session.employeeIds ?? [])])].filter(Boolean)
+        .map(id => marks[id]?.signOut ? 'out' : marks[id]?.signIn ? 'in' : 'none');
+    const states = [...clients, ...guests, ...staff];
+    return {present: states.length, signedIn: states.filter(state => state !== 'none').length, done: states.length > 0 && states.every(state => state === 'out')};
+}
+
+const sinceText = (minutes: number) => formatDuration(Math.max(1, Math.floor(minutes)));
+
+/**
+ * What a timeline card shows. An outing with its session loaded is done only once every present
+ * client, guest and staff member has signed out; any other shift goes by its clock in and out.
+ */
+export function cardState(shift: Shift, now: Date, session?: CiSession | null): CardState {
+    const start = shiftStartAt(shift);
+    const end = shiftInstants(shift)?.end ?? null;
+    const minutesSince = (date: Date) => (now.getTime() - date.getTime()) / 60_000;
+    const notStarted = (): CardState => start && minutesSince(start) < 0
+        ? {status: 'upcoming', progress: 0, text: `Starts in ${formatDuration(Math.ceil(-minutesSince(start)))}`}
+        : {status: 'late', progress: 0, text: start ? `Started ${sinceText(minutesSince(start))} ago` : null};
+    const running = (): CardState => {
+        if (!start || !end) return {status: 'live', progress: 0, text: null};
+        const length = (end.getTime() - start.getTime()) / 60_000;
+        const left = Math.ceil(-minutesSince(end));
+        return {status: 'live', progress: length > 0 ? Math.min(100, Math.max(0, Math.round(minutesSince(start) / length * 100))) : 100, text: left > 0 ? `Ends in ${formatDuration(left)}` : null};
+    };
+
+    if (session && session.status !== 'cancelled') {
+        const {present, signedIn, done} = outingProgress(session);
+        if (done) return {status: 'done', progress: 100, text: null};
+        return signedIn ? {status: 'live', progress: Math.round(signedIn / present * 100), text: `${signedIn} of ${present} signed in`} : notStarted();
+    }
+    const tone = shiftTone(shift, now);
+    if (tone === 'completed') return {status: 'done', progress: 100, text: null};
+    if (tone === 'missed') return {status: 'missed', progress: 0, text: null};
+    if (tone === 'ongoing') return running();
+    return notStarted();
+}
 /** A readable name for the shift: the client's service name, else its service code. */
 export function shiftTitle(shift: Shift) {
     const services = (shift.client as {services?: {code?: string; name?: string}[]} | undefined)?.services;

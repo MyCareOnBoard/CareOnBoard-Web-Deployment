@@ -20,6 +20,8 @@ const SLUGS: Record<CiProgram, string> = {
 export const CARE_PARAM = "care";
 export const CARE_DATE_PARAM = "careDate";
 export const CARE_VIEW_PARAM = "careView";
+/** The outing the sheet was opened for; the sheet then hides the program switcher. */
+export const CARE_SESSION_PARAM = "careSession";
 export type CareView = "attendance" | "week";
 
 /** Search string that opens a panel, for links that go to another page first. */
@@ -40,13 +42,15 @@ export function useCarePanel() {
   const requested = searchParams.get(CARE_DATE_PARAM);
   const date = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? requested : null;
   const view: CareView = searchParams.get(CARE_VIEW_PARAM) === "week" ? "week" : "attendance";
+  const sessionId = searchParams.get(CARE_SESSION_PARAM) || null;
 
-  const open = useCallback((next: CiProgram, options: { date?: string; view?: CareView } = {}) => {
+  const open = useCallback((next: CiProgram, options: { date?: string; view?: CareView; session?: string } = {}) => {
     setSearchParams((prev) => {
       const params = new URLSearchParams(prev);
       params.set(CARE_PARAM, SLUGS[next]);
       if (options.date) params.set(CARE_DATE_PARAM, options.date); else params.delete(CARE_DATE_PARAM);
       if (options.view === "week") params.set(CARE_VIEW_PARAM, "week"); else params.delete(CARE_VIEW_PARAM);
+      if (options.session) params.set(CARE_SESSION_PARAM, options.session); else params.delete(CARE_SESSION_PARAM);
       return params;
     });
   }, [setSearchParams]);
@@ -57,9 +61,10 @@ export function useCarePanel() {
       params.delete(CARE_PARAM);
       params.delete(CARE_DATE_PARAM);
       params.delete(CARE_VIEW_PARAM);
+      params.delete(CARE_SESSION_PARAM);
       return params;
     }, { replace: true });
   }, [setSearchParams]);
 
-  return { program, date, view, open, close };
+  return { program, date, view, sessionId, open, close };
 }

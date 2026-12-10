@@ -142,6 +142,10 @@ export interface CiSession {
   location: { id?: string; name: string; category?: string; address?: CiAddress | null } | null;
   leadEmployeeId: string;
   employeeIds: string[];
+  /** Staff sign-in/out by employee id; missing means not signed in. */
+  staffAttendance?: Record<string, CiStaffMark>;
+  /** Names of the staff on the outing, by employee id. */
+  staffNames?: Record<string, string>;
   status: "scheduled" | "in_progress" | "completed" | "cancelled";
   notes: string;
   cancelReason: string | null;
@@ -153,6 +157,16 @@ export interface CiSession {
   /** Returned after saving attendance, e.g. more people present than the staff ratio allows. */
   warnings?: CiWarning[];
 }
+
+/** A staff member's sign-in and sign-out on an outing (agency clock, HH:mm). */
+export interface CiStaffMark {
+  signIn: string | null;
+  signOut: string | null;
+  markedBy?: string | null;
+  markedAt?: string | null;
+}
+
+export type CiStaffMarkInput = { employeeId: string; signIn: string | null; signOut: string | null };
 
 export interface CiGuest {
   id: string;
@@ -344,8 +358,8 @@ export const ciApi = {
   updateSession: async (id: string, patch: Partial<Omit<CreateCiSessionInput, "program" | "date" | "clientIds">> & { addClientIds?: string[]; removeClientIds?: string[] }) =>
     unwrap<CiSession>(await axiosClient.patch(`${BASE}/sessions/${encodeURIComponent(id)}`, patch)),
   /** `guests`, when given, replaces the outing's guest list. */
-  saveAttendance: async (id: string, marks: CiAttendanceMark[], guests?: CiGuest[]) =>
-    unwrap<CiSession>(await axiosClient.put(`${BASE}/sessions/${encodeURIComponent(id)}/attendance`, guests ? { marks, guests } : { marks })),
+  saveAttendance: async (id: string, marks: CiAttendanceMark[], guests?: CiGuest[], staff?: CiStaffMarkInput[]) =>
+    unwrap<CiSession>(await axiosClient.put(`${BASE}/sessions/${encodeURIComponent(id)}/attendance`, { marks, ...(guests ? { guests } : {}), ...(staff?.length ? { staff } : {}) })),
   cancelSession: async (id: string, reason: string) => unwrap<CiSession>(await axiosClient.post(`${BASE}/sessions/${encodeURIComponent(id)}/cancel`, { reason })),
 
   programShifts: async (params: { program: CiProgram; from: string; to: string; employeeId?: string }, signal?: AbortSignal) =>

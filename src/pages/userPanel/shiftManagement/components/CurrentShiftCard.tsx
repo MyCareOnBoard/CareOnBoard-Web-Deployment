@@ -57,6 +57,11 @@ export function isSignInShift(shift: Shift | null | undefined): boolean {
     return Boolean(shift && (shift.manualTimesheetOnly === true || shift.clockMethod === 'attendance'));
 }
 
+/** No EVV clock in, so no clock-in expiry: sign-in shifts and group outings (any CI session). */
+export function isNonEvvShift(shift: Shift | null | undefined): boolean {
+    return isSignInShift(shift) || Boolean(shift?.ciSessionId);
+}
+
 /** The current shift's action button label. */
 export function shiftActionLabel(shift: Shift | null | undefined): string | undefined {
     if (!shift?.actionStatus) return undefined;
@@ -102,6 +107,7 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
     const clockIn = shift.actionStatus === ShiftActionStatus.CLOCK_IN;
     // EVV-exempt services have no clock in: the DSP signs the client in and out instead.
     const signIn = isSignInShift(shift);
+    const expiring = clockIn && !isNonEvvShift(shift) && expiry?.isExpiringWindow;
     const actionLabel = shiftActionLabel(shift);
     // Group outing clients are signed in on the program sheet, so the card doesn't offer a second sign-in.
     const outing = Boolean(shift.ciSessionId && onOpenSheet);
@@ -112,7 +118,7 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
 
     let tag: {label: string; tone: 'green' | 'red'} | null = null;
     if (!running && expiry?.isExpired) tag = {label: 'Expired', tone: 'red'};
-    else if (clockIn && expiry?.isExpiringWindow) tag = {label: `${signIn ? 'Sign in' : 'Clock in'} within ${formatCountdown(expiry.msUntilHardExpiry)}`, tone: 'red'};
+    else if (expiring) tag = {label: `${signIn ? 'Sign in' : 'Clock in'} within ${formatCountdown(expiry.msUntilHardExpiry)}`, tone: 'red'};
     else if (running && minutesLeft !== null) tag = {label: `${formatDuration(minutesLeft)} left`, tone: minutesLeft <= 5 ? 'red' : 'green'};
 
     return <section aria-label={running ? 'Current shift' : 'Next shift'}
@@ -147,7 +153,7 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
             </p>
             </>}
         </div>
-        {clockIn && expiry?.isExpiringWindow && <span role="status" aria-live="polite" className="sr-only">
+        {expiring && <span role="status" aria-live="polite" className="sr-only">
             {`Shift expires in ${Math.ceil(expiry.msUntilHardExpiry / 60000)} minutes`}
         </span>}
         <div className="flex shrink-0 flex-wrap items-center gap-2">
