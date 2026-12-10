@@ -3,7 +3,7 @@ import {ClipboardList, Clock, LocateFixed, Loader2, Lock, Route, UserCheck} from
 import {ShiftActionStatus, ShiftStatus, type Shift} from '@/lib/api/shifts';
 import {formatCountdown, getExpiryState} from '@/lib/shift-expiry';
 import {cn} from '@/lib/utils';
-import {viewerTimeZone} from '@/lib/shift-time';
+import {shiftStartAt, viewerTimeZone} from '@/lib/shift-time';
 import {format} from 'date-fns';
 import {clientLabel, clockInOpensAt, formatDuration, shiftRange, shiftTitle, startsIn} from '../timeline';
 import {useNow} from '../useNow';
@@ -115,19 +115,23 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
     const clockInWindow = useClockInOpen(shift);
     const locked = clockIn && !clockInWindow.open;
     const countdown = running ? null : startsIn(shift, now);
+    // Once the start time has passed the shift is current, even before anyone clocks or signs in.
+    const startAt = shiftStartAt(shift);
+    const started = running || Boolean(startAt && startAt.getTime() <= now.getTime());
+    const heading = running ? 'On shift now' : started ? 'Current shift' : `Next shift${countdown ? ` · ${countdown}` : ''}`;
 
     let tag: {label: string; tone: 'green' | 'red'} | null = null;
     if (!running && expiry?.isExpired) tag = {label: 'Expired', tone: 'red'};
     else if (expiring) tag = {label: `${signIn ? 'Sign in' : 'Clock in'} within ${formatCountdown(expiry.msUntilHardExpiry)}`, tone: 'red'};
     else if (running && minutesLeft !== null) tag = {label: `${formatDuration(minutesLeft)} left`, tone: minutesLeft <= 5 ? 'red' : 'green'};
 
-    return <section aria-label={running ? 'Current shift' : 'Next shift'}
+    return <section aria-label={started ? 'Current shift' : 'Next shift'}
         className={cn('flex flex-col gap-3 rounded-[8px] border-l-4 px-4 py-3 sm:flex-row sm:items-center sm:justify-between',
             running ? 'border-[#2b82ff] bg-[#eaf2ff] dark:bg-[#2b82ff]/10' : 'border-[#007679] bg-[#e3f6f6] dark:border-[#00a3a7] dark:bg-[#00a3a7]/10')}>
         <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-[12px] font-semibold">
                 <span className={running ? 'text-[#1f5fbf] dark:text-[#9cc3ff]' : 'text-[#005759] dark:text-[#7fe0e2]'}>
-                    {running ? 'On shift now' : `Next shift${countdown ? ` · ${countdown}` : ''}`}
+                    {heading}
                 </span>
                 {signIn && <span className="rounded-full bg-[#fff4e5] px-2 py-0.5 text-[#9a5b00] dark:bg-[#f29d0c]/20 dark:text-[#f7c46b]">
                     {signInChipLabel(shift)}
