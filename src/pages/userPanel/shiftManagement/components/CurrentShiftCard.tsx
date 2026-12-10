@@ -3,6 +3,7 @@ import {ClipboardList, Clock, LocateFixed, Loader2, Lock, Route, UserCheck} from
 import {ShiftActionStatus, ShiftStatus, type Shift} from '@/lib/api/shifts';
 import {formatCountdown, getExpiryState} from '@/lib/shift-expiry';
 import {cn} from '@/lib/utils';
+import {viewerTimeZone} from '@/lib/shift-time';
 import {format} from 'date-fns';
 import {clientLabel, clockInOpensAt, formatDuration, shiftRange, shiftTitle, startsIn} from '../timeline';
 import {useNow} from '../useNow';
@@ -132,7 +133,7 @@ export default function CurrentShiftCard({shift, minutesLeft, userLocation, loca
                 </span>}
             </p>
             <p className="mt-0.5 truncate text-[14px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
-                {shiftTitle(shift)} <span className="font-normal text-[#5d6b73] dark:text-[#9aa4a8]">· {clientLabel(shift)} · {shiftRange(shift)}</span>
+                {shiftTitle(shift)} <span className="font-normal text-[#5d6b73] dark:text-[#9aa4a8]">· {clientLabel(shift)} · {shiftRange(shift, viewerTimeZone())}</span>
             </p>
             {signIn ? <>
             {running && shift.clockedInAt && <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">

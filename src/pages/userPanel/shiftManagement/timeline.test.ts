@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest';
 import {ShiftStatus, type Shift} from '@/lib/api/shifts';
-import {clientLabel, clockInOpensAt, clockInTiming, clockTimes, directionsUrl, formatClock, formatDuration, layoutDay, nextUpcomingShift, shiftSpan, shiftTitle, shiftTone, startsIn, visibleHours} from './timeline';
+import {clientLabel, clockInOpensAt, clockInTiming, clockTimes, directionsUrl, formatClock, formatDuration, layoutDay, nextUpcomingShift, shiftFullSpan, shiftRange, shiftSpan, shiftTitle, shiftTone, startsIn, visibleHours} from './timeline';
 
 vi.mock('@/lib/firebase', () => ({auth: {currentUser: null}}));
 
@@ -32,6 +32,22 @@ describe('shiftSpan', () => {
         expect(shiftSpan(shift({startTime: '10:00 PM', endTime: '06:00 AM'}))).toEqual({start: 1320, end: 1440});
         expect(shiftSpan(shift({startTime: '09:00 AM', endTime: ''}))).toEqual({start: 540, end: 600});
         expect(shiftSpan(shift({startTime: 'soon'}))).toBeNull();
+    });
+});
+
+describe('viewer zone', () => {
+    const evening = shift({date: '2026-12-10', startTime: '05:00 PM', endTime: '11:00 PM'});
+
+    it('keeps the real end of a shift that crosses the viewer midnight', () => {
+        expect(shiftSpan(evening, 'Africa/Accra')).toEqual({start: 1320, end: 1440});
+        expect(shiftFullSpan(evening, 'Africa/Accra')).toEqual({start: 1320, end: 1680});
+        expect(shiftRange(evening, 'Africa/Accra')).toBe('10:00 pm – 4:00 am');
+        expect(layoutDay([evening], 0, 'Africa/Accra')[0]).toMatchObject({start: 1320, end: 1440, fullEnd: 1680});
+    });
+
+    it('reads the same shift on the Eastern clock by default', () => {
+        expect(shiftRange(evening)).toBe('5:00 pm – 11:00 pm');
+        expect(shiftRange(evening, 'America/Los_Angeles')).toBe('2:00 pm – 8:00 pm');
     });
 });
 

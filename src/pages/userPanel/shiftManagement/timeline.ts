@@ -1,5 +1,5 @@
 import {ShiftStatus, formatShiftLocation, type Shift} from '@/lib/api/shifts';
-import {shiftStartAt, viewerShiftTimes} from '@/lib/shift-time';
+import {APP_TIME_ZONE, shiftStartAt, shiftTimesIn} from '@/lib/shift-time';
 import {workedHours} from '@/pages/userPanel/dashboard/overviewStats';
 import {shortClientId} from '@/pages/userPanel/dashboard/components/UpcomingTasks';
 
@@ -9,9 +9,11 @@ export type ShiftTone = 'completed' | 'ongoing' | 'upcoming' | 'missed';
 
 export interface TimelineItem {
     shift: Shift;
-    /** Minutes after midnight on the selected day. */
+    /** Minutes after midnight on the selected day; `end` is cut at midnight. */
     start: number;
     end: number;
+    /** Where the shift really ends, past 1440 when it runs into the next day. */
+    fullEnd: number;
     /** Side-by-side lane for overlapping shifts, and how many lanes its group uses. */
     lane: number;
     lanes: number;
@@ -24,16 +26,21 @@ export function formatClock(minutes: number) {
     return `${display}:${String(minutes % 60).padStart(2, '0')} ${hours < 12 ? 'am' : 'pm'}`;
 }
 
-/** Start/end minutes for a shift in Eastern time; overnight shifts are cut at midnight, missing ends get an hour. */
-export function shiftSpan(shift: Shift): {start: number; end: number} | null {
-    // Minutes after Eastern midnight, whatever zone this device is set to.
-    const times = viewerShiftTimes(shift);
+/** Start/end minutes after midnight in `zone` (Eastern by default); overnight shifts are cut at midnight, missing ends get an hour. */
+export function shiftSpan(shift: Shift, zone: string = APP_TIME_ZONE): {start: number; end: number} | null {
+    const full = shiftFullSpan(shift, zone);
+    return full && {start: full.start, end: Math.min(full.end, DAY_MINUTES)};
+}
+
+/** Like {@link shiftSpan} but `end` is not cut at midnight: it passes 1440 when the shift ends the next day in `zone`. */
+export function shiftFullSpan(shift: Shift, zone: string = APP_TIME_ZONE): {start: number; end: number} | null {
+    const times = shiftTimesIn(shift, zone);
     const start = times.startMinutes;
     if (start === null) return null;
     let end = times.endMinutes;
     if (end === null) end = start + 60;
     if (end <= start) end = DAY_MINUTES;
-    return {start, end: Math.min(end, DAY_MINUTES)};
+    return {start, end};
 }
 
 /**
@@ -41,12 +48,13 @@ export function shiftSpan(shift: Shift): {start: number; end: number} | null {
  * `minSpan` treats every shift as at least that many minutes long when
  * choosing lanes, so a short shift's card doesn't cover the next one.
  */
-export function layoutDay(shifts: Shift[], minSpan = 0): TimelineItem[] {
+export function layoutDay(shifts: Shift[], minSpan = 0, zone: string = APP_TIME_ZONE): TimelineItem[] {
     const items = shifts
-        .map(shift => ({shift, span: shiftSpan(shift)}))
+        .map(shift => ({shift, span: shiftFullSpan(shift, zone)}))
         .filter((item): item is {shift: Shift; span: {start: number; end: number}} => item.span !== null)
+        .map(({shift, span}) => ({shift, span: {start: span.start, end: Math.min(span.end, DAY_MINUTES)}, fullEnd: span.end}))
         .sort((a, b) => a.span.start - b.span.start || b.span.end - a.span.end)
-        .map(({shift, span}) => ({shift, start: span.start, end: span.end, lane: 0, lanes: 1}));
+        .map(({shift, span, fullEnd}) => ({shift, start: span.start, end: span.end, fullEnd, lane: 0, lanes: 1}));
 
     const visualEnd = (item: TimelineItem) => Math.max(item.end, item.start + minSpan);
     let group: TimelineItem[] = [];
@@ -137,8 +145,8 @@ export function startsIn(shift: Shift, now: Date) {
 }
 
 /** "9:00 am – 11:00 am" for a shift, falling back to its raw times when they can't be read. */
-export function shiftRange(shift: Shift) {
-    const span = shiftSpan(shift);
+export function shiftRange(shift: Shift, zone: string = APP_TIME_ZONE) {
+    const span = shiftFullSpan(shift, zone);
     if (!span) return `${shift.startTime ?? ''}${shift.endTime ? ` – ${shift.endTime}` : ''}`;
     return `${formatClock(span.start)} – ${formatClock(span.end % DAY_MINUTES)}`;
 }

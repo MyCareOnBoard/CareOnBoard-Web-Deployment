@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 import { CalendarDays, CirclePlus } from "lucide-react";
 import { addDays, differenceInCalendarDays, format, startOfDay } from "date-fns";
 import { Shift, ShiftActionStatus, ShiftStatus, formatShiftLocation, categorizeShifts, clockIn as apiClockIn, clockOut as apiClockOut } from "@/lib/api/shifts";
-import { appZoneDay, appZoneToday, shiftInstants, shiftViewerDate } from "@/lib/shift-time";
+import { APP_TIME_ZONE, dateKeyIn, shiftInstants, shiftTimesIn, viewerTimeZone } from "@/lib/shift-time";
 import { ClockOutModal } from "./ClockOutModal";
 import { ClockInModal } from "./ClockInModal";
 import { LocationErrorModal } from "./LocationErrorModal";
@@ -43,11 +43,26 @@ const safeFormat = (value: string | null | undefined, pattern: string): string =
   return isNaN(d.getTime()) ? "" : format(d, pattern);
 };
 
+// Clock times stored with the note are read in Eastern, like the shift's own start and end, so the record
+// is the same whatever zone the device is set to. Same hh:mm a look as before.
+const easternClock = (value: string | null | undefined): string => {
+  if (!value) return "";
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE });
+};
+
 /** Minutes until the shift's scheduled end (read in its time zone; overnight shifts end the next day). */
 const calculateRemainingMinutes = (shift: Shift): number => {
   const endDateTime = shiftInstants(shift)?.end;
   if (!endDateTime) return 0;
   return Math.max(0, Math.floor((endDateTime.getTime() - Date.now()) / 60_000));
+};
+
+/** A shift that is running now, even if it started on the viewer's previous calendar day. */
+const isInProgress = (shift: Shift, now: Date): boolean => {
+  if (shift.status !== ShiftStatus.ONGOING) return false;
+  const end = shiftInstants(shift)?.end;
+  return !end || end.getTime() > now.getTime();
 };
 
 const GEOFENCE_RADIUS_METERS = 91.44; // 300 ft — must match server CLOCK_GEOFENCE_RADIUS_METERS default
@@ -97,8 +112,9 @@ export default function ShiftManagementPage() {
   // "Write shift note" goes straight to the note page, like "Fill now" on the Notes page.
   const { open: openNote, startingShift: noteStartingShiftId } = useOpenNote();
 
-  const [selectedDay, setSelectedDay] = useState(() => appZoneDay());
-  const [windowStart, setWindowStart] = useState(() => addDays(appZoneDay(), -DAYS_BEFORE));
+  const viewerZone = useMemo(() => viewerTimeZone(), []);
+  const [selectedDay, setSelectedDay] = useState(() => startOfDay(new Date()));
+  const [windowStart, setWindowStart] = useState(() => addDays(startOfDay(new Date()), -DAYS_BEFORE));
   const [openShift, setOpenShift] = useState<Shift | null>(null);
   const [timesheetOpen, setTimesheetOpen] = useState(false);
 
@@ -119,27 +135,30 @@ export default function ShiftManagementPage() {
   // Clock in / Clock out bar whichever days the strip shows.
   const stripShifts = useEmployeeShifts({
     agencyId: user?.agencyId, employeeId: user?.profile?.id, client: true,
-    // One extra day each side: shift dates are the agency's calendar, which can differ
-    // from the viewer's by a day; shifts are placed on the viewer's day below.
+    // One extra day each side: shift dates are Eastern, which can differ from the
+    // viewer's calendar by a day; shifts are placed on the viewer's day below.
     startDate: toDateKey(addDays(windowStart, -1)), endDate: toDateKey(addDays(windowStart, STRIP_DAYS)),
   });
-  const todayKey = appZoneToday();
+  const todayKey = dateKeyIn(new Date(), viewerZone);
   const todayLoad = useEmployeeShifts({
     agencyId: user?.agencyId, employeeId: user?.profile?.id, client: true,
-    startDate: toDateKey(addDays(appZoneDay(), -1)), endDate: toDateKey(addDays(appZoneDay(), 1)),
+    startDate: toDateKey(addDays(startOfDay(new Date()), -1)), endDate: toDateKey(addDays(startOfDay(new Date()), 1)),
   });
+  const now = useNow();
   const todayList = useMemo(
-    () => todayLoad.shifts.filter(shift => shiftViewerDate(shift) === todayKey),
-    [todayLoad.shifts, todayKey],
+    () => todayLoad.shifts.filter(shift => shiftTimesIn(shift, viewerZone).dateKey === todayKey || isInProgress(shift, now)),
+    [todayLoad.shifts, todayKey, viewerZone, now],
   );
   const todayShifts = { ...todayLoad, shifts: todayList };
-  const currentShift = useMemo(() => categorizeShifts(todayList).current, [todayList]);
+  const currentShift = useMemo(
+    () => categorizeShifts(todayList, viewerZone).current ?? todayList.find(shift => isInProgress(shift, now)) ?? null,
+    [todayList, viewerZone, now],
+  );
   const clockInWindow = useClockInOpen(currentShift);
   const clockInLocked = currentShift?.actionStatus === ShiftActionStatus.CLOCK_IN && !clockInWindow.open;
   // EVV-exempt services have no clock in: the DSP signs the client in and out instead.
   const currentSignIn = isSignInShift(currentShift);
   const reloadShifts = () => { stripShifts.reload(); todayShifts.reload(); };
-  const now = useNow();
   const currentRunning = currentShift?.status === ShiftStatus.ONGOING || currentShift?.actionStatus === ShiftActionStatus.CLOCK_OUT;
   // The shift after the one in the Clock in / Clock out card (or the next one at all when there is none).
   const nextShift = useMemo(
@@ -149,7 +168,7 @@ export default function ShiftManagementPage() {
   const upNextId = currentShift?.actionStatus && !currentRunning ? currentShift.id : nextShift?.id;
 
   const selectedKey = toDateKey(selectedDay);
-  const dayShifts = useMemo(() => stripShifts.shifts.filter(shift => shiftViewerDate(shift) === selectedKey), [stripShifts.shifts, selectedKey]);
+  const dayShifts = useMemo(() => stripShifts.shifts.filter(shift => shiftTimesIn(shift, viewerZone).dateKey === selectedKey), [stripShifts.shifts, selectedKey, viewerZone]);
 
   const selectDay = (date: Date) => {
     const day = startOfDay(date);
@@ -313,8 +332,8 @@ export default function ShiftManagementPage() {
           shiftDate: safeFormat(shift.date, "MMM d, yyyy"),
           shiftStartTime: shift.startTime || "",
           shiftEndTime: shift.endTime || "",
-          clockedInAt: safeFormat(clockedInAt ?? shift.clockedInAt, "hh:mm a"),
-          clockedOutAt: safeFormat(clockedOutAt ?? shift.clockedOutAt, "hh:mm a"),
+          clockedInAt: easternClock(clockedInAt ?? shift.clockedInAt),
+          clockedOutAt: easternClock(clockedOutAt ?? shift.clockedOutAt),
         },
       });
       const activityLogId = res?.data?.id;

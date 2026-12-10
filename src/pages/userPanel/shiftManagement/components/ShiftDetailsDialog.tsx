@@ -6,13 +6,13 @@ import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/component
 import {CloseButton, PANEL_BODY, SIDE_PANEL, SIDE_PANEL_OVERLAY} from '@/pages/userPanel/records/RecordsKit';
 import type {Shift} from '@/lib/api/shifts';
 import {Routes} from '@/routes/constants';
-import {shiftZoneSuffix, viewerShiftRange, viewerShiftTimes} from '@/lib/shift-time';
+import {shiftTimesIn, viewerTimeZone, zoneAbbreviation} from '@/lib/shift-time';
 import {useGetShiftNoteComplianceDetailQuery} from '@/pages/agency/compliance-alerts/api';
 import type {ShiftNoteState} from '@/pages/agency/compliance-alerts/apiTypes';
 import {cn} from '@/lib/utils';
 import {
     clientLabel, clockInOpensAt, clockInTiming, clockOf, directionsUrl, formatClock, formatDuration,
-    shiftAddress, shiftSpan, shiftTitle, shiftTone, startsIn, workedMinutes, type ShiftTone,
+    shiftAddress, shiftFullSpan, shiftTitle, shiftTone, startsIn, workedMinutes, type ShiftTone,
 } from '../timeline';
 import {useNow} from '../useNow';
 import {isSignInShift, SIGN_IN_HINT, signInChipLabel} from './CurrentShiftCard';
@@ -125,13 +125,15 @@ function ShiftPanel({shift, onClose, actionLabel, onAction, actionDisabled, onNo
     const navigate = useNavigate();
     const now = useNow();
     const tone = shiftTone(shift, now);
-    const span = shiftSpan(shift);
+    const zone = viewerTimeZone();
+    const span = shiftFullSpan(shift, zone);
     const scheduled = span ? span.end - span.start : null;
     const worked = workedMinutes(shift, now);
-    // The shift's day and times in Eastern time, whatever zone this device is set to.
-    const times = viewerShiftTimes(shift);
-    // "EST"/"EDT" when this device is not on Eastern time, else "".
-    const easternNote = shiftZoneSuffix(shift).trim();
+    // The shift's day and times on this device's clock.
+    const times = shiftTimesIn(shift, zone);
+    // "GMT", "PST"...: the zone shown, when it differs from Eastern.
+    const localNote = times.converted && times.start ? zoneAbbreviation(times.start, zone) : '';
+    const rangeText = `${times.startLabel}${times.endLabel ? ` – ${times.endLabel}` : ''}`;
     const day = /^\d{4}-\d{2}-\d{2}$/.test(times.dateKey) ? new Date(`${times.dateKey}T12:00:00`) : null;
     const address = shiftAddress(shift);
     const directions = directionsUrl(shift);
@@ -163,9 +165,11 @@ function ShiftPanel({shift, onClose, actionLabel, onAction, actionDisabled, onNo
     let middle = scheduled !== null ? `${formatDuration(scheduled)} shift` : 'Scheduled';
     let progress = 0;
     if (tone === 'ongoing' && span) {
-        const nowMinutes = now.getHours() * 60 + now.getMinutes();
-        progress = Math.min(1, Math.max(0, (nowMinutes - span.start) / (span.end - span.start)));
-        middle = `${formatDuration(Math.max(0, span.end - nowMinutes))} left`;
+        // Measured in real time, so a shift running past the viewer's midnight keeps counting.
+        const startMs = times.start?.getTime() ?? now.getTime();
+        const endMs = startMs + (span.end - span.start) * 60_000;
+        progress = Math.min(1, Math.max(0, (now.getTime() - startMs) / (endMs - startMs)));
+        middle = `${formatDuration(Math.max(0, Math.ceil((endMs - now.getTime()) / 60_000)))} left`;
     } else if (tone === 'completed') {
         progress = 1;
         middle = worked !== null ? `Worked ${formatDuration(worked)}` : 'Completed';
@@ -285,8 +289,8 @@ function ShiftPanel({shift, onClose, actionLabel, onAction, actionDisabled, onNo
                         <span className="text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">End</span>
                         <span className="text-[24px] font-semibold leading-tight text-[#10141a] tabular-nums dark:text-[#f4f6f7]">{end.time} <span className="text-[14px] font-normal text-[#5d6b73] dark:text-[#9aa4a8]">{end.period}</span></span>
                     </div>
-                </div> : <p className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">{viewerShiftRange(shift)}</p>}
-                {easternNote && <p className="mt-2 text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">Times are in Eastern time ({easternNote}). Your device is set to a different time zone.</p>}
+                </div> : <p className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">{rangeText}</p>}
+                {localNote && <p className="mt-2 text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">Times are shown in your device's time zone ({localNote}).</p>}
             </div>
 
             {address && <div className="overflow-hidden rounded-[12px] border border-[#e8edef] dark:border-white/10">

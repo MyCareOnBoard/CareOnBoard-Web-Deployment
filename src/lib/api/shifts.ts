@@ -1,5 +1,5 @@
 import type { AssignmentReviewEnvelope } from "./assignment-review";
-import { appZoneToday, shiftEndAt, shiftInstants, shiftStartAt, shiftViewerDate } from "@/lib/shift-time";
+import { APP_TIME_ZONE, dateKeyIn, shiftEndAt, shiftInstants, shiftStartAt, shiftTimesIn } from "@/lib/shift-time";
 import type { AssignmentAcknowledgment, AssignmentDecisionEnvelope } from "./assignment-decision";
 /**
  * Shift Management API Service
@@ -516,11 +516,11 @@ export interface CategorizedShifts {
     previous: Shift[];
 }
 
-export const categorizeShifts = (shifts: Shift[]): CategorizedShifts => {
+export const categorizeShifts = (shifts: Shift[], timeZone: string = APP_TIME_ZONE): CategorizedShifts => {
     const now = new Date();
-    // "Today" and each shift's day are both read in Eastern time, the one zone the app runs on.
-    const today = appZoneToday(now);
-    const dayOf = (shift: Shift) => shiftViewerDate(shift);
+    // "Today" and each shift's day are both read in `timeZone`: Eastern unless the caller shows the viewer's own days.
+    const today = dateKeyIn(now, timeZone);
+    const dayOf = (shift: Shift) => shiftTimesIn(shift, timeZone).dateKey;
     const startMs = (shift: Shift) => shiftStartAt(shift)?.getTime() ?? Number.POSITIVE_INFINITY;
 
     const current: Shift[] = [];

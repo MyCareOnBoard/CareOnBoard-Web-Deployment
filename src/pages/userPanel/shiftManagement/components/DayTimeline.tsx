@@ -2,6 +2,7 @@ import {useEffect, useMemo, useRef} from 'react';
 import type {Shift} from '@/lib/api/shifts';
 import {Skeleton} from '@/components/ui/skeleton';
 import {cn} from '@/lib/utils';
+import {viewerTimeZone} from '@/lib/shift-time';
 import {clientLabel, formatClock, layoutDay, shiftTitle, shiftTone, visibleHours, type ShiftTone} from '../timeline';
 import {useNow} from '../useNow';
 
@@ -53,7 +54,7 @@ interface Props {
 export default function DayTimeline({shifts, showNow, onOpen}: Props) {
     // A group outing has one shift per client; show it as one card ("Group · 6 clients").
     const {cards, groupSize} = useMemo(() => groupOutings(shifts), [shifts]);
-    const items = useMemo(() => layoutDay(cards, CARD_MIN_SPAN), [cards]);
+    const items = useMemo(() => layoutDay(cards, CARD_MIN_SPAN, viewerTimeZone()), [cards]);
     const {first, last} = visibleHours(items);
     const hours = Array.from({length: last - first + 1}, (_, index) => first + index);
     const lanes = Math.max(1, ...items.map(item => item.lanes));
@@ -87,7 +88,7 @@ export default function DayTimeline({shifts, showNow, onOpen}: Props) {
             <ul aria-label="Shifts on this day">
                 {items.map(item => {
                     const tone = shiftTone(item.shift, now);
-                    const range = `${formatClock(item.start)} - ${formatClock(item.end % (24 * 60))}`;
+                    const range = `${formatClock(item.start)} - ${formatClock(item.fullEnd % (24 * 60))}`;
                     const lanePart = `(100% - ${LABEL_WIDTH}px) / ${item.lanes}`;
                     return <li key={item.shift.id} className="absolute z-[1]"
                         style={{top: top(item.start), left: `calc(${LABEL_WIDTH}px + ${lanePart} * ${item.lane})`, width: `calc(${lanePart} - 8px)`}}>

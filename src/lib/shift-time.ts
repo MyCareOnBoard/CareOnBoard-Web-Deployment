@@ -1,8 +1,8 @@
 /**
  * Shift times are stored as wall-clock text ("09:00 AM") on a YYYY-MM-DD date.
- * CareOnboard runs on one time zone, US Eastern, so every shift is read and shown in
- * Eastern time whatever zone the viewer's device is set to. These helpers turn the
- * stored text into real instants and into labels.
+ * CareOnboard runs on one time zone, US Eastern, so shifts are read in Eastern time by
+ * default. Screens that show the viewer's own clock read them with {@link shiftTimesIn}.
+ * These helpers turn the stored text into real instants and into labels.
  */
 
 /**
@@ -200,17 +200,17 @@ export function formatClockTime(date: Date, timeZone: string = APP_TIME_ZONE): s
 }
 
 export type ViewerShiftTimes = {
-  /** Eastern date of the start (YYYY-MM-DD); the shift's date when unreadable. */
+  /** Date of the start in the zone read (YYYY-MM-DD); the shift's date when unreadable. */
   dateKey: string;
   start: Date | null;
   end: Date | null;
-  /** "9:00 AM" in Eastern time, or the stored text when unreadable. */
+  /** "9:00 AM" in the zone read, or the stored text when unreadable. */
   startLabel: string;
   endLabel: string;
-  /** Minutes after Eastern midnight on `dateKey`. */
+  /** Minutes after midnight on `dateKey` in the zone read; past 1440 when the shift ends the next day. */
   startMinutes: number | null;
   endMinutes: number | null;
-  /** Always false: times are never converted to the viewer's device zone. */
+  /** True when the zone read differs from Eastern at the start. */
   converted: boolean;
   /** Always null: there is no second reading to show. */
   agencyLabel: string | null;
@@ -222,8 +222,15 @@ export type ViewerShiftTimes = {
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function viewerShiftTimes(shift: ZonedShift, _viewerZone?: string): ViewerShiftTimes {
+  return shiftTimesIn(shift, shiftTimeZone(shift));
+}
+
+/**
+ * Shift times on the clock of `zone` (the browser's by default): date, minutes and labels
+ * are that zone's, across DST and day rollover.
+ */
+export function shiftTimesIn(shift: ZonedShift, zone: string = viewerTimeZone()): ViewerShiftTimes {
   const instants = shiftInstants(shift);
-  const zone = shiftTimeZone(shift);
   const rawStart = shift.startTime ?? "";
   const rawEnd = shift.endTime ?? "";
   if (!instants) {
@@ -239,23 +246,23 @@ export function viewerShiftTimes(shift: ZonedShift, _viewerZone?: string): Viewe
       agencyLabel: null,
     };
   }
-  const labelZone = zone;
-  const dateKey = dateKeyIn(instants.start, labelZone);
+  const dateKey = dateKeyIn(instants.start, zone);
+  const startMs = instants.start.getTime();
   const minutesOf = (d: Date) => {
-    const p = zonedParts(d, labelZone);
+    const p = zonedParts(d, zone);
     return (p.hour % 24) * 60 + p.minute;
   };
   let endMinutes = instants.end ? minutesOf(instants.end) : null;
-  if (endMinutes !== null && instants.end && dateKeyIn(instants.end, labelZone) !== dateKey) endMinutes += 24 * 60;
+  if (endMinutes !== null && instants.end && dateKeyIn(instants.end, zone) !== dateKey) endMinutes += 24 * 60;
   return {
     dateKey,
     start: instants.start,
     end: instants.end,
-    startLabel: formatClockTime(instants.start, labelZone),
-    endLabel: instants.end ? formatClockTime(instants.end, labelZone) : rawEnd,
+    startLabel: formatClockTime(instants.start, zone),
+    endLabel: instants.end ? formatClockTime(instants.end, zone) : rawEnd,
     startMinutes: minutesOf(instants.start),
     endMinutes,
-    converted: false,
+    converted: zoneOffsetMs(startMs, zone) !== zoneOffsetMs(startMs, shiftTimeZone(shift)),
     agencyLabel: null,
   };
 }
