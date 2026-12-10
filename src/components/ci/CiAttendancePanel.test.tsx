@@ -234,6 +234,15 @@ describe("CiAttendancePanel", () => {
     expect(screen.getByRole("button", { name: "Start trip" })).toHaveAttribute("title", "Start trip");
   });
 
+  it("keeps Start trip off when only guests are signed in", async () => {
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    fireEvent.change(screen.getByLabelText("Guest name"), { target: { value: "Sam" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add guest" }));
+    expect(screen.getByText("Sam")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start trip" })).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("enables the trip button while a trip runs even with nobody signed in", async () => {
     renderPanel();
     await screen.findByText("Client ABC123");

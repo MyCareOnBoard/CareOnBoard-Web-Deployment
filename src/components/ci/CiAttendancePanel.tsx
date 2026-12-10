@@ -407,7 +407,7 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
   const clientIn = !!session && (session.roster.some((entry) => {
     const cur = effective(entry, draft[entry.clientId]);
     return cur.attendance !== "absent" && (!!cur.signIn || !!entry.shift?.clockedInAt || ["attended", "late", "left_early"].includes(cur.attendance));
-  }) || guests.some((g) => g.present));
+  }));
 
   useEffect(() => {
     onHeader({
