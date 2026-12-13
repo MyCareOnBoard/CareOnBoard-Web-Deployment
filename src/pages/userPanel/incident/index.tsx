@@ -80,7 +80,7 @@ export default function UserIncidentPage() {
     const [now] = useState(() => new Date());
     const {startDate, endDate} = useMemo(() => shiftWindow(now), [now]);
     const {shifts} = useEmployeeShifts({agencyId: user?.agencyId, employeeId: user?.profile?.id, startDate, endDate});
-    const clientIds = useMemo(() => [...new Set(shifts.map(shift => shift.clientId).filter((id): id is string => Boolean(id)))], [shifts]);
+    const clientIds = useMemo(() => [...new Set(shifts.flatMap(shift => [shift.clientId, ...(shift.clientIds ?? [])]).filter((id): id is string => Boolean(id)))], [shifts]);
 
     const overview = useMemo(() => incidentOverview(incidents), [incidents]);
     const shown = useMemo(() => filterIncidents(incidents, search), [incidents, search]);

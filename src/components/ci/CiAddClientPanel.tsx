@@ -56,7 +56,9 @@ export function CiAddClientPanel({ open, onOpenChange, session, agencyId, onAdde
 
   const onRoster = useMemo(() => new Set(session.roster.map((r) => r.clientId)), [session.roster]);
   // On the roster but the shift was never created (an earlier add partly failed): offer a retry.
-  const needsShift = useMemo(() => new Set(session.roster.filter((r) => !r.shiftId).map((r) => r.clientId)), [session.roster]);
+  // Per-staff outings have no per-client shifts, so nothing to retry there.
+  const perStaff = session.shiftModel === "perStaff";
+  const needsShift = useMemo(() => new Set(perStaff ? [] : session.roster.filter((r) => !r.shiftId).map((r) => r.clientId)), [perStaff, session.roster]);
   const addable = (suggestions || []).filter((s) => !onRoster.has(s.clientId) || needsShift.has(s.clientId));
   // Their shift would go to the outing's lead, so only clients who allow the lead are offered.
   const allowed = addable.filter((s) => authorizationAllows(s, lead));
@@ -82,6 +84,13 @@ export function CiAddClientPanel({ open, onOpenChange, session, agencyId, onAdde
     try {
       const toAdd = clientIds.filter((id) => !onRoster.has(id));
       const updated = toAdd.length ? await ciApi.updateSession(session.id, { addClientIds: toAdd }) : session;
+      if (perStaff) {
+        // The server adds them to the staff shifts' clientIds; no shift per client.
+        onAdded(await ciApi.getSession(session.id).catch(() => updated));
+        toast({ title: clientIds.length === 1 ? "Client added" : `${clientIds.length} clients added` });
+        onOpenChange(false);
+        return;
+      }
       // Each client bills under their own SDR row: from the roster once added, else the suggestion.
       const serviceCodes = Object.fromEntries(clientIds.map((id) => [id, updated.roster.find((r) => r.clientId === id)?.serviceCode || suggestions?.find((s) => s.clientId === id)?.serviceCode]));
       const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: session.leadEmployeeId, template: shiftTemplateFor(session), clientIds, serviceCodes });

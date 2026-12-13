@@ -300,6 +300,17 @@ describe("shared operational shift pages", () => {
     expect(screen.queryByText("2 clients · group")).not.toBeInTheDocument();
   });
 
+  it("shows a per-staff outing's single lead shift as one group row counting its roster", async () => {
+    api.listShifts.mockResolvedValueOnce({
+      success: true,
+      shifts: [{ ...shift("lead-1", "agency-b", "Ava"), ciSessionId: "outing-2", ciRole: "lead", clientIds: ["c-1", "c-2", "c-3"] }],
+    });
+    auth.user = { uid: "super-user", userType: "super_admin", profile: { accessList: ["Shift Management"] } };
+    renderScheduling("super_admin", agency("agency-b", "Beacon Supports"));
+
+    expect(await screen.findByText("3 clients · group")).toBeVisible();
+  });
+
   it("uses the operational maintenance route only when that capability is present", async () => {
     auth.user = { uid: "agency-user", userType: "agency", agencyId: "agency-a" };
     renderScheduling("agency", agency("agency-a", "Atlas Care"));

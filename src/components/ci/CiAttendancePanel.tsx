@@ -380,6 +380,28 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
    */
   async function clockAll(direction: "in" | "out") {
     if (!session) return;
+    if (perStaff) {
+      // Per-staff outings: clients have no shift; their sign-in/out is a roster mark.
+      const now = outingNow();
+      const marks: CiAttendanceMark[] = openClients
+        .filter((r) => (direction === "in" ? !r.signIn : !!r.signIn && !r.signOut))
+        .map((r) => ({
+          clientId: r.clientId, attendance: "attended", absenceReason: null, absenceReasonCode: null,
+          signIn: direction === "in" ? now : r.signIn, signOut: direction === "in" ? null : now < r.signIn! ? r.signIn : now,
+        }));
+      if (!marks.length) return;
+      setClocking(true);
+      try {
+        const updated = await ciApi.saveAttendance(session.id, marks);
+        setSessions((prev) => prev?.map((s) => (s.id === updated.id ? updated : s)) ?? prev);
+        toast({ title: `${direction === "in" ? "Signed in" : "Signed out"} ${plural(marks.length, "client")}` });
+      } catch (err) {
+        toast({ title: `Couldn't sign ${direction}`, description: apiErrorMessage(err, "Please try again."), variant: "destructive" });
+      } finally {
+        setClocking(false);
+      }
+      return;
+    }
     const targets = session.roster.filter((r) => r.shiftId && r.attendance !== "absent"
       && (direction === "in" ? !r.shift?.clockedInAt : !!r.shift?.clockedInAt && !r.shift?.clockedOutAt));
     if (!targets.length) {
@@ -486,12 +508,13 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
   const staffMarks = session?.staffAttendance ?? {};
   // Each staff member signs only themselves: their hours feed payroll.
   const canSignStaff = (employeeId: string) => !completed && viewerIds.includes(employeeId);
-  const openClients = canEditClients ? session?.roster.filter((r) => r.shiftId && r.attendance !== "absent") ?? [] : [];
-  const clientsToIn = openClients.filter((r) => !r.shift?.clockedInAt).length;
-  const clientsToOut = openClients.filter((r) => r.shift?.clockedInAt && !r.shift?.clockedOutAt).length;
+  const perStaff = session?.shiftModel === "perStaff";
+  const openClients = canEditClients ? session?.roster.filter((r) => (perStaff || r.shiftId) && r.attendance !== "absent") ?? [] : [];
+  const clientsToIn = openClients.filter((r) => !(perStaff ? r.signIn : r.shift?.clockedInAt)).length;
+  const clientsToOut = openClients.filter((r) => (perStaff ? r.signIn && !r.signOut : r.shift?.clockedInAt && !r.shift?.clockedOutAt)).length;
   const staffToIn = staffIds.filter((id) => canSignStaff(id) && !staffMarks[id]?.signIn);
   const staffToOut = staffIds.filter((id) => canSignStaff(id) && staffMarks[id]?.signIn && !staffMarks[id]?.signOut);
-  const anyoneIn = !!session?.roster.some((r) => r.shift?.clockedInAt) || staffIds.some((id) => staffMarks[id]?.signIn);
+  const anyoneIn = !!session?.roster.some((r) => (perStaff ? r.signIn : r.shift?.clockedInAt)) || staffIds.some((id) => staffMarks[id]?.signIn);
   const toIn = clientsToIn + staffToIn.length;
   // Support staff only ever sign themselves, so their button says just that.
   const action: SignAction | null = !viewerIsLead

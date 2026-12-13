@@ -10,4 +10,13 @@ describe('groupOutings', () => {
         expect(cards.map(card => card.id)).toEqual(['b', 'd']);
         expect(groupSize.get('s1')).toBe(3);
     });
+
+    it('counts a per-staff outing by its clientIds, even with a single lead shift', () => {
+        const ids = ['c1', 'c2', 'c3'];
+        const {cards, groupSize} = groupOutings([shift('lead', {ciSessionId: 's2', ciRole: 'lead', clientIds: ids})]);
+        expect(cards.map(card => card.id)).toEqual(['lead']);
+        expect(groupSize.get('s2')).toBe(3);
+        const both = groupOutings([shift('lead', {ciSessionId: 's2', ciRole: 'lead', clientIds: ids}), shift('sup', {ciSessionId: 's2', ciRole: 'support', clientIds: ids})]);
+        expect(both.groupSize.get('s2')).toBe(3);
+    });
 });

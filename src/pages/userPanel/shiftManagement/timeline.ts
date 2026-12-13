@@ -163,6 +163,8 @@ export function shiftTitle(shift: Shift) {
 
 /** Field staff see clients by a short id only, never by name. */
 export function clientLabel(shift: Shift) {
+    // Per-staff outing shift: one shift covers every client on the roster.
+    if ((shift.clientIds?.length ?? 0) > 1) return `Group · ${shift.clientIds!.length} clients`;
     const id = shift.clientId || (shift.client as {id?: string} | undefined)?.id;
     return id ? shortClientId(id) ?? '' : 'Client not set';
 }

@@ -64,9 +64,10 @@ const startTime = (shift: Shift) => shiftStartAt(shift)?.getTime() ?? new Date(`
 export function buildClientRows(shifts: Shift[], now: Date = new Date()): ClientRow[] {
     const rows = new Map<string, ClientRow>();
     for (const shift of shifts) {
-        const clientId = shift.clientId || (shift.client as {id?: string} | undefined)?.id;
-        if (!clientId) continue;
-        const client = shift.client as ShiftClient | undefined;
+        const anchorId = shift.clientId || (shift.client as {id?: string} | undefined)?.id;
+        // Per-staff outing shifts cover every client in clientIds; the client record is the anchor's.
+        for (const clientId of shift.clientIds?.length ? shift.clientIds : anchorId ? [anchorId] : []) {
+        const client = clientId === anchorId ? shift.client as ShiftClient | undefined : undefined;
         let row = rows.get(clientId);
         if (!row) {
             row = {clientId, label: shortClientId(clientId) ?? '', careTypes: [], location: '', nextVisit: null, status: 'active'};
@@ -79,6 +80,7 @@ export function buildClientRows(shifts: Shift[], now: Date = new Date()): Client
         const careType = shiftTitle(shift);
         if (careType !== 'Scheduled shift' && !row.careTypes.includes(careType)) row.careTypes.push(careType);
         if (isAhead(shift, now) && (!row.nextVisit || startTime(shift) < startTime(row.nextVisit))) row.nextVisit = shift;
+        }
     }
     return [...rows.values()].sort((a, b) => {
         if (a.nextVisit && b.nextVisit) return startTime(a.nextVisit) - startTime(b.nextVisit);
@@ -92,8 +94,8 @@ export function clientsOverview(rows: ClientRow[], shifts: Shift[], now: Date = 
     const today = appZoneToday(now);
     const monthStart = today.slice(0, 8) + '01';
     const services = new Set(shifts
-        .filter(shift => shift.clientId && shiftViewerDate(shift) >= monthStart)
-        .map(shift => `${shift.clientId}|${shift.serviceAuthorizationId || shift.serviceCode || shiftTitle(shift)}`));
+        .filter(shift => (shift.clientId || shift.clientIds?.length) && shiftViewerDate(shift) >= monthStart)
+        .flatMap(shift => (shift.clientIds?.length ? shift.clientIds : [shift.clientId]).map(id => `${id}|${shift.serviceAuthorizationId || shift.serviceCode || shiftTitle(shift)}`)));
     return {
         assignedClients: rows.length,
         activeServices: services.size,

@@ -13,7 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { listShifts, type Shift } from "@/lib/api/shifts";
+import { isScheduledShift, listShifts, type Shift } from "@/lib/api/shifts";
+import { groupOutings } from "@/pages/agency/scheduling/shift-board";
 import { detectShiftAnomalyCodes } from "@/lib/shift-anomaly-detection";
 import { getShiftDayCellSurfaceStyle } from "@/lib/shift-day-cell-surface";
 import { formatShiftRowClockDisplay } from "@/lib/shift-row-time";
@@ -237,7 +238,9 @@ export function ShiftsMonthCalendar({
           employee: true,
         }, { signal: controller.signal });
         if (!active) return;
-        const nextShifts = response.shifts || [];
+        // A client's completed per-staff outing comes back as their billing line only (the server
+        // collapses the staff shifts away), so a client calendar keeps it as the outing's one row.
+        const nextShifts = clientId ? response.shifts || [] : (response.shifts || []).filter(isScheduledShift);
         const capped = (response.count ?? nextShifts.length) >= RANGE_LIMIT;
         monthShiftCacheRef.current.set(key, { shifts: nextShifts, hitLimit: capped });
         setShifts(nextShifts);
@@ -267,6 +270,9 @@ export function ShiftsMonthCalendar({
 
   const stateMatchesScope = stateScopeKey === currentScopeKey;
   const displayedShifts = stateMatchesScope ? shifts : [];
+  // A per-staff outing shows once, however many of its staff shifts are in view; legacy outings keep one entry per shift.
+  const entries = useMemo(() => groupOutings(displayedShifts).flatMap((item) =>
+    item.kind === "shift" ? [item.shift] : item.shifts.some((s) => s.clientIds?.length) ? [item.shifts[0]] : item.shifts), [displayedShifts]);
   const displayedLoading = Boolean(currentScopeKey) && (!stateMatchesScope || loading);
   const displayedError = stateMatchesScope ? error : null;
   const displayedHitLimit = stateMatchesScope && hitLimit;
@@ -304,7 +310,7 @@ export function ShiftsMonthCalendar({
           <ShiftCalendarSkeleton label="Loading this month's shifts" dayTestId="entity-calendar-skeleton-day" />
         ) : <ShiftMonthGrid
           visibleMonth={visibleMonth}
-          entries={displayedShifts}
+          entries={entries}
           getEntryKey={(shift) => shift.id}
           getEntryDate={(shift) => shift.date}
           getEntryAriaLabel={(shift) => entityShiftAriaLabel(shift, variant)}

@@ -2395,7 +2395,7 @@ export default function AddScheduleModal({
                 </h2>
                 <p className="mt-1 text-[13px] text-[#5b636b] dark:text-[#9aa4a8]">
                   {groupOuting && canScheduleOuting
-                    ? "One outing for several clients. Each client gets their own shift, linked together."
+                    ? "One outing for several clients. Each staff member gets one shift covering every client on it."
                     : `Assign a ${labels.noun} to a client for one shift or a repeating pattern.`}
                 </p>
                 <p className="mt-1 text-[12px] font-medium text-[#0b5c5d] dark:text-[#7fd3d3]">Scheduling for {agencyName}</p>

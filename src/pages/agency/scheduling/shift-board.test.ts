@@ -7,6 +7,7 @@ import {
   clockSummary,
   formatDuration,
   groupOutings,
+  outingClientCount,
   outingStatus,
   scheduledMinutes,
   serviceLabel,
@@ -61,6 +62,15 @@ describe("shift board helpers", () => {
       shift("5", { ciSessionId: "o1" }),
     ]);
     expect(items.map((i) => (i.kind === "outing" ? `outing:${i.shifts.map((s) => s.id).join("")}` : i.shift.id))).toEqual(["1", "outing:235", "4"]);
+  });
+
+  it("keeps a per-staff outing's single lead shift as an outing and counts its clientIds", () => {
+    const lead = shift("L", { ciSessionId: "o3", ciRole: "lead", clientIds: ["a", "b", "c"] });
+    const items = groupOutings([shift("1"), lead, shift("legacy", { ciSessionId: "o4" })]);
+    expect(items.map((i) => (i.kind === "outing" ? `outing:${i.shifts.map((s) => s.id).join("")}` : i.shift.id))).toEqual(["1", "outing:L", "legacy"]);
+    expect(outingClientCount([lead, shift("S", { ciSessionId: "o3", ciRole: "support", clientIds: ["a", "b", "c"] })])).toBe(3);
+    // Legacy: one shift per client.
+    expect(outingClientCount([shift("x", { ciSessionId: "o1" }), shift("y", { ciSessionId: "o1" })])).toBe(2);
   });
 
   it("rolls an outing's status up from its shifts", () => {

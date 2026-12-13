@@ -42,7 +42,8 @@ export function groupOutings(shifts: Shift[]): {cards: Shift[]; groupSize: Map<s
     for (const shift of shifts) {
         const id = shift.ciSessionId;
         if (!id) continue;
-        groupSize.set(id, (groupSize.get(id) ?? 0) + 1);
+        // Per-staff outings: the shift carries every client; legacy: one shift per client.
+        groupSize.set(id, shift.clientIds?.length ? Math.max(groupSize.get(id) ?? 0, shift.clientIds.length) : (groupSize.get(id) ?? 0) + 1);
         const current = lead.get(id);
         if (!current || (!current.clockedInAt && shift.clockedInAt)) lead.set(id, shift);
     }

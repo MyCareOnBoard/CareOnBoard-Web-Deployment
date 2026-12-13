@@ -98,6 +98,18 @@ export type BoardItem =
   | { kind: "outing"; sessionId: string; shifts: Shift[] };
 
 /**
+ * Clients on one outing's shifts. Per-staff outings carry the roster in `clientIds`;
+ * legacy outings have one shift per client, so the shift count is the client count.
+ */
+export function outingClientCount(shifts: Shift[]): number {
+  const ids = new Set(shifts.flatMap((s) => s.clientIds ?? []));
+  return ids.size || shifts.length;
+}
+
+/** A per-staff outing staff shift: an outing card even when it is the outing's only shift. */
+const isOutingStaffShift = (s: Shift) => s.ciRole === "lead" || !!s.clientIds?.length;
+
+/**
  * One row per shift, except a group outing (community inclusion or day program), which is
  * one row for all of its per-client shifts. Order follows the first shift of each row.
  */
@@ -108,7 +120,7 @@ export function groupOutings(shifts: Shift[]): BoardItem[] {
   const outings = new Map<string, Shift[]>();
   for (const shift of shifts) {
     const id = shift.ciSessionId;
-    if (id && (counts.get(id) || 0) > 1) {
+    if (id && ((counts.get(id) || 0) > 1 || isOutingStaffShift(shift))) {
       const existing = outings.get(id);
       if (existing) { existing.push(shift); continue; }
       const group = [shift];

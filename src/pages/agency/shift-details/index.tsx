@@ -6,6 +6,7 @@ import { useLocation, useNavigate, useParams } from "react-router";
 import EvvShiftNotice from "@/pages/agency/billing/evv/EvvShiftNotice";
 import { format, parseISO } from "date-fns";
 import { ArrowLeft, Loader2, StickyNote } from "lucide-react";
+import { ciApi } from "@/lib/api/ci-tracker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -81,11 +82,14 @@ function getInitialsFromName(name: string) {
 }
 
 function shiftDeleteConfirmMessage(shift: Shift, agencyName: string): string {
-  const clientLabel = shift.client
+  // Per-staff outing shift: it covers the whole roster, not one client.
+  const clientLabel = (shift.clientIds?.length ?? 0) > 1
+    ? `this group outing (${shift.clientIds!.length} clients)`
+    : shift.client
     ? `${shift.client.firstName || ""} ${shift.client.lastName || ""}`.trim() || "this client"
     : "this client";
   const when = shift.date ? format(parseISO(shift.date), "MMMM d, yyyy") : "the scheduled date";
-  return `At ${agencyName}, removes ${clientLabel}'s shift on ${when} from the schedule. This can't be undone.`;
+  return `At ${agencyName}, removes ${clientLabel.startsWith("this group") ? `the shift for ${clientLabel}` : `${clientLabel}'s shift`} on ${when} from the schedule. This can't be undone.`;
 }
 
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -131,6 +135,19 @@ export default function AgencyShiftDetailsPage({ readOnly = false }: AgencyShift
   const [showShiftDetailsModal, setShowShiftDetailsModal] = useState(false);
 
   const [shiftPendingDelete, setShiftPendingDelete] = useState(false);
+
+  // A per-staff outing shift covers the whole roster; sign-in is on the outing sheet, not here.
+  const outingSessionId = shift?.ciSessionId && shift.clientIds?.length && !shift.ciBillingLine ? shift.ciSessionId : null;
+  const [rosterNames, setRosterNames] = useState<string[] | null>(null);
+  useEffect(() => {
+    setRosterNames(null);
+    if (!outingSessionId) return;
+    const controller = new AbortController();
+    ciApi.getSession(outingSessionId, controller.signal)
+      .then((session) => setRosterNames(session.roster.map((r) => r.clientName || r.clientRef)))
+      .catch(() => undefined); // ponytail: falls back to the client count when the outing can't be read
+    return () => controller.abort();
+  }, [outingSessionId]);
   const [isDeletingShift, setIsDeletingShift] = useState(false);
 
   const [auditNoteModal, setAuditNoteModal] = useState<{
@@ -319,7 +336,9 @@ export default function AgencyShiftDetailsPage({ readOnly = false }: AgencyShift
     }
   };
 
-  const clientName = shift?.client
+  const clientName = outingSessionId
+    ? `Group outing · ${shift!.clientIds!.length} clients`
+    : shift?.client
     ? `${shift.client.firstName || ""} ${shift.client.lastName || ""}`.trim() || "Unknown client"
     : "Unknown client";
 
@@ -525,6 +544,9 @@ export default function AgencyShiftDetailsPage({ readOnly = false }: AgencyShift
         <div className="rounded-[20px] border border-white bg-[#FFFFFF4D] p-6 shadow-sm">
           <h2 className="mb-2 text-[18px] font-semibold text-[#10141a]">Schedule</h2>
           <dl>
+            {outingSessionId && (
+              <DetailRow label="Clients" value={rosterNames?.length ? rosterNames.join(", ") : `${shift.clientIds!.length} clients`} />
+            )}
             <DetailRow label="Date" value={shift.date ? format(parseISO(shift.date), "MMMM d, yyyy") : "—"} />
             <DetailRow label="Scheduled start" value={shiftTimeLabel(shift, shift.startTime) || "—"} />
             <DetailRow label="Scheduled end" value={shiftTimeLabel(shift, shift.endTime) || "—"} />

@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { addDays, addWeeks, format, isSameDay, isToday, parseISO, startOfWeek } from "date-fns";
-import { listShifts, deleteShift, Shift, ListShiftsParams } from "@/lib/api/shifts";
+import { isScheduledShift, listShifts, deleteShift, Shift, ListShiftsParams } from "@/lib/api/shifts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { useToast } from "@/hooks/use-toast";
@@ -52,6 +52,7 @@ import {
   compareShifts,
   formatDuration,
   groupOutings,
+  outingClientCount,
   outingStatus,
   scheduledMinutes,
   serviceLabel,
@@ -225,7 +226,7 @@ export default function SchedulingPage() {
       for (let pageIndex = 0; pageIndex < WEEK_MAX_PAGES; pageIndex += 1) {
         const response = await listShifts(cursor ? { ...params, startAfter: cursor } : params, { signal });
         if (signal?.aborted) return;
-        loaded.push(...(response.shifts || []));
+        loaded.push(...(response.shifts || []).filter(isScheduledShift));
         cursor = response.nextCursor;
         if (!cursor) break;
       }
@@ -383,7 +384,7 @@ export default function SchedulingPage() {
   const dayStats = useMemo(() => {
     const counts: Record<BoardStatus, number> = { missed: 0, active: 0, completed: 0, scheduled: 0 };
     for (const shift of dayShifts) counts[boardStatus(shift)] += 1;
-    const clients = new Set(dayShifts.map((s) => s.clientId || s.client?.id).filter(Boolean));
+    const clients = new Set(dayShifts.flatMap((s) => [s.clientId || s.client?.id, ...(s.clientIds ?? [])]).filter(Boolean));
     return { ...counts, total: dayShifts.length, clients: clients.size };
   }, [dayShifts]);
 
@@ -730,7 +731,7 @@ export default function SchedulingPage() {
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-[#10141a] dark:text-[#f4f6f7]">{title}</span>
                 <span className="flex items-center gap-1 text-xs text-[#5b636b] dark:text-[#9aa4a8]">
-                  {item.shifts.length} clients · group
+                  {outingClientCount(item.shifts)} clients · group
                   <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} aria-hidden />
                 </span>
               </span>

@@ -411,7 +411,7 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
                     </td>
                     <td className="px-3 py-2.5">
                       {absent ? <span className="text-xs text-[#5b636b]">Not needed</span> :
-                        !e.shiftId ? <Pill label="No shift" tone="red" /> :
+                        !e.shiftId && session?.shiftModel !== "perStaff" ? <Pill label="No shift" tone="red" /> :
                         note ? <Pill label={note.label} tone={note.tone} /> : <Pill label="Not started" tone="neutral" />}
                     </td>
                     <td className="px-3 py-2.5">

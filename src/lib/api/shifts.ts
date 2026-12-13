@@ -76,6 +76,13 @@ export type ShiftBillingClaimSummary = {
 };
 
 /**
+ * Schedules, timelines and staff dashboards show staff shifts only. A per-staff outing's
+ * billing lines (one per present client, written at Complete) belong to review, approval,
+ * notes and billing screens, not to anyone's schedule.
+ */
+export const isScheduledShift = (shift: Pick<Shift, 'ciBillingLine'>) => !shift.ciBillingLine;
+
+/**
  * Shift interface
  */
 export interface Shift {
@@ -135,7 +142,8 @@ export interface Shift {
     agencyId?: string;
     createdAt?: string;
     updatedAt?: string;
-    notesType?: string;
+    /** Null on outing staff shifts. */
+    notesType?: string | null;
     comment?: string;
     commentedBy?: string;
     completedBy?: string;
@@ -143,8 +151,14 @@ export interface Shift {
     goalsAndDocumentsId?: string;
     /** Group outing this shift belongs to, and the attendance marked on it. */
     ciSessionId?: string | null;
-    /** "support": an extra staff member's own outing shift (payroll only, never billed). */
-    ciRole?: 'support' | null;
+    /** "lead"/"support": a staff member's own outing shift (payroll only, never billed). */
+    ciRole?: 'support' | 'lead' | null;
+    /** Per-staff outings: every client the staff shift covers (server-owned). */
+    clientIds?: string[];
+    /** Per-staff outing staff shifts: the outing's program key (e.g. "ci", "prevoc"). */
+    ciProgram?: string;
+    /** A per-client outing billing line written at Complete; never on schedules. */
+    ciBillingLine?: boolean;
     /** Days of one manual timesheet logged for several clients (a group outing). */
     groupTimesheetId?: string | null;
     attendanceOutcome?: 'attended' | 'absent' | null;
@@ -180,8 +194,8 @@ export interface CreateShiftRequest {
     goalsAndDocumentsId?: string;
     /** Group outing (community inclusion / day program) this per-client shift belongs to. */
     ciSessionId?: string;
-    /** "support": an extra staff member's own outing shift (payroll only, never billed). */
-    ciRole?: 'support';
+    /** "lead"/"support": a staff member's own outing shift (payroll only, never billed). */
+    ciRole?: 'support' | 'lead';
     /** Shared by every client's days on one manual timesheet logged as a group outing. */
     groupTimesheetId?: string;
     actionStatus?: ShiftActionStatus;

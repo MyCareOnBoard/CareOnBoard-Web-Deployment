@@ -28,7 +28,7 @@ import { toDateKey } from "@/pages/userPanel/dashboard/overviewStats";
 import { cn } from "@/lib/utils";
 import { useTripPanel } from "@/components/movements/tripPanel";
 import { useCarePanel } from "@/components/ci/carePanel";
-import { CI_PROGRAMS, CI_PROGRAM_KEYS } from "@/lib/api/ci-tracker";
+import { outingShiftProgram } from "@/lib/api/ci-tracker";
 
 /** Days shown in the strip, and how many of them sit before the selected day. */
 const STRIP_DAYS = 9;
@@ -119,9 +119,12 @@ export default function ShiftManagementPage() {
 
   // Outings are attendance-only: the card opens the program sheet, not the clock-in details.
   const openCard = (shift: Shift) => {
-    if (shift.ciSessionId) carePanel.open(shift.notesType === "day-habilitation" ? "day" : "ci", { date: shift.date, session: shift.ciSessionId ?? undefined });
+    if (shift.ciSessionId) openOutingSheet(shift);
     else setOpenShift(shift);
   };
+  // Per-staff staff shifts carry no notesType: the program comes from the outing (legacy shifts keep day/CI routing).
+  const openOutingSheet = (shift: Shift) => void outingShiftProgram(shift).catch(() => null)
+    .then((program) => carePanel.open(program ?? "ci", { date: shift.date, session: shift.ciSessionId ?? undefined }));
   const [timesheetOpen, setTimesheetOpen] = useState(false);
 
   const [showClockInModal, setShowClockInModal] = useState(false);
@@ -429,7 +432,7 @@ export default function ShiftManagementPage() {
             busy={actionBusy}
             onAction={handleShiftAction}
             onStartTrip={tripPanel.open}
-            onOpenSheet={() => carePanel.open(CI_PROGRAM_KEYS.find((key) => CI_PROGRAMS[key].notesType === currentShift.notesType) ?? "ci")}
+            onOpenSheet={() => openOutingSheet(currentShift)}
           />
         )}
 

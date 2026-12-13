@@ -44,6 +44,24 @@ export const CI_PROGRAMS: Record<CiProgram, CiProgramDef> = {
 export const CI_PROGRAM_KEYS = Object.keys(CI_PROGRAMS) as CiProgram[];
 /** Note types with a weekly goals log (the weekly grid and weekly due dates). */
 export const CI_NOTE_TYPES = Object.values(CI_PROGRAMS).filter((p) => p.weeklyLog).map((p) => p.notesType);
+type OutingShiftLike = { ciSessionId?: string | null; notesType?: string | null; clientIds?: string[]; ciProgram?: string };
+/**
+ * The program of an outing shift without a request: null for a plain shift, undefined when
+ * only the outing session can tell (a per-staff staff shift the server sent without ciProgram).
+ * Legacy shifts (no clientIds) keep their old routing: day habilitation, else CI.
+ */
+export function knownOutingProgram(shift: OutingShiftLike): CiProgram | null | undefined {
+  if (!shift.ciSessionId) return null;
+  if (!shift.clientIds?.length) return shift.notesType === "day-habilitation" ? "day" : "ci";
+  const byNote = CI_PROGRAM_KEYS.find((key) => CI_PROGRAMS[key].notesType === shift.notesType);
+  if (byNote) return byNote;
+  return shift.ciProgram && shift.ciProgram in CI_PROGRAMS ? (shift.ciProgram as CiProgram) : undefined;
+}
+/** The program of an outing shift; reads the outing only when knownOutingProgram cannot tell. */
+export async function outingShiftProgram(shift: OutingShiftLike, signal?: AbortSignal): Promise<CiProgram | null> {
+  const known = knownOutingProgram(shift);
+  return known !== undefined ? known : (await ciApi.getSession(shift.ciSessionId!, signal)).program;
+}
 /** Programs that can be a group outing (respite needs Allow group respite). */
 export const groupPrograms = (settings?: Pick<CiSettings, "allowGroupRespite"> | null): CiProgram[] =>
   CI_PROGRAM_KEYS.filter((p) => CI_PROGRAMS[p].groupOuting === true || (CI_PROGRAMS[p].groupOuting === "setting" && !!settings?.allowGroupRespite));
@@ -133,6 +151,8 @@ export interface CiRosterEntry {
 
 export interface CiSession {
   id: string;
+  /** "perStaff": one shift per staff member, clients signed in on the roster. Missing = legacy per-client shifts. */
+  shiftModel?: "perStaff" | null;
   program: CiProgram;
   date: string;
   startTime: string;
@@ -197,9 +217,12 @@ export interface CiShiftTemplate {
   startTime: string;
   endTime: string;
   serviceCode: string;
-  notesType: string;
+  /** Null on per-staff outings: staff shifts carry no note. */
+  notesType: string | null;
   goalsType: string | null;
   location: string | null;
+  /** Per-staff outings: the anchor client the staff shifts carry (first roster client with a service). */
+  clientId?: string | null;
 }
 
 export interface CiFlag {
@@ -518,7 +541,7 @@ export async function createOutingShifts(args: {
         endTime: args.template.endTime,
         location: args.template.location || "Community",
         serviceCode: args.serviceCodes?.[clientId] || args.template.serviceCode,
-        notesType: args.template.notesType,
+        notesType: args.template.notesType ?? undefined,
         ...(args.template.goalsType ? { goalsType: args.template.goalsType } : {}),
         status: ShiftStatus.PENDING,
         type: ShiftType.AUTOMATIC,
@@ -534,7 +557,9 @@ export async function createOutingShifts(args: {
 
 /**
  * One shift per support staff member, so the outing is on their own dashboard and their
- * sign-in and sign-out reach payroll. Tied to the outing's first client; never billed.
+ * sign-in and sign-out reach payroll. Tied to the outing's anchor client; never billed.
+ * Per-staff outings also create the lead's single shift here with `ciRole: "lead"`;
+ * the server fills `clientIds` from the roster.
  */
 export async function createSupportShifts(args: {
   agencyId: string;
@@ -543,6 +568,7 @@ export async function createSupportShifts(args: {
   template: CiShiftTemplate;
   clientId: string;
   serviceCode?: string | null;
+  ciRole?: "support" | "lead";
 }): Promise<{ employeeId: string; ok: boolean; shift?: Shift; error?: string }[]> {
   const results = [];
   for (const employeeId of args.employeeIds) {
@@ -552,7 +578,7 @@ export async function createSupportShifts(args: {
         employeeId,
         clientId: args.clientId,
         ciSessionId: args.sessionId,
-        ciRole: "support",
+        ciRole: args.ciRole || "support",
         date: args.template.date,
         startTime: args.template.startTime,
         endTime: args.template.endTime,

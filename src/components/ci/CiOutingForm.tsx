@@ -101,7 +101,7 @@ const DATE_FIELD = "h-11 min-h-11 rounded-[10px] border-[#dcdfe2]";
 
 /**
  * Group outing form inside "Add new Schedule": one outing per day (a single date, or
- * every day from the start to the optional end date), one shift per client per day.
+ * every day from the start to the optional end date), one shift per staff member per day.
  * Shifts stay pending until the clients are signed in. Every shift goes through the
  * normal shift checks; a client whose shift fails stays on the roster and is listed
  * so the agency can fix it.
@@ -221,6 +221,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
       const failedRows: { name: string; error: string }[] = [];
       let total = 0;
       let daysSaved = 0;
+      const savedDays: { perStaff: boolean }[] = [];
       for (const day of days) {
         try {
           const { session, shiftTemplate, clientServiceCodes } = await ciApi.createSession({
@@ -235,31 +236,49 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
             clientIds: [...clients],
             notes: notes.trim() || undefined,
           });
-          // Each client's shift bills under their own SDR row (code and modifiers) for the service.
+          // Each client bills under their own SDR row (code and modifiers) for the service.
           const serviceCodes = Object.fromEntries([...clients].map((id) => [id, clientServiceCodes[id] || suggestions?.find((s) => s.clientId === id)?.serviceCode]));
-          const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: leadId, template: shiftTemplate, clientIds: [...clients], serviceCodes });
-          // Each other staff member gets their own shift, so the outing is on their dashboard.
-          const firstClient = [...clients][0];
-          const support = await createSupportShifts({ agencyId, sessionId: session.id, employeeIds: others, template: shiftTemplate, clientId: firstClient, serviceCode: serviceCodes[firstClient] });
-          daysSaved += 1;
-          total += results.length + support.length;
-          created.push(...[...results, ...support].flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
           const label = days.length > 1 ? ` (${formatCivilDate(day)})` : "";
-          failedRows.push(...results.filter((r) => !r.ok).map((f) => ({ name: `${nameOf(f.clientId)}${label}`, error: f.error || "" })));
-          failedRows.push(...support.filter((r) => !r.ok).map((f) => ({ name: `${staff.find((e) => e.id === f.employeeId)?.fullName || "Staff"}${label}`, error: f.error || "" })));
+          const staffFailures = (rows: { ok: boolean; employeeId: string; error?: string }[]) =>
+            rows.filter((r) => !r.ok).map((f) => ({ name: `${staff.find((e) => e.id === f.employeeId)?.fullName || "Staff"}${label}`, error: f.error || "" }));
+          if (session.shiftModel === "perStaff") {
+            // One shift per staff member covering the whole roster; clients are signed in on the roster.
+            const anchor = shiftTemplate.clientId || [...clients].find((id) => serviceCodes[id]) || [...clients][0];
+            const shared = { agencyId, sessionId: session.id, template: shiftTemplate, clientId: anchor, serviceCode: serviceCodes[anchor] };
+            const lead = await createSupportShifts({ ...shared, employeeIds: [leadId], ciRole: "lead" });
+            const support = await createSupportShifts({ ...shared, employeeIds: others });
+            daysSaved += 1;
+            total += lead.length + support.length;
+            created.push(...[...lead, ...support].flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
+            failedRows.push(...staffFailures([...lead, ...support]));
+          } else {
+            const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: leadId, template: shiftTemplate, clientIds: [...clients], serviceCodes });
+            // Each other staff member gets their own shift, so the outing is on their dashboard.
+            const firstClient = [...clients][0];
+            const support = await createSupportShifts({ agencyId, sessionId: session.id, employeeIds: others, template: shiftTemplate, clientId: firstClient, serviceCode: serviceCodes[firstClient] });
+            daysSaved += 1;
+            total += results.length + support.length;
+            created.push(...[...results, ...support].flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
+            failedRows.push(...results.filter((r) => !r.ok).map((f) => ({ name: `${nameOf(f.clientId)}${label}`, error: f.error || "" })));
+            failedRows.push(...staffFailures(support));
+          }
+          savedDays.push({ perStaff: session.shiftModel === "perStaff" });
         } catch (error) {
           failedRows.push({ name: `Outing on ${formatCivilDate(day)}`, error: apiErrorMessage(error, "Not saved.") });
         }
       }
       // Start one draft Individualized Goals document per client that has
       // none yet, so Goals & documents shows what still needs writing.
-      const scheduledIds = [...new Set(created.map((shift) => shift.clientId).filter(Boolean))] as string[];
+      // Per-staff outings carry every client on one shift, so use the roster that was saved.
+      const scheduledIds = savedDays.some((d) => d.perStaff)
+        ? [...clients]
+        : ([...new Set(created.map((shift) => shift.clientId).filter(Boolean))] as string[]);
       void ensureProgramGoalsDocuments(agencyId, program, scheduledIds.map((id) => ({ id, name: suggestions?.find((s) => s.clientId === id)?.clientName || "" }))).catch(() => undefined);
       if (!daysSaved) throw new Error(failedRows[0]?.error || "Please try again.");
       const when = days.length > 1 ? ` over ${daysSaved} day${daysSaved === 1 ? "" : "s"}` : "";
       if (failedRows.length) {
         setFailures(failedRows);
-        toast({ title: `Outing saved${when}: ${created.length} of ${total + (days.length - daysSaved) * (clients.size + others.length)} shifts created`, description: "The items below weren't created.", variant: "destructive" });
+        toast({ title: `Outing saved${when}: ${created.length} of ${total + (days.length - daysSaved) * ((savedDays[0]?.perStaff ?? true) ? 1 + others.length : clients.size + others.length)} shifts created`, description: "The items below weren't created.", variant: "destructive" });
         onCreated(created, false);
         return;
       }
@@ -275,6 +294,9 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   const program_ = CI_PROGRAMS[program];
   const available = groupPrograms(settings);
   const leadName = staff.find((e) => e.id === leadId)?.fullName;
+  // New outings are per-staff: one shift per staff member (the lead counts before one is picked).
+  const shiftsPerDay = 1 + others.length;
+  const clientsCovered = clients.size === 1 ? "the client" : `all ${clients.size} clients`;
   const shiftHours = timesValid ? formatDuration(scheduledMinutes({ startTime, endTime }) ?? 0) : null;
   const pickable = visible.filter((s) => !clients.has(s.clientId));
 
@@ -493,11 +515,11 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
           {clients.size > 0 && timesValid && date && (
             <DrawerNote>
               {days.length > 1 ? <>
-                <strong className="font-semibold">{days.length} outings, {clients.size * days.length} shifts</strong>: one outing a day from{" "}
-                {formatCivilDate(days[0])} to {formatCivilDate(days[days.length - 1])}{skipWeekends ? " (weekdays)" : ""}, {startTime} to {endTime} ({shiftHours} each). One shift per client per day{leadName ? `, all assigned to ${leadName}` : ""}. Each day stays open until the clients are signed in.
+                <strong className="font-semibold">{days.length} outings, {shiftsPerDay * days.length} shifts</strong>: one outing a day from{" "}
+                {formatCivilDate(days[0])} to {formatCivilDate(days[days.length - 1])}{skipWeekends ? " (weekdays)" : ""}, {startTime} to {endTime} ({shiftHours} each). One shift per staff member per day, covering {clientsCovered}{leadName ? `, led by ${leadName}` : ""}. Each day stays open until the clients are signed in.
               </> : <>
-                <strong className="font-semibold">{clients.size} shift{clients.size === 1 ? "" : "s"} will be created as one outing</strong> on{" "}
-                {formatCivilDate(date)}, {startTime} to {endTime} ({shiftHours} each). One shift per client, linked together{leadName ? `, all assigned to ${leadName}` : ""}.
+                <strong className="font-semibold">{shiftsPerDay} shift{shiftsPerDay === 1 ? "" : "s"} will be created as one outing</strong> on{" "}
+                {formatCivilDate(date)}, {startTime} to {endTime} ({shiftHours} each). One shift per staff member, covering {clientsCovered}{leadName ? `, led by ${leadName}` : ""}.
               </>}
             </DrawerNote>
           )}

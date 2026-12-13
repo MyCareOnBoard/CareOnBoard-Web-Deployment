@@ -58,7 +58,7 @@ export default function UpcomingTasks({shifts, loading, error, onRetry, viewAllP
                             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${tag.className}`}>{tag.label}</span>
                         </div>
                         <p className="mt-0.5 text-[13px] text-[#5d6b73] dark:text-[#9aa4a8]">
-                            {client ? <>Client <span className="font-mono">#{client}</span></> : 'No client assigned'}
+                            {(shift.clientIds?.length ?? 0) > 1 ? `Group · ${shift.clientIds!.length} clients` : client ? <>Client <span className="font-mono">#{client}</span></> : 'No client assigned'}
                             {shift.serviceCode ? ` · ${shift.serviceCode}` : ''}
                         </p>
                     </div>

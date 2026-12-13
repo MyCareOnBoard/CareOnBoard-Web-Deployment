@@ -70,7 +70,7 @@ export default function MileagePage() {
     const [now] = useState(() => new Date());
     const {startDate, endDate} = useMemo(() => shiftWindow(now), [now]);
     const {shifts} = useEmployeeShifts({agencyId: user?.agencyId, employeeId: user?.profile?.id, startDate, endDate});
-    const clientIds = useMemo(() => [...new Set(shifts.map(shift => shift.clientId).filter((id): id is string => Boolean(id)))], [shifts]);
+    const clientIds = useMemo(() => [...new Set(shifts.flatMap(shift => [shift.clientId, ...(shift.clientIds ?? [])]).filter((id): id is string => Boolean(id)))], [shifts]);
 
     const {data: documents = []} = useGetEmployeeDocumentsQuery();
     const hasLicense = useMemo(() => {

@@ -19,6 +19,8 @@ vi.mock("@/lib/api/ci-tracker", async () => ({
   ciApi: api,
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+// Expected times are New York wall clock; pin the viewer so the suite passes on any machine zone.
+vi.mock("@/lib/shift-time", async (orig) => ({ ...(await orig<typeof import("@/lib/shift-time")>()), viewerTimeZone: () => "America/New_York" }));
 const shifts = vi.hoisted(() => ({ clockIn: vi.fn(), clockOut: vi.fn() }));
 vi.mock("@/lib/api/shifts", () => shifts);
 vi.mock("@/utils/auth/context/AuthContext", () => ({ useAuth: () => auth }));
@@ -174,6 +176,20 @@ describe("CiAttendancePanel", () => {
     expect(guests).toBeUndefined();
     expect((staff as Array<{ employeeId: string }>).map((s) => s.employeeId)).toEqual(["e1"]);
     expect(shifts.clockIn).toHaveBeenCalledWith("s-c1", { attendance: true });
+  });
+
+  it("per-staff outing: signs clients in as roster marks, never by clocking a client shift", async () => {
+    const perStaff = { ...session, shiftModel: "perStaff" as const, roster: [{ ...entry("c1", "ABC123"), shiftId: null }, { ...entry("c2", "DEF456"), shiftId: null }] };
+    api.listSessions.mockResolvedValueOnce([perStaff]);
+    api.saveAttendance.mockImplementation(async () => perStaff);
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    expect(screen.queryByText("Everyone is already signed in")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Sign everyone in"));
+    await waitFor(() => expect(api.saveAttendance).toHaveBeenCalledTimes(2));
+    expect(shifts.clockIn).not.toHaveBeenCalled();
+    const marks = api.saveAttendance.mock.calls[1][1] as Array<{ clientId: string; attendance: string; signIn: string | null; signOut: string | null }>;
+    expect(marks.map((m) => [m.clientId, m.attendance, !!m.signIn, m.signOut])).toEqual([["c1", "attended", true, null], ["c2", "attended", true, null]]);
   });
 
   it("lets each staff member act only on their own row; support staff can't change clients", async () => {

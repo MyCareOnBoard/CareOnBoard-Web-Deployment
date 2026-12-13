@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const listShifts = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/api/shifts", () => ({
+vi.mock("@/lib/api/shifts", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/shifts")>()),
   listShifts,
   ShiftStatus: {
     PENDING: "pending",
@@ -119,6 +120,62 @@ describe("ShiftsMonthCalendar shared-grid regression", () => {
 
     await userEvent.click(firstShift);
     expect(navigate).toHaveBeenCalledWith("/agency/shifts/client-shift-1");
+  });
+
+  it("shows a per-staff outing once for a client who sees several of its staff shifts; legacy outing shifts stay separate", async () => {
+    const outing = { ciSessionId: "o1", clientIds: ["client-a", "client-b"] };
+    const legacy = { ciSessionId: "o2" };
+    listShifts.mockResolvedValue({
+      success: true,
+      count: 4,
+      shifts: [
+        { ...entityShift("lead", "09:00AM", "Jamie Client", "Robin Staff"), ...outing, ciRole: "lead" },
+        { ...entityShift("support", "09:00AM", "Jamie Client", "Taylor Staff"), ...outing, ciRole: "support" },
+        { ...entityShift("legacy-1", "10:00AM", "Jamie Client", "Casey Staff"), ...legacy },
+        { ...entityShift("legacy-2", "10:00AM", "Jamie Client", "Drew Staff"), ...legacy },
+      ],
+    });
+
+    render(<ShiftsMonthCalendar variant="client" agencyId="agency-a" clientId="client-a" />);
+
+    expect(await screen.findByRole("button", { name: /Open shift details for Robin Staff/i })).toBeVisible();
+    // Three entries (one outing + two legacy shifts): one in the cell, two behind the overflow.
+    await userEvent.click(screen.getByRole("button", { name: "Show 2 more shifts on August 12" }));
+    expect(await screen.findByRole("button", { name: /Open shift details for Drew Staff/i })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Open shift details for Casey Staff/i })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Open shift details for Taylor Staff/i })).not.toBeInTheDocument();
+  });
+
+  it("shows a per-staff outing anchored on another client once when its clientIds include the viewed client", async () => {
+    const outing = { ciSessionId: "o1", clientId: "client-b", clientIds: ["client-b", "client-a"] };
+    const otherClient = { id: "client-b", firstName: "Sam", lastName: "Other", agencyId: "agency-a" };
+    listShifts.mockResolvedValue({
+      success: true,
+      count: 2,
+      shifts: [
+        { ...entityShift("lead", "09:00AM", "Sam Other", "Robin Staff"), ...outing, client: otherClient, ciRole: "lead" },
+        { ...entityShift("support", "09:00AM", "Sam Other", "Taylor Staff"), ...outing, client: otherClient, ciRole: "support" },
+      ],
+    });
+
+    render(<ShiftsMonthCalendar variant="client" agencyId="agency-a" clientId="client-a" />);
+
+    expect(await screen.findByRole("button", { name: /Open shift details for Robin Staff/i })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /more shift/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Open shift details for Taylor Staff/i })).not.toBeInTheDocument();
+  });
+
+  it("shows a completed per-staff outing for a non-anchor client as its billing line, but not on a staff calendar", async () => {
+    const billingLine = { ...entityShift("ci_o1_client-a", "09:00AM", "Jamie Client", "Robin Staff"), ciSessionId: "o1", ciBillingLine: true, status: "completed" };
+    listShifts.mockResolvedValue({ success: true, count: 1, shifts: [billingLine] });
+
+    const { unmount } = render(<ShiftsMonthCalendar variant="client" agencyId="agency-a" clientId="client-a" />);
+    expect(await screen.findByRole("button", { name: /Open shift details for Robin Staff/i })).toBeVisible();
+    unmount();
+
+    render(<ShiftsMonthCalendar variant="dsp" agencyId="agency-a" employeeId="dsp-1" />);
+    await waitFor(() => expect(listShifts).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("button", { name: /Open shift details for/i })).not.toBeInTheDocument();
   });
 
   it("keeps DSP filtering and presents the client as the primary calendar label", async () => {

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from 'react';
-import {listShifts, type Shift} from '@/lib/api/shifts';
+import {isScheduledShift, listShifts, type Shift} from '@/lib/api/shifts';
 
 const PAGE_LIMIT = 200;
 const MAX_PAGES = 5;
@@ -36,7 +36,7 @@ export function useEmployeeShifts({agencyId, employeeId, startDate, endDate, cli
             for (let page = 0; page < MAX_PAGES; page++) {
                 const response = await listShifts({agencyId, employeeId, startDate, endDate, client, limit: PAGE_LIMIT, startAfter},
                     {signal: controller.signal});
-                loaded.push(...(response.shifts ?? []));
+                loaded.push(...(response.shifts ?? []).filter(isScheduledShift));
                 if (!response.nextCursor) break;
                 startAfter = response.nextCursor;
             }
