@@ -319,6 +319,7 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
           <span className="flex items-center gap-1.5"><UserRound aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />Lead {leadName}</span>
           <span className="flex items-center gap-1.5"><Users aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />{session.roster.length} clients{session.guests?.length ? ` · ${session.guests.length} guest${session.guests.length === 1 ? "" : "s"}` : ""} · {staffCount} staff</span>
           <Link to={`${Routes.agency.scheduling}?date=${session.date}`} className="ml-auto font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]">Open in Shift management</Link>
+          {session.status === "completed" && <Link to={`${Routes.agency.notes}?ciSessionId=${encodeURIComponent(session.id)}`} className="font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]">Notes for this outing</Link>}
           {session.guests?.length ? (
             <span className="basis-full text-[13px] text-[#2a3138] dark:text-[#c9d1d4]">
               Guests (not clients, no shift or billing): {session.guests.map((g) => `${g.name}${g.present ? (g.signIn ? ` ${formatClock(g.signIn)}${g.signOut ? `–${formatClock(g.signOut)}` : ""}` : "") : " (not here)"}`).join(", ")}

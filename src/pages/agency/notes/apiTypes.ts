@@ -22,6 +22,8 @@ export interface SubmittedNoteSummary {
   status: "submitted" | "approved";
   /** Community inclusion / day program logs: the reviewer's goal alignment, once approved. */
   goalAlignment?: 'aligned' | 'partly' | 'not_aligned' | null;
+  /** Set when the note is a client's billing line from a group outing. */
+  ciSessionId?: string | null;
 }
 
 export interface PaginationInfo {
@@ -47,6 +49,8 @@ export interface SubmittedNotesQueryParams {
   status?: 'submitted' | 'approved';
   startDate?: string;
   endDate?: string;
+  /** Limits the list to one group outing's notes. */
+  ciSessionId?: string;
 }
 
 export interface SubmittedNoteDetails {
@@ -57,6 +61,8 @@ export interface SubmittedNoteDetails {
   id: string;
   activityType: string;
   shiftId?: string | null;
+  /** Set when the note is a client's billing line from a group outing. */
+  ciSessionId?: string | null;
   description: string;
   metadata: Record<string, any>;
   notes: SubmittedNoteDetail[];

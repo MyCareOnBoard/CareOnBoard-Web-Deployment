@@ -35,6 +35,10 @@ export interface NotesReviewWorkspaceProps {
   readOnly: boolean;
   showPageHeading?: boolean;
   showAgencyColumn?: boolean;
+  /** Limits the list to one group outing's notes. */
+  ciSessionId?: string;
+  /** Clears the one-outing filter. */
+  onClearCiSession?: () => void;
 }
 
 type FilterType = "all" | NoteTypeId;
@@ -49,6 +53,8 @@ export default function NotesReviewWorkspace({
   readOnly,
   showPageHeading = false,
   showAgencyColumn = false,
+  ciSessionId,
+  onClearCiSession,
 }: NotesReviewWorkspaceProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -78,7 +84,7 @@ export default function NotesReviewWorkspace({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [agencyId, activeFilter, timeInterval, statusTab, startDate, endDate]);
+  }, [agencyId, activeFilter, timeInterval, statusTab, startDate, endDate, ciSessionId]);
 
   const { data, isLoading, isFetching, isError } = useGetAllSubmittedNotesQuery({
     agencyId,
@@ -91,6 +97,7 @@ export default function NotesReviewWorkspace({
     status: statusTab,
     startDate,
     endDate,
+    ciSessionId,
   }, { skip: !readOnly && !agencyId });
 
   const notes = data?.data ?? [];
@@ -154,6 +161,13 @@ export default function NotesReviewWorkspace({
         <button type="button" onClick={() => scrollFilters("right")} aria-label="Scroll note types right" className={cn(agencyRowMenuButton, "h-7 w-7")}><ChevronRight aria-hidden="true" className="h-4 w-4" /></button>
       </div>
 
+      {ciSessionId && (
+        <div role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-[12px] border border-[#cfe6e6] bg-[#f2f9f9] px-4 py-2.5 text-[13px] text-[#10141a] dark:border-[#1f4d4e] dark:bg-[#0f2a2b] dark:text-[#e6eef0]">
+          <span>Showing notes for one group outing</span>
+          {onClearCiSession && <button type="button" onClick={onClearCiSession} className={cn(smallOutline, "ml-auto")}>Show all notes</button>}
+        </div>
+      )}
+
       <AgencyListCard label="Documents" className="mt-4">
         <div className="p-4">
           <h2 className="text-base font-semibold text-[#10141a] dark:text-[#f4f6f7]">Documents</h2>
@@ -186,7 +200,10 @@ export default function NotesReviewWorkspace({
                   <tr key={note.id} className={agencyTr}>
                     <td className={agencyTd}><AgencyPerson name={note.employeeName} /></td>
                     {showAgencyColumn && <td className={agencyTd}>{note.agencyName}</td>}
-                    <td className={agencyTd}>{getNoteShortLabel(note.activityType)}</td>
+                    <td className={agencyTd}>
+                      {getNoteShortLabel(note.activityType)}
+                      {note.ciSessionId && <p className="text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">Group outing</p>}
+                    </td>
                     <td className={cn(agencyTd, "whitespace-nowrap text-[13px] text-[#4b535b] dark:text-[#9aa4a8]")}>{note.submittedAt ? formatDistanceToNow(new Date(note.submittedAt), { addSuffix: true }) : "Unknown"}</td>
                     {statusTab === "approved" && <td className={agencyTd}>{CI_REVIEW_TYPES.has(note.activityType) && <AlignmentPill value={note.goalAlignment ?? null} />}</td>}
                     <td className={agencyTd}>

@@ -108,3 +108,4 @@ it('scopes reconciliation evidence and hides retained data while reauthorizing',
   expect(screen.getByRole('alert')).toBeInTheDocument();
   expect(screen.queryByText('Respite template: read only')).not.toBeInTheDocument();
 });
+it('labels a group outing note in the detail view',()=>{detailsHook.mockReturnValue({data:{...submittedNote,ciSessionId:'o1'},isLoading:false});render(<SubmittedNoteModal isOpen submissionId="submission-1" readOnly onClose={vi.fn()}/>);expect(screen.getByText('Group outing')).toBeInTheDocument();});

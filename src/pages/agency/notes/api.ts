@@ -22,6 +22,7 @@ export const agencyNotesApi = createApi({
         if (params.status) queryParams.append('status', params.status);
         if (params.startDate) queryParams.set('startDate', params.startDate);
         if (params.endDate) queryParams.set('endDate', params.endDate);
+        if (params.ciSessionId) queryParams.set('ciSessionId', params.ciSessionId);
         
         return {
           url: `/employees/submitted-notes?${queryParams.toString()}`,

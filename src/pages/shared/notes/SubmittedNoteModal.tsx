@@ -71,6 +71,7 @@ export default function SubmittedNoteModal({ isOpen, submissionId, readOnly, sco
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={onClose}>
         <div className="print-content relative flex max-h-[90vh] w-full max-w-7xl flex-col rounded-lg bg-white p-6 shadow-2xl print:max-h-none print:max-w-none print:rounded-none print:p-0 print:shadow-none" onClick={(event) => event.stopPropagation()}>
           <div className="mb-3 flex shrink-0 items-center justify-end space-x-3 print:hidden">
+            {submittedNote?.ciSessionId && <span className="mr-auto text-[12px] text-[#5d6b73]">Group outing</span>}
             <button onClick={() => window.print()} className="flex items-center space-x-3 rounded-full bg-[#B2B2B3] px-4 py-3 text-white" aria-label="Print"><Printer className="h-6 w-6" /><span>Print</span></button>
             <button onClick={onClose} className="flex items-center space-x-3 rounded-full bg-[#B2B2B3] px-4 py-3 text-white" aria-label="Close modal"><X className="h-6 w-6" /><span>Close</span></button>
           </div>
