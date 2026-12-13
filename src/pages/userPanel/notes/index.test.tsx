@@ -42,6 +42,17 @@ describe('Notes list', () => {
         expect(open).toHaveBeenCalledWith(expect.objectContaining({shiftId: 's3'}));
     });
 
+    it('labels group outing notes and keeps them together', () => {
+        query.mockReturnValue(result([
+            item({shiftId: 'o1', ciSessionId: 'out1', noteType: 'community-inclusion', endAt: '2026-11-09T12:00:00.000Z'}),
+            item({shiftId: 's2', clientId: 'zzzzzz999', endAt: '2026-11-09T11:00:00.000Z'}),
+            item({shiftId: 'o2', ciSessionId: 'out1', clientId: 'qqqqqq111', noteType: 'community-inclusion', endAt: '2026-11-09T10:00:00.000Z'}),
+        ]));
+        renderPage();
+        const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+        expect(rows.map(row => within(row).getByRole('rowheader').textContent)).toEqual(['ABABCDEFGroup outing', 'QQQQQQQQGroup outing', 'ZZZZZZZZ']);
+    });
+
     it('filters by tab and search, then offers to clear', () => {
         query.mockReturnValue(result([item({}), item({shiftId: 's3', state: 'draft', activityLogId: 'l3'})]));
         renderPage();

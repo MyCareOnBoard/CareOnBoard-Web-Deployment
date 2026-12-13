@@ -146,8 +146,21 @@ export interface CiRosterEntry {
   signOut: string | null;
   markedAt: string | null;
   noteState: string | null;
+  /** The shift that owns this client's note (the billing line once a per-staff outing is completed). */
+  noteShiftId?: string | null;
   goalsApproved: boolean | null;
 }
+
+/** How a roster entry's noteState reads as a pill. */
+export const CI_NOTE_LABEL: Record<string, { label: string; tone: "green" | "amber" | "neutral" }> = {
+  approved: { label: "Approved", tone: "green" },
+  submitted: { label: "Submitted", tone: "green" },
+  draft: { label: "Draft", tone: "amber" },
+  needs_correction: { label: "Needs correction", tone: "amber" },
+  missing: { label: "Not started", tone: "neutral" },
+  not_due: { label: "Not started", tone: "neutral" },
+  not_applicable: { label: "Not needed", tone: "neutral" },
+};
 
 export interface CiSession {
   id: string;

@@ -67,7 +67,7 @@ function NoteRow({item, now, timezone, zone, highlighted, starting, onOpen}: {
     // Below md each row stacks into a small card; from md up it is a table row.
     return <tr className={cn('grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 border-b border-[#edf1f2] px-4 py-3.5 text-[13px] text-[#34434c] last:border-b-0 md:table-row md:p-0 dark:border-white/10 dark:text-[#c9d3d6]',
         highlighted && 'bg-[#f0f8f8] dark:bg-[#00a3a7]/10')}>
-        <th scope="row" className="text-left font-normal md:px-4 md:py-3"><ClientCell clientId={item.clientId}/></th>
+        <th scope="row" className="text-left font-normal md:px-4 md:py-3"><ClientCell clientId={item.clientId} sub={item.ciSessionId ? 'Group outing' : undefined}/></th>
         <td className="self-center justify-self-end md:hidden"><NoteStatusBadge status={status}/></td>
         <td className="col-span-2 md:px-4 md:py-3 md:text-[14px] md:text-[#10141a] dark:md:text-[#f4f6f7]">{noteListLabel(item.noteType)}</td>
         <td className="col-span-2 md:col-span-1 md:px-4 md:py-3"><ServiceChip code={item.serviceCode}/></td>
@@ -189,7 +189,7 @@ export default function NotesPage() {
     if (loading) body = <ListSkeleton/>;
     else if (failed) body = <EmptyState icon={AlertTriangle} title="We couldn't load your notes" body="Check your connection and try again. Nothing you saved is lost."
         action={<button type="button" className={NOTE_SECONDARY} onClick={() => refetch()} disabled={isFetching}>{isFetching ? 'Trying…' : 'Try again'}</button>}/>;
-    else if (!items.length) body = <EmptyState icon={FileText} title="No notes yet" body="After you clock out of a shift, its note shows up here. Notes are due within 24 hours."
+    else if (!items.length) body = <EmptyState icon={FileText} title="No notes yet" body="After you clock out of a shift, its note shows up here. Each note shows when it's due."
         action={<Link to={Routes.userPanel.shiftManagement} className={NOTE_SECONDARY}>View my shifts</Link>}/>;
     else if (!filtered.length && filtersOn) body = <EmptyState icon={SearchX} title={search.trim() ? `No notes match "${search.trim()}"` : 'No notes match these filters'}
         body="Try a different client ID, note type or service code." action={<button type="button" className={NOTE_SECONDARY} onClick={clearFilters}>Clear search and filters</button>}/>;
@@ -218,7 +218,7 @@ export default function NotesPage() {
             <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#edf1f2] pb-5 dark:border-white/10">
                 <div className="min-w-0">
                     <h1 className="text-[28px] font-normal leading-tight text-[#10141a] dark:text-[#f4f6f7]">Notes</h1>
-                    <p className="mt-1 text-[14px] text-[#5d6b73] dark:text-[#9aa4a8]">Record what happened on each visit. Notes are due within 24 hours of clocking out.</p>
+                    <p className="mt-1 text-[14px] text-[#5d6b73] dark:text-[#9aa4a8]">Record what happened on each visit. Most notes are due within 24 hours of clocking out; group outing and day program notes are due at the end of the week.</p>
                 </div>
                 <div className="flex gap-2">
                     <button type="button" className={NOTE_SECONDARY} disabled={!filtered.length} onClick={() => downloadCsv(notesCsv(filtered, now, timezone))}>

@@ -49,6 +49,16 @@ describe('notes list helpers', () => {
         expect(sorted.map(entry => entry.shiftId)).toEqual(['b', 'a']);
     });
 
+    it("keeps an outing's notes together where its first note sorts", () => {
+        const sorted = sortNotes([
+            item({shiftId: 'o1', ciSessionId: 'out', dueAt: '2026-11-15T23:59:00.000Z'}),
+            item({shiftId: 'x', dueAt: '2026-11-12T10:00:00.000Z'}),
+            item({shiftId: 'o2', ciSessionId: 'out', dueAt: '2026-11-11T10:00:00.000Z'}),
+            item({shiftId: 'y', dueAt: '2026-11-13T10:00:00.000Z'}),
+        ], 'due', now);
+        expect(sorted.map(entry => entry.shiftId)).toEqual(['o2', 'o1', 'x', 'y']);
+    });
+
     it('exports CSV without formulas', () => {
         const csv = notesCsv([item({serviceCode: '=HYPERLINK("x")'})], now, 'UTC');
         expect(csv.split('\r\n')[0]).toBe('"Client","Note type","Service","Shift date","Shift time","Due","Status"');

@@ -24,6 +24,7 @@ import {
   MAX_GUESTS,
   newGuestId,
   CI_PROGRAMS,
+  CI_NOTE_LABEL,
   type CiAbsenceReason,
   type CiAttendanceMark,
   type CiProgram,
@@ -38,6 +39,7 @@ import {
 import { CiWeekList } from "@/components/ci/CiWeeklyLogGrid";
 import type { CareView } from "@/components/ci/carePanel";
 import { useTripPanel } from "@/components/movements/tripPanel";
+import { useOpenNote } from "@/pages/userPanel/notes/useOpenNote";
 import { setLiveTrip, useLiveTrip } from "@/components/movements/liveTrip";
 
 const BUTTON = "inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#e3e8ea] bg-white px-3 text-[13px] font-semibold text-[#10141a] hover:bg-[#f3f5f6] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-transparent dark:text-[#f4f6f7] dark:hover:bg-white/5";
@@ -306,6 +308,7 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
   // A completed outing is locked; only the lead signs clients and guests in or out.
   const completed = session?.status === "completed";
   const canEditClients = viewerIsLead && !completed;
+  const { open: openNote, startingShift } = useOpenNote();
   const [completing, setCompleting] = useState(false);
   useEffect(() => { onBusy(saving || clocking || completing); }, [saving, clocking, completing, onBusy]);
 
@@ -613,6 +616,8 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
                         locked={lockIn} onChange={lockIn || !canEditClients ? undefined : (v) => edit(entry, { signIn: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" ? "attended" : cur.attendance })} />
                       <TimeCell label="Sign out" who={name} value={absent ? null : signOut} locked={lockOut} onChange={lockOut || !canEditClients ? undefined : (v) => edit(entry, { signOut: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" && entry.shift?.clockedInAt ? "attended" : cur.attendance })} />
                       <div role="cell" className="col-span-2 sm:col-span-1 sm:text-right">
+                        {completed && <OutingNote entry={entry} absent={absent} lead={viewerIsLead} starting={startingShift === entry.noteShiftId}
+                          onOpen={(shiftId) => void openNote({ shiftId, noteType: CI_PROGRAMS[session.program].notesType, activityLogId: null })} />}
                         {canEditClients && absentFor !== entry.clientId && (
                           <button type="button" className={cn(LINK, absent ? LINK_OK : LINK_BAD)}
                             onClick={() => absent ? edit(entry, { attendance: "attended", absenceReason: null, absenceReasonCode: null }) : (setAbsentFor(entry.clientId), setAbsentReason(""), setAbsentCode(""))}>
@@ -687,6 +692,29 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
         </>
       )}
     </div>
+  );
+}
+
+const NOTE_ACTION: Record<string, string> = { missing: "Write note", not_due: "Write note", draft: "Continue note", needs_correction: "Correct note" };
+
+/** A completed outing's note status for one client; the lead also gets the button to write it. */
+function OutingNote({ entry, absent, lead, starting, onOpen }: {
+  entry: CiRosterEntry; absent: boolean; lead: boolean; starting: boolean; onOpen: (shiftId: string) => void;
+}) {
+  if (absent) return <span className={cn(SUB, "text-[12px]")}>Not needed</span>;
+  const state = entry.noteState ?? "missing";
+  const note = CI_NOTE_LABEL[state] ?? { label: state, tone: "neutral" as const };
+  const action = NOTE_ACTION[state];
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end">
+      <StatusPill label={note.label} tone={note.tone} />
+      {lead && action && entry.noteShiftId && (
+        <button type="button" className={cn(LINK, LINK_OK)} disabled={starting} onClick={() => onOpen(entry.noteShiftId!)}
+          aria-label={`${action} for Client ${entry.clientRef}`}>
+          {starting ? "Opening…" : action}
+        </button>
+      )}
+    </span>
   );
 }
 

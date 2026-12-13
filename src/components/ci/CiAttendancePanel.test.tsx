@@ -93,6 +93,41 @@ describe("CiAttendancePanel", () => {
     expect(marks.find((m) => m.clientId === "c2")).toMatchObject({ attendance: "absent", absenceReason: "Sick", absenceReasonCode: "illness" });
   });
 
+  it("shows each client's note status once the outing is completed, with note buttons for the lead only", async () => {
+    const out = { clockedInAt: "2026-11-23T15:02:00Z", clockedOutAt: "2026-11-23T18:00:00Z" };
+    const done = {
+      ...session, status: "completed", roster: [
+        { ...entry("c1", "ABC123", out), noteState: "missing", noteShiftId: "ci_o1_c1" },
+        { ...entry("c2", "DEF456", out), noteState: "needs_correction", noteShiftId: "ci_o1_c2" },
+        { ...entry("c3", "GHI789"), attendance: "absent", noteState: null, noteShiftId: null },
+        { ...entry("c4", "JKL012", out), noteState: "submitted", noteShiftId: "ci_o1_c4" },
+      ],
+    };
+    api.listSessions.mockResolvedValueOnce([done]);
+    const lead = renderPanel();
+    expect(await screen.findByRole("button", { name: "Write note for Client ABC123" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Correct note for Client DEF456" })).toBeInTheDocument();
+    expect(screen.getByText("Needs correction")).toBeInTheDocument();
+    expect(screen.getByText("Submitted")).toBeInTheDocument();
+    expect(screen.getByText("Not needed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /note for Client (GHI789|JKL012)/ })).not.toBeInTheDocument();
+    lead.unmount();
+
+    auth.user = { uid: "u2", profile: { id: "e2" } };
+    api.listSessions.mockResolvedValueOnce([done]);
+    renderPanel();
+    expect(await screen.findByText("Needs correction")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /note for Client/ })).not.toBeInTheDocument();
+  });
+
+  it("shows no note status before the outing is completed", async () => {
+    api.listSessions.mockResolvedValueOnce([{ ...session, roster: [{ ...entry("c1", "ABC123"), noteState: "missing", noteShiftId: "ci_o1_c1" }] }]);
+    renderPanel();
+    await screen.findByText("Client ABC123");
+    expect(screen.queryByText("Not started")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /note for Client/ })).not.toBeInTheDocument();
+  });
+
   it("lists clients as table rows, never by name", async () => {
     renderPanel();
     const table = await screen.findByRole("table", { name: "Clients" });

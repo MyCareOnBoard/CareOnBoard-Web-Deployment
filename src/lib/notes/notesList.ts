@@ -24,6 +24,8 @@ export interface MyNoteItem {
     returnedAt: string | null;
     submittedAt: string | null;
     approvedAt: string | null;
+    /** Set when the note is a client's billing line from a group outing. */
+    ciSessionId?: string | null;
 }
 
 export interface MyNotesResponse {
@@ -207,9 +209,23 @@ const STATUS_ORDER: NoteStatus[] = ['overdue', 'returned', 'due', 'draft', 'revi
 
 export function sortNotes(items: MyNoteItem[], sort: NotesSort, now: Date = new Date()) {
     const copy = [...items];
-    if (sort === 'due') return copy.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
-    if (sort === 'status') return copy.sort((a, b) => STATUS_ORDER.indexOf(noteStatus(a, now)) - STATUS_ORDER.indexOf(noteStatus(b, now)) || b.endAt.localeCompare(a.endAt));
-    return copy.sort((a, b) => b.endAt.localeCompare(a.endAt));
+    if (sort === 'due') copy.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+    else if (sort === 'status') copy.sort((a, b) => STATUS_ORDER.indexOf(noteStatus(a, now)) - STATUS_ORDER.indexOf(noteStatus(b, now)) || b.endAt.localeCompare(a.endAt));
+    else copy.sort((a, b) => b.endAt.localeCompare(a.endAt));
+    return groupOutings(copy);
+}
+
+/** Keeps one outing's notes together, at the place of its first note in the sorted list. */
+function groupOutings(items: MyNoteItem[]) {
+    const groups = new Map<string, MyNoteItem[]>();
+    const result: (MyNoteItem | MyNoteItem[])[] = [];
+    for (const item of items) {
+        if (!item.ciSessionId) { result.push(item); continue; }
+        const group = groups.get(item.ciSessionId);
+        if (group) group.push(item);
+        else { const fresh = [item]; groups.set(item.ciSessionId, fresh); result.push(fresh); }
+    }
+    return result.flat();
 }
 
 const csvCell = (value: string) => {

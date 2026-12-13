@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { shiftTimeZone } from "@/lib/shift-time";
 import { Routes } from "@/routes/constants";
 import {
-  ABSENCE_REASONS, CI_PROGRAMS, CI_PROGRAM_KEYS, absenceReasonLabel, addDays, apiErrorMessage, ciApi, formatCivilDate, formatClock, listProgramStaff, rosterLabel, todayCivil,
+  ABSENCE_REASONS, CI_NOTE_LABEL, CI_PROGRAMS, CI_PROGRAM_KEYS, absenceReasonLabel, addDays, apiErrorMessage, ciApi, formatCivilDate, formatClock, listProgramStaff, rosterLabel, todayCivil,
   type CiAbsenceReason, type CiAttendance, type CiAttendanceMark, type CiDashboard, type CiProgram, type CiRosterEntry, type CiSession,
 } from "@/lib/api/ci-tracker";
 
@@ -30,16 +30,6 @@ const COPY: Record<CiProgram, { title: string; description: string; picker: stri
   respite: { title: "Respite", description: "Respite attendance. Times come from each client's shift.", picker: "Group", icon: Home, history: Routes.agency.communityInclusionHistory, noun: "group respite" },
   cbs: { title: "Community based supports", description: "Community based supports shifts and who was signed in.", picker: "Session", icon: HandHeart, history: Routes.agency.communityInclusionHistory, noun: "session" },
   is: { title: "Individual supports", description: "Individual supports shifts and who was signed in.", picker: "Session", icon: UserRound, history: Routes.agency.communityInclusionHistory, noun: "session" },
-};
-
-const NOTE_LABEL: Record<string, { label: string; tone: string }> = {
-  approved: { label: "Approved", tone: "green" },
-  submitted: { label: "Submitted", tone: "green" },
-  draft: { label: "Draft", tone: "amber" },
-  needs_correction: { label: "Needs correction", tone: "amber" },
-  missing: { label: "Not started", tone: "neutral" },
-  not_due: { label: "Not started", tone: "neutral" },
-  not_applicable: { label: "Not needed", tone: "neutral" },
 };
 
 const TONE: Record<string, string> = {
@@ -375,7 +365,7 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
                 const absent = e.attendance === "absent";
                 const present = ["attended", "late", "left_early"].includes(e.attendance);
                 const evv = e.shift?.signInMethod === "clock";
-                const note = e.noteState ? NOTE_LABEL[e.noteState] ?? { label: e.noteState, tone: "neutral" } : null;
+                const note = e.noteState ? CI_NOTE_LABEL[e.noteState] ?? { label: e.noteState, tone: "neutral" } : null;
                 return (
                   <tr key={e.clientId} className={cn("border-t border-[#f0f1f3] dark:border-white/5", drafts[e.clientId] && "bg-[#fbfcf3] dark:bg-white/[0.03]")}>
                     <th scope="row" className="px-3 py-2.5 text-left">
