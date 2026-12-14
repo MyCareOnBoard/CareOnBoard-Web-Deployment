@@ -23,7 +23,7 @@ import {
   groupOutingLabel,
   groupPrograms,
   listProgramStaff,
-  authorizationAllows,
+  authorizationAllowsAnyClient,
   formatCivilDate,
   todayCivil,
   type CiLocation,
@@ -177,8 +177,17 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   const timesValid = !!startTime && !!endTime && endTime > startTime;
   const placeRequired = !!settings?.requireLibraryLocation;
   const placeValid = placeId === NEW_PLACE ? newPlace.name.trim().length > 0 : !placeRequired || !!placeId;
-  // As on the One client tab, only DSPs assigned on every picked client's authorization are offered.
-  const eligibleLeads = staff.filter((e) => [...clients].every((id) => authorizationAllows(suggestions?.find((s) => s.clientId === id), e)));
+  // Only DSPs assigned to this specific service for at least one picked client are offered.
+  const selectedSuggestions = useMemo(() => {
+    if (!suggestions || !clients.size) return [];
+    return [...clients]
+      .map((id) => suggestions.find((s) => s.clientId === id))
+      .filter((s): s is CiRosterSuggestion => !!s);
+  }, [suggestions, clients]);
+  const eligibleLeads = useMemo(
+    () => staff.filter((e) => authorizationAllowsAnyClient(selectedSuggestions, e)),
+    [staff, selectedSuggestions],
+  );
   const lead = eligibleLeads.find((e) => e.id === leadId);
   const leadBlocked = !!leadId && !!suggestions && staff.length > 0 && !lead;
   useEffect(() => { if (leadBlocked) setLeadId(""); }, [leadBlocked]);
@@ -190,7 +199,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   const overRatio = ratio != null && staffCount > 0 && clients.size > ratio * staffCount;
   const staffUnavailable = !clients.size ? "Add clients first to choose staff."
     : !suggestions || !staff.length ? "Loading staff…"
-    : !eligibleLeads.length ? "No staff member is assigned to all of these clients. Assign staff in client management, or remove a client."
+    : !eligibleLeads.length ? "No staff member is assigned to this service for any of these clients. Assign staff in client management."
     : null;
   // Not while the client list reloads: the assignments aren't known yet.
   const canSave = !busy && !!suggestions && !!date && rangeValid && days.length > 0 && timesValid && placeValid && !!lead && clients.size > 0 && clients.size <= MAX_ROSTER;
@@ -224,7 +233,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
       const savedDays: { perStaff: boolean }[] = [];
       for (const day of days) {
         try {
-          const { session, shiftTemplate, clientServiceCodes } = await ciApi.createSession({
+          const { session, shiftTemplate, clientServiceCodes, staffAnchors } = await ciApi.createSession({
             program,
             date: day,
             startTime,
@@ -242,9 +251,9 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
           const staffFailures = (rows: { ok: boolean; employeeId: string; error?: string }[]) =>
             rows.filter((r) => !r.ok).map((f) => ({ name: `${staff.find((e) => e.id === f.employeeId)?.fullName || "Staff"}${label}`, error: f.error || "" }));
           if (session.shiftModel === "perStaff") {
-            // One shift per staff member covering the whole roster; clients are signed in on the roster.
+            // One shift per staff member covering the whole roster; each shift anchors on a client they're assigned to.
             const anchor = shiftTemplate.clientId || [...clients].find((id) => serviceCodes[id]) || [...clients][0];
-            const shared = { agencyId, sessionId: session.id, template: shiftTemplate, clientId: anchor, serviceCode: serviceCodes[anchor] };
+            const shared = { agencyId, sessionId: session.id, template: shiftTemplate, clientId: anchor, serviceCode: serviceCodes[anchor], staffAnchors };
             const lead = await createSupportShifts({ ...shared, employeeIds: [leadId], ciRole: "lead" });
             const support = await createSupportShifts({ ...shared, employeeIds: others });
             daysSaved += 1;

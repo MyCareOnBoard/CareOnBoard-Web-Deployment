@@ -32,6 +32,23 @@ describe("outing shift creation", () => {
     expect(createShift.mock.calls[1][0]).toMatchObject({ ciRole: "support", clientId: "c1" });
   });
 
+  it("per-staff: anchors each staff shift to that staff member's assigned client and service row when provided", async () => {
+    await createSupportShifts({
+      agencyId: "a1",
+      sessionId: "o1",
+      employeeIds: ["e1", "e2"],
+      template,
+      clientId: "c1",
+      serviceCode: "H2015-CI",
+      staffAnchors: {
+        e1: { clientId: "c1", serviceCode: "H2015-CI", serviceAuthorizationId: "svc-c1" },
+        e2: { clientId: "c2", serviceCode: "H2015", serviceAuthorizationId: "svc-c2" },
+      },
+    });
+    expect(createShift.mock.calls[0][0]).toMatchObject({ employeeId: "e1", clientId: "c1", serviceCode: "H2015-CI", serviceAuthorizationId: "svc-c1" });
+    expect(createShift.mock.calls[1][0]).toMatchObject({ employeeId: "e2", clientId: "c2", serviceCode: "H2015", serviceAuthorizationId: "svc-c2" });
+  });
+
   it("legacy: still one shift per client for the lead", async () => {
     await createOutingShifts({ agencyId: "a1", sessionId: "o1", employeeId: "e1", template, clientIds: ["c1", "c2"] });
     expect(createShift.mock.calls.map((c) => [c[0].clientId, c[0].ciRole])).toEqual([["c1", undefined], ["c2", undefined]]);

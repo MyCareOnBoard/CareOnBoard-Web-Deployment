@@ -60,8 +60,9 @@ export function CiAddClientPanel({ open, onOpenChange, session, agencyId, onAdde
   const perStaff = session.shiftModel === "perStaff";
   const needsShift = useMemo(() => new Set(perStaff ? [] : session.roster.filter((r) => !r.shiftId).map((r) => r.clientId)), [perStaff, session.roster]);
   const addable = (suggestions || []).filter((s) => !onRoster.has(s.clientId) || needsShift.has(s.clientId));
-  // Their shift would go to the outing's lead, so only clients who allow the lead are offered.
-  const allowed = addable.filter((s) => authorizationAllows(s, lead));
+  // Legacy outings create a shift for the lead on each added client, so only clients who allow the lead are offered.
+  // Per-staff outings only add the client to the roster; staff are already assigned to at least one client on it.
+  const allowed = perStaff ? addable : addable.filter((s) => authorizationAllows(s, lead));
   const hidden = addable.length - allowed.length;
   const q = query.trim().toLowerCase();
   const visible = allowed

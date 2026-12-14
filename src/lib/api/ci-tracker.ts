@@ -225,6 +225,12 @@ export interface CiWarning {
   clientCount?: number;
 }
 
+export interface CiStaffAnchor {
+  clientId: string;
+  serviceCode?: string | null;
+  serviceAuthorizationId?: string | null;
+}
+
 export interface CiShiftTemplate {
   date: string;
   startTime: string;
@@ -234,7 +240,7 @@ export interface CiShiftTemplate {
   notesType: string | null;
   goalsType: string | null;
   location: string | null;
-  /** Per-staff outings: the anchor client the staff shifts carry (first roster client with a service). */
+  /** Per-staff outings: the anchor client the lead shift carries. */
   clientId?: string | null;
 }
 
@@ -394,8 +400,21 @@ export const ciApi = {
     unwrap<CiSession[]>(await axiosClient.get(`${BASE}/sessions`, { params, signal })),
   getSession: async (id: string, signal?: AbortSignal) => unwrap<CiSession>(await axiosClient.get(`${BASE}/sessions/${encodeURIComponent(id)}`, { signal })),
   createSession: async (input: CreateCiSessionInput) => {
-    const response = await axiosClient.post<Envelope<CiSession> & { warnings: CiWarning[]; shiftTemplate: CiShiftTemplate; clientServiceCodes?: Record<string, string> }>(`${BASE}/sessions`, input);
-    return { session: response.data.data, warnings: response.data.warnings || [], shiftTemplate: response.data.shiftTemplate, clientServiceCodes: response.data.clientServiceCodes || {} };
+    const response = await axiosClient.post<
+      Envelope<CiSession> & {
+        warnings: CiWarning[];
+        shiftTemplate: CiShiftTemplate;
+        clientServiceCodes?: Record<string, string>;
+        staffAnchors?: Record<string, CiStaffAnchor>;
+      }
+    >(`${BASE}/sessions`, input);
+    return {
+      session: response.data.data,
+      warnings: response.data.warnings || [],
+      shiftTemplate: response.data.shiftTemplate,
+      clientServiceCodes: response.data.clientServiceCodes || {},
+      staffAnchors: response.data.staffAnchors || {},
+    };
   },
   updateSession: async (id: string, patch: Partial<Omit<CreateCiSessionInput, "program" | "date" | "clientIds">> & { addClientIds?: string[]; removeClientIds?: string[] }) =>
     unwrap<CiSession>(await axiosClient.patch(`${BASE}/sessions/${encodeURIComponent(id)}`, patch)),
@@ -581,22 +600,26 @@ export async function createSupportShifts(args: {
   template: CiShiftTemplate;
   clientId: string;
   serviceCode?: string | null;
+  /** Per-staff outings: each staff member's own assigned anchor client/service row. */
+  staffAnchors?: Record<string, CiStaffAnchor>;
   ciRole?: "support" | "lead";
 }): Promise<{ employeeId: string; ok: boolean; shift?: Shift; error?: string }[]> {
   const results = [];
   for (const employeeId of args.employeeIds) {
+    const anchor = args.staffAnchors?.[employeeId];
     try {
       const response = await createShift({
         agencyId: args.agencyId,
         employeeId,
-        clientId: args.clientId,
+        clientId: anchor?.clientId || args.clientId,
         ciSessionId: args.sessionId,
         ciRole: args.ciRole || "support",
         date: args.template.date,
         startTime: args.template.startTime,
         endTime: args.template.endTime,
         location: args.template.location || "Community",
-        serviceCode: args.serviceCode || args.template.serviceCode,
+        serviceCode: anchor?.serviceCode || args.serviceCode || args.template.serviceCode,
+        ...(anchor?.serviceAuthorizationId ? { serviceAuthorizationId: anchor.serviceAuthorizationId } : {}),
         status: ShiftStatus.PENDING,
         type: ShiftType.AUTOMATIC,
         submissionStatus: SubmissionStatus.DRAFT,
@@ -656,4 +679,27 @@ export function authorizationAllows(
 ): boolean {
   const ids = [staff.id, staff.uid, staff.userId].filter(Boolean);
   return (suggestion?.assignedDspLists ?? []).every((list) => list.some((id) => ids.includes(id)));
+}
+
+/**
+ * Whether at least one selected client authorizes this staff member for this specific
+ * service on every day asked about.
+ */
+export function authorizationAllowsAnyClient(
+  suggestions: Pick<CiRosterSuggestion, "assignedDspLists">[],
+  staff: { id?: string; uid?: string; userId?: string },
+): boolean {
+  if (!suggestions.length) return false;
+  const ids = [staff.id, staff.uid, staff.userId].filter(Boolean);
+  if (!ids.length) return false;
+  const days = Math.max(...suggestions.map((s) => s.assignedDspLists?.length ?? 0), 0);
+  if (days === 0) return false;
+  for (let day = 0; day < days; day += 1) {
+    const allowedToday = suggestions.some((s) => {
+      const list = s.assignedDspLists?.[day];
+      return Array.isArray(list) && list.some((id) => ids.includes(id));
+    });
+    if (!allowedToday) return false;
+  }
+  return true;
 }
