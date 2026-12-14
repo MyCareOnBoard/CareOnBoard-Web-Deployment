@@ -432,6 +432,7 @@ export interface ClientHhaAuthorization {
   /** Goal for this service, shown on the HHA Service Activity Log note. */
   goal?: string;
   modifier?: string;
+  evvMode?: ClientService["evvMode"];
   clientPayType?: ClientService["payType"];
   staffRate?: string;
   payType?: ClientService["payType"];

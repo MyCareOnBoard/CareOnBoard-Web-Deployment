@@ -387,6 +387,7 @@ export function formDataToApiPayload(
           serviceType: a.serviceType?.trim() || undefined,
           goal: a.goal?.trim() || undefined,
           modifier: a.modifier?.trim() || undefined,
+          evvMode: a.evvMode,
           clientPayType: a.clientPayType || undefined,
           staffRate: a.staffRate?.trim() || undefined,
           payType: a.payType || undefined,

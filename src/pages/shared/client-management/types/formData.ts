@@ -1,4 +1,4 @@
-import type { ClientDocument, ClientDocumentKey } from "@/lib/api/clients";
+import type { ClientDocument, ClientDocumentKey, ClientService } from "@/lib/api/clients";
 import type { Coverage, SplitMode } from "@/lib/coverage";
 import type { PlanOfCareFormData } from "./planOfCare";
 import type { ClinicalAssessmentFormData } from "./clinicalAssessment";
@@ -66,6 +66,7 @@ export type HhaAuthorization = {
     serviceType?: string;
     goal?: string;
     modifier?: string;
+    evvMode?: NonNullable<ClientService["evvMode"]>;
     clientPayType?: ServicePayType;
     staffRate?: string;
     payType?: ServicePayType;
@@ -274,6 +275,7 @@ export type Service = {
             }>
         >;
     }>;
+    evvMode?: NonNullable<ClientService["evvMode"]>;
     evvStatus?: string;
     evvDescription?: string;
     narrative?: string;

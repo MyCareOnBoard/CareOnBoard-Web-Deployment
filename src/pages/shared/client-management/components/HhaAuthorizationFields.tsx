@@ -18,6 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import type { Service } from "@/lib/api/services";
 import type { HhaAuthorization } from "@/pages/shared/client-management/types/formData";
+import { ServiceEvvModeSelect } from "@/pages/shared/client-management/components/ServiceEvvModeSelect";
 import { RatePayTypeField } from "@/pages/shared/client-management/components/RatePayTypeField";
 import { ServiceAssignedDspsSection } from "@/pages/shared/client-management/components/ServiceAssignedDspsSection";
 import { payTypeToLabel } from "@/pages/shared/client-management/utils/applyHhaCatalogService";
@@ -166,6 +167,7 @@ export const HhaAuthorizationFields = React.memo(function HhaAuthorizationFields
                   <Input readOnly value={row.modifier} className={READONLY_INPUT_CLASS} />
                 </div>
               ) : null}
+              <ServiceEvvModeSelect value={row.evvMode} onChange={(evvMode) => onChange({ evvMode })} />
             </>
           )}
         </div>

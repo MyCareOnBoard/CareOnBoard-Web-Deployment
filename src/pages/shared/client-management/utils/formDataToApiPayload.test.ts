@@ -188,3 +188,24 @@ it('round-trips the acuity requirement and stores concrete types without a separ
   const data = clientToFormData({id: 'client', acuityRequirements: {...acuityRequirements, types: [...acuityRequirements.types]}});
   expect(formDataToApiPayload(data, false, true).acuityRequirements).toEqual(acuityRequirements);
 });
+
+it.each([null, "required", "exempt", "intermittent"] as const)("round-trips per-service EVV mode %s for DDD and HHA services", evvMode => {
+  const expected = evvMode ?? undefined; // null/absent from the API = "Default"
+  const form = clientToFormData({
+    id: "evv", firstName: "A", lastName: "B", address: "Addr", location: { lat: "1", lon: "2" },
+    outcomes: [{ id: "o", statement: "Goal", services: [{ id: "s", name: "Service", code: "X", evvMode }] }],
+    hhaAuthorizations: [{ id: "a", serviceId: "T1019", serviceCode: "T1019", staffRate: "12.50", payType: "hourly", evvMode }],
+  } as unknown as Client);
+  expect(form.stage2.outcomes[0].services[0].evvMode).toBe(expected);
+  expect(form.stage2.hhaAuthorizations?.[0]?.evvMode).toBe(expected);
+
+  form.type = "ddd";
+  const ddd = formDataToApiPayload(form, false, false, false).outcomes?.[0].services?.[0];
+  form.type = "hha";
+  const hha = formDataToApiPayload(form, false, true, false).hhaAuthorizations?.[0];
+  for (const svc of [ddd, hha]) {
+    expect(svc?.evvMode).toBe(expected);
+    // Default is omitted from the JSON body, not sent as null/"default".
+    expect("evvMode" in JSON.parse(JSON.stringify(svc))).toBe(Boolean(expected));
+  }
+});

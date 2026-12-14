@@ -40,6 +40,7 @@ import { Stage2SdrImportPanel } from "@/pages/shared/client-management/component
 import { WeeklyDistributionInline } from "@/pages/shared/client-management/components/WeeklyDistributionInline";
 import { MedicationRequirementQuestion, ServiceAssignedDspsSection } from "@/pages/shared/client-management/components/ServiceAssignedDspsSection";
 import { HhaAuthorizationFields } from "@/pages/shared/client-management/components/HhaAuthorizationFields";
+import { ServiceEvvModeSelect } from "@/pages/shared/client-management/components/ServiceEvvModeSelect";
 import { RatePayTypeField } from "@/pages/shared/client-management/components/RatePayTypeField";
 import { applyHhaCatalogService } from "@/pages/shared/client-management/utils/applyHhaCatalogService";
 import type { HhaAuthorization } from "@/pages/shared/client-management/types/formData";
@@ -421,6 +422,11 @@ const ServiceAuthorizationFields = React.memo(function ServiceAuthorizationField
           open={isSdrEndOpen}
           onOpenChange={setIsSdrEndOpen}
           onSelectDate={(d) => update({ sdrEndDate: d })}
+        />
+
+        <ServiceEvvModeSelect
+          value={service.evvMode}
+          onChange={(evvMode) => update({ evvMode })}
         />
 
         <div className="col-span-full rounded-[12px] border border-[#e1e3e8] bg-[#fafbfc]/50 p-4">
