@@ -40,7 +40,7 @@ import { DeleteConfirmationModal } from "@/components/modals/DeleteConfirmationM
 import { getInitialsFromShiftPersonName } from "@/lib/shift-row-status";
 import { shiftDeleteConfirmMessage } from "@/lib/shift-delete-confirm";
 import { AgencyPageHeader, AgencyStatCard } from "@/components/agency/AgencyShell";
-import { CI_PROGRAMS, ciApi, type CiSession } from "@/lib/api/ci-tracker";
+import { CI_PROGRAMS, ciApi, type CiAttendance, type CiRosterEntry, type CiSession } from "@/lib/api/ci-tracker";
 import { Routes } from "@/routes/constants";
 import { cn } from "@/lib/utils";
 import {
@@ -52,14 +52,21 @@ import {
   compareShifts,
   formatDuration,
   groupOutings,
+  isLeadOutingShift,
+  isPerStaffOuting,
   outingClientCount,
+  outingStaffSummaryAvatars,
   outingStatus,
+  outingSummaryAvatars,
+  rosterClientRef,
   scheduledMinutes,
   serviceLabel,
   serviceParts,
+  sortOutingStaffShifts,
   staffRef,
   type BoardItem,
   type BoardStatus,
+  type OutingAvatarEntry,
 } from "./shift-board";
 
 const PERSON_TYPEAHEAD_LIMIT = 10;
@@ -81,6 +88,14 @@ const STATUS_PILL: Record<BoardStatus, { label: string; className: string }> = {
   scheduled: { label: "Scheduled", className: "bg-[#eef1f3] text-[#3d4a50] dark:bg-white/10 dark:text-[#c9d3d6]" },
 };
 
+const ATTENDANCE_PILL: Record<CiAttendance, { label: string; className: string }> = {
+  scheduled: { label: "Scheduled", className: STATUS_PILL.scheduled.className },
+  attended: { label: "Attended", className: STATUS_PILL.completed.className },
+  late: { label: "Late", className: STATUS_PILL.active.className },
+  left_early: { label: "Left early", className: STATUS_PILL.active.className },
+  absent: { label: "Absent", className: STATUS_PILL.missed.className },
+};
+
 const OUTLINE_BUTTON =
   "inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-[#dcdfe2] bg-white px-3.5 text-sm font-medium text-[#10141a] transition-colors hover:bg-[#f4f5f6] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:bg-transparent dark:text-[#f4f6f7] dark:hover:bg-white/5";
 const MENU_ITEM =
@@ -96,14 +111,61 @@ function StatusPill({ status, label }: { status: BoardStatus; label?: string }) 
   );
 }
 
-function PersonAvatar({ name, image, className }: { name: string; image?: string; className?: string }) {
+function AttendancePill({ attendance }: { attendance: CiAttendance }) {
+  const pill = ATTENDANCE_PILL[attendance] ?? ATTENDANCE_PILL.scheduled;
   return (
-    <Avatar className={cn("h-9 w-9 shrink-0 rounded-full", className)}>
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium", pill.className)}>
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+      {pill.label}
+    </span>
+  );
+}
+
+function PersonAvatar({ name, image, className, title }: { name: string; image?: string; className?: string; title?: string }) {
+  return (
+    <Avatar className={cn("h-9 w-9 shrink-0 rounded-full", className)} title={title}>
       {image ? <AvatarImage src={image} alt="" className="h-full w-full object-cover" /> : null}
       <AvatarFallback className="h-full w-full rounded-full bg-[#e6eeee] text-[12px] font-semibold text-[#0b5c5d] dark:bg-white/10 dark:text-[#7fd3d3]">
         {getInitialsFromShiftPersonName(name)}
       </AvatarFallback>
     </Avatar>
+  );
+}
+
+function AvatarStack({
+  avatars,
+  overflowCount,
+  overflowTitle,
+  ringClassName = "ring-white dark:ring-[#141b21]",
+}: {
+  avatars: OutingAvatarEntry[];
+  overflowCount: number;
+  overflowTitle: string;
+  ringClassName?: string;
+}) {
+  return (
+    <span className="flex shrink-0 -space-x-4">
+      {avatars.map((avatar) => (
+        <PersonAvatar
+          key={avatar.key}
+          name={avatar.name}
+          image={avatar.image}
+          title={avatar.name}
+          className={cn("h-8 w-8 ring-2", ringClassName)}
+        />
+      ))}
+      {overflowCount > 0 && (
+        <span
+          title={overflowTitle}
+          className={cn(
+            "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eef1f3] text-[11px] font-semibold text-[#3d4a50] ring-2 dark:bg-[#232f36] dark:text-[#c9d3d6]",
+            ringClassName,
+          )}
+        >
+          +{overflowCount}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -662,7 +724,7 @@ export default function SchedulingPage() {
           <div className="flex min-w-0 items-center gap-3">
             <PersonAvatar name={name} image={shift.client?.profileImage} className={nested ? "h-7 w-7" : undefined} />
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-[#10141a] dark:text-[#f4f6f7]">{name}</p>
+              <p className="truncate text-sm font-medium text-[#10141a] dark:text-[#f4f6f7]" title={name}>{name}</p>
               <p className="text-xs text-[#5b636b] dark:text-[#9aa4a8]">{clientRef(shift)}</p>
             </div>
           </div>
@@ -671,7 +733,7 @@ export default function SchedulingPage() {
           <div className="flex min-w-0 items-center gap-3">
             <PersonAvatar name={staffName} image={shift.employee?.profilePicture} />
             <div className="min-w-0">
-              <p className="truncate text-sm text-[#10141a] dark:text-[#f4f6f7]">{staffName}</p>
+              <p className="truncate text-sm text-[#10141a] dark:text-[#f4f6f7]" title={staffName}>{staffName}</p>
               <p className="text-xs text-[#5b636b] dark:text-[#9aa4a8]">{staffRef(shift)}</p>
             </div>
           </div>
@@ -701,9 +763,16 @@ export default function SchedulingPage() {
 
   const outingRows = (item: Extract<BoardItem, { kind: "outing" }>) => {
     const session = outingSessions[item.sessionId];
-    const lead = item.shifts.find((s) => s.employeeId === session?.leadEmployeeId) || item.shifts[0];
+    const isPerStaff = isPerStaffOuting(item.shifts, session);
+    const roster = session?.roster ?? [];
+    const showRosterExpansion = isPerStaff && roster.length > 0;
+    const lead =
+      (session?.leadEmployeeId && item.shifts.find((s) => s.employeeId === session.leadEmployeeId)) ||
+      item.shifts.find((s) => s.ciRole === "lead") ||
+      item.shifts[0];
     const staffName = lead.employee?.fullName || `Unknown ${labels.noun}`;
     const program = session?.program;
+    const programLabel = program ? CI_PROGRAMS[program].label : serviceLabel(lead);
     const title = session?.location?.name
       ? `${session.location.name} ${program === "day" ? "day program" : "outing"}`
       : program ? CI_PROGRAMS[program].label : "Group outing";
@@ -712,7 +781,154 @@ export default function SchedulingPage() {
     const status = outingStatus(item.shifts);
     const attendanceRoute = Routes.agency.communityInclusions;
     const attendanceProgram: Record<string, string> = program && program !== "ci" ? { program } : {};
-    const extraStaff = Math.max(0, (session?.employeeIds?.length || 1) - 1);
+    const attendanceHref = `${attendanceRoute}?${new URLSearchParams({ ...attendanceProgram, date: lead.date, ciSessionId: item.sessionId }).toString()}`;
+    const staffIds = new Set<string>();
+    if (session?.leadEmployeeId) staffIds.add(session.leadEmployeeId);
+    for (const id of session?.employeeIds ?? []) if (id) staffIds.add(id);
+    for (const s of item.shifts) {
+      const id = s.employeeId || s.employee?.id;
+      if (id) staffIds.add(id);
+    }
+    const staffCount = staffIds.size || 1;
+    const extraStaff = Math.max(0, staffCount - 1);
+    const clientCount = isPerStaff ? (roster.length || outingClientCount(item.shifts)) : outingClientCount(item.shifts);
+    const summaryAvatars = outingSummaryAvatars(item.shifts, session, 3);
+    const overflowAvatarCount = clientCount > 3 ? Math.max(1, clientCount - summaryAvatars.length) : 0;
+    const summaryStaffAvatars = outingStaffSummaryAvatars(item.shifts, session, 3, `Unknown ${labels.noun}`);
+    const overflowStaffAvatarCount = staffCount > 3 ? Math.max(1, staffCount - summaryStaffAvatars.length) : 0;
+    const overflowStaffTitle = `${overflowStaffAvatarCount} more ${overflowStaffAvatarCount === 1 ? labels.noun : labels.nounPlural}`;
+    const signedInTotal = roster.length || session?.counts?.total || 0;
+    const sortedStaffShifts = showRosterExpansion
+      ? sortOutingStaffShifts(item.shifts, session?.leadEmployeeId)
+      : item.shifts;
+
+    const rosterClientRow = (entry: CiRosterEntry) => {
+      const clientName = entry.clientName?.trim() || entry.clientRef?.trim() || "Unknown client";
+      const profileImage = item.shifts.find(
+        (s) => (s.clientId || s.client?.id) === entry.clientId && s.client?.profileImage,
+      )?.client?.profileImage;
+      const refText = rosterClientRef(entry, item.shifts);
+      const entryServiceCode = entry.serviceCode || session?.serviceCode || "";
+      return (
+        <tr
+          key={`outing-${item.sessionId}-client-${entry.clientId}`}
+          className="border-t border-[#eceef0] bg-[#fafbfb] dark:border-white/10 dark:bg-white/[0.02]"
+        >
+          <td className="py-3 pl-12 pr-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <PersonAvatar name={clientName} image={profileImage} className="h-7 w-7" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-[#10141a] dark:text-[#f4f6f7]" title={clientName}>{clientName}</p>
+                {refText && <p className="truncate text-xs text-[#5b636b] dark:text-[#9aa4a8]">{refText}</p>}
+              </div>
+            </div>
+          </td>
+          <td className="px-3 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <AvatarStack
+                avatars={summaryStaffAvatars}
+                overflowCount={overflowStaffAvatarCount}
+                overflowTitle={overflowStaffTitle}
+                ringClassName="ring-[#fafbfb] dark:ring-[#182026]"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-sm text-[#10141a] dark:text-[#f4f6f7]" title={staffName}>{staffName}</p>
+                <p className="truncate text-xs text-[#5b636b] dark:text-[#9aa4a8]">Lead{extraStaff ? ` · +${extraStaff} staff` : ""}</p>
+              </div>
+            </div>
+          </td>
+          <td className="px-3 py-3">
+            <div className="min-w-0 text-sm">
+              <p className="truncate text-[#10141a] dark:text-[#f4f6f7]" title={programLabel}>{programLabel}</p>
+              {entryServiceCode && entryServiceCode !== programLabel && (
+                <p className="truncate text-xs text-[#5b636b] dark:text-[#9aa4a8]">{entryServiceCode}</p>
+              )}
+            </div>
+          </td>
+          <td className="px-3 py-3"><TimeCell shift={lead} /></td>
+          <td className="px-3 py-3 text-sm">
+            {entry.signIn || entry.signOut ? (
+              <p className="whitespace-nowrap text-[#10141a] dark:text-[#f4f6f7]">
+                {clock24(entry.signIn) || "–"} / {clock24(entry.signOut) || "–"}
+              </p>
+            ) : (
+              <p className="text-[#8a979d]">–</p>
+            )}
+          </td>
+          <td className="px-3 py-3"><AttendancePill attendance={entry.attendance} /></td>
+          <td className="py-3 pl-3 pr-4">
+            <div className="flex items-center justify-end gap-2">
+              {actor === "agency" && (
+                <Link
+                  to={attendanceHref}
+                  className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm font-medium text-[#0b5c5d] hover:underline dark:text-[#7fd3d3]"
+                >
+                  Attendance <ChevronRight className="h-4 w-4" aria-hidden />
+                </Link>
+              )}
+            </div>
+          </td>
+        </tr>
+      );
+    };
+
+    const outingStaffShiftRow = (shift: Shift) => {
+      const roleLabel = isLeadOutingShift(shift, session?.leadEmployeeId) ? "Lead staff shift" : "Support staff shift";
+      const shiftStaffName = shift.employee?.fullName || `Unknown ${labels.noun}`;
+      const missed = boardStatus(shift) === "missed";
+      return (
+        <tr
+          key={shift.id}
+          className="border-t border-[#eceef0] bg-[#fafbfb] dark:border-white/10 dark:bg-white/[0.02]"
+        >
+          <td className="py-3 pl-12 pr-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#e6eeee] text-[#0b5c5d] dark:bg-white/10 dark:text-[#7fd3d3]"
+              >
+                <Users className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-[#10141a] dark:text-[#f4f6f7]" title={roleLabel}>{roleLabel}</p>
+                <p className="truncate text-xs text-[#5b636b] dark:text-[#9aa4a8]">
+                  {roster.length} {roster.length === 1 ? "client" : "clients"} covered
+                </p>
+              </div>
+            </div>
+          </td>
+          <td className="px-3 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <PersonAvatar name={shiftStaffName} image={shift.employee?.profilePicture} />
+              <div className="min-w-0">
+                <p className="truncate text-sm text-[#10141a] dark:text-[#f4f6f7]" title={shiftStaffName}>{shiftStaffName}</p>
+                <p className="text-xs text-[#5b636b] dark:text-[#9aa4a8]">{staffRef(shift)}</p>
+              </div>
+            </div>
+          </td>
+          <td className="px-3 py-3"><ServiceCell shift={shift} /></td>
+          <td className="px-3 py-3"><TimeCell shift={shift} /></td>
+          <td className="px-3 py-3"><ClockCell shift={shift} /></td>
+          <td className="px-3 py-3">{shiftStatusCell(shift)}</td>
+          <td className="py-3 pl-3 pr-4">
+            <div className="flex items-center justify-end gap-2">
+              {missed && (
+                <button
+                  type="button"
+                  onClick={() => handleEdit(shift)}
+                  className="inline-flex cursor-pointer items-center gap-0.5 whitespace-nowrap text-sm font-medium text-[#0b5c5d] hover:underline dark:text-[#7fd3d3]"
+                  aria-label={`Find cover for ${shiftStaffName}: assign another ${labels.noun}`}
+                >
+                  Find cover <ChevronRight className="h-4 w-4" aria-hidden />
+                </button>
+              )}
+              {shiftMenu(shift, shiftStaffName)}
+            </div>
+          </td>
+        </tr>
+      );
+    };
+
     return (
       <React.Fragment key={`outing-${item.sessionId}`}>
         <tr className="border-t border-[#eceef0] dark:border-white/10">
@@ -721,42 +937,50 @@ export default function SchedulingPage() {
               type="button"
               onClick={() => toggleOuting(item.sessionId)}
               aria-expanded={expanded}
-              className="flex min-w-0 cursor-pointer items-center gap-3 text-left"
+              className="flex w-full min-w-0 cursor-pointer items-center gap-3 text-left"
             >
-              <span className="flex shrink-0 -space-x-1.5">
-                {item.shifts.slice(0, 3).map((s) => (
-                  <PersonAvatar key={s.id} name={clientDisplayName(s)} image={s.client?.profileImage} className="h-8 w-8 ring-2 ring-white dark:ring-[#141b21]" />
-                ))}
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium text-[#10141a] dark:text-[#f4f6f7]">{title}</span>
-                <span className="flex items-center gap-1 text-xs text-[#5b636b] dark:text-[#9aa4a8]">
-                  {outingClientCount(item.shifts)} clients · group
-                  <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} aria-hidden />
+              <AvatarStack
+                avatars={summaryAvatars}
+                overflowCount={overflowAvatarCount}
+                overflowTitle={`${overflowAvatarCount} more ${overflowAvatarCount === 1 ? "client" : "clients"}`}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-[#10141a] dark:text-[#f4f6f7]" title={title}>{title}</span>
+                <span className="flex min-w-0 items-center gap-1 text-xs text-[#5b636b] dark:text-[#9aa4a8]">
+                  <span className="min-w-0 truncate">{clientCount} {clientCount === 1 ? "client" : "clients"} · group</span>
+                  <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform", expanded && "rotate-180")} aria-hidden />
                 </span>
               </span>
             </button>
           </td>
           <td className="px-3 py-3">
             <div className="flex min-w-0 items-center gap-3">
-              <PersonAvatar name={staffName} image={lead.employee?.profilePicture} />
+              <AvatarStack
+                avatars={summaryStaffAvatars}
+                overflowCount={overflowStaffAvatarCount}
+                overflowTitle={overflowStaffTitle}
+              />
               <div className="min-w-0">
-                <p className="truncate text-sm text-[#10141a] dark:text-[#f4f6f7]">{staffName}</p>
-                <p className="text-xs text-[#5b636b] dark:text-[#9aa4a8]">Lead{extraStaff ? ` · +${extraStaff} staff` : ""}</p>
+                <p className="truncate text-sm text-[#10141a] dark:text-[#f4f6f7]" title={staffName}>{staffName}</p>
+                <p className="truncate text-xs text-[#5b636b] dark:text-[#9aa4a8]">Lead{extraStaff ? ` · +${extraStaff} staff` : ""}</p>
               </div>
             </div>
           </td>
-          <td className="px-3 py-3 text-sm text-[#10141a] dark:text-[#f4f6f7]">{program ? CI_PROGRAMS[program].label : serviceLabel(lead)}</td>
+          <td className="px-3 py-3 text-sm text-[#10141a] dark:text-[#f4f6f7]">{programLabel}</td>
           <td className="px-3 py-3"><TimeCell shift={lead} /></td>
           <td className="px-3 py-3 text-sm text-[#10141a] dark:text-[#f4f6f7]">
-            {clockedIn ? `${clockedIn} of ${item.shifts.length} clocked in` : <span className="text-[#8a979d]">–</span>}
+            {clockedIn > 0
+              ? `${clockedIn} of ${item.shifts.length} clocked in`
+              : isPerStaff && session?.counts?.attended && signedInTotal > 0
+                ? `${session.counts.attended} of ${signedInTotal} signed in`
+                : <span className="text-[#8a979d]">–</span>}
           </td>
           <td className="px-3 py-3"><StatusPill status={status} /></td>
           <td className="py-3 pl-3 pr-4">
             <div className="flex items-center justify-end gap-2">
               {actor === "agency" && (
                 <Link
-                  to={`${attendanceRoute}?${new URLSearchParams({ ...attendanceProgram, date: lead.date, ciSessionId: item.sessionId }).toString()}`}
+                  to={attendanceHref}
                   className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm font-medium text-[#0b5c5d] hover:underline dark:text-[#7fd3d3]"
                 >
                   Attendance <ChevronRight className="h-4 w-4" aria-hidden />
@@ -773,7 +997,16 @@ export default function SchedulingPage() {
             </div>
           </td>
         </tr>
-        {expanded && item.shifts.map((s) => shiftRow(s, true))}
+        {expanded && (
+          showRosterExpansion ? (
+            <>
+              {roster.map(rosterClientRow)}
+              {sortedStaffShifts.map(outingStaffShiftRow)}
+            </>
+          ) : (
+            item.shifts.map((s) => shiftRow(s, true))
+          )
+        )}
       </React.Fragment>
     );
   };

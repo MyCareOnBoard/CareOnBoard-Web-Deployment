@@ -1,4 +1,5 @@
 import type { Shift } from "@/lib/api/shifts";
+import { isNonEvvShift } from "@/lib/service-evv-mode";
 import {
   DEFAULT_SHIFT_TIME_ZONE,
   shiftDateTime,
@@ -55,6 +56,10 @@ export function getExpiryState(shift: Shift, now: Date): ShiftExpiryState | null
       isExpiringWindow: false,
       isExpired: true,
     };
+  }
+
+  if (isNonEvvShift(shift)) {
+    return null;
   }
 
   if (!shift.date || !shift.startTime) {

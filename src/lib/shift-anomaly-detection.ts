@@ -1,3 +1,4 @@
+import { isNonEvvShift } from "@/lib/service-evv-mode";
 import { shiftDateTime, shiftEndOrEndOfDay, shiftTimeZone, shiftZoneToday } from "@/lib/shift-time";
 import type { AnomalyCode, Shift, ShiftAnomaly } from "@/lib/api/shifts";
 import { ShiftStatus } from "@/lib/api/shifts";
@@ -18,6 +19,7 @@ const parseTimeToParts = (time: string): { hours: number; minutes: number } | nu
 
 /** Shift ended without a clock-in (not completed). */
 function isShiftMissed(shift: Shift): boolean {
+  if (isNonEvvShift(shift)) return false;
   if (shift.status === ShiftStatus.COMPLETED) return false;
   if (shift.clockedInAt) return false;
   if (!shift.date) return false;

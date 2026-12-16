@@ -28,3 +28,38 @@ export const EVV_EXEMPT_SCHEDULE_HINT = "EVV exempt: staff sign the client in an
 
 /** Why an intermittent service can't be scheduled. */
 export const INTERMITTENT_SCHEDULE_HINT = "Intermittent: staff record it with a manual timesheet";
+
+export type NonEvvShiftLike = {
+  ciSessionId?: string | null;
+  manualTimesheetOnly?: boolean | null;
+  clockMethod?: string | null;
+  serviceCode?: string | null;
+  serviceAuthorizationId?: string | null;
+  client?: {
+    services?: Array<
+      Partial<Pick<ClientService, "id" | "code" | "evvMode" | "evvStatus" | "evvDescription">>
+    > | null;
+  } | null;
+};
+
+/**
+ * True when a shift has no EVV clock-in (group outing, manual-timesheet/attendance
+ * shift, or an explicitly EVV-exempt/intermittent client service row), mirroring
+ * backend `functions/utils/service-evv-mode.js` `isNonEvvShift`.
+ * Does not treat `evvMode === "exempt"` alone as non-EVV because IS/CBS defaults can
+ * be exempt while still clocking in.
+ */
+export function isNonEvvShift(shift: NonEvvShiftLike | null | undefined): boolean {
+  if (!shift) return false;
+  if (Boolean(shift.ciSessionId) || shift.manualTimesheetOnly === true || shift.clockMethod === "attendance") {
+    return true;
+  }
+  const code = String(shift.serviceCode ?? "").trim().toLowerCase();
+  const services = shift.client?.services;
+  if (!code || !services?.length) return false;
+  const authId = String(shift.serviceAuthorizationId ?? "").trim();
+  const match =
+    (authId ? services.find((s) => s.id === authId) : undefined) ??
+    services.find((s) => String(s.code ?? "").trim().toLowerCase() === code);
+  return serviceEvvDesignation(match) !== null;
+}

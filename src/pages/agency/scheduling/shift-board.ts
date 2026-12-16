@@ -1,4 +1,5 @@
 import { ShiftStatus, type Shift } from "@/lib/api/shifts";
+import type { CiRosterEntry, CiSession } from "@/lib/api/ci-tracker";
 import { isShiftMissed } from "@/lib/shift-row-status";
 import { clockMinutes } from "@/lib/shift-time";
 import { normalizeTimestampToDisplayString } from "@/lib/shift-row-time";
@@ -104,6 +105,174 @@ export type BoardItem =
 export function outingClientCount(shifts: Shift[]): number {
   const ids = new Set(shifts.flatMap((s) => s.clientIds ?? []));
   return ids.size || shifts.length;
+}
+
+/** True when an outing uses the per-staff shift model (one shift per staff member, roster on the session). */
+export function isPerStaffOuting(
+  shifts: Shift[],
+  session?: Pick<CiSession, "shiftModel"> | null,
+): boolean {
+  return (
+    session?.shiftModel === "perStaff" ||
+    shifts.some((s) => s.ciRole === "lead" || s.ciRole === "support" || (s.clientIds?.length ?? 0) > 1)
+  );
+}
+
+/** True when a per-staff outing shift belongs to the lead staff member. */
+export function isLeadOutingShift(shift: Shift, leadEmployeeId?: string | null): boolean {
+  return shift.ciRole === "lead" || (Boolean(leadEmployeeId) && shift.employeeId === leadEmployeeId);
+}
+
+/** Orders a per-staff outing's staff shifts with lead first, then support shifts by staff name. */
+export function sortOutingStaffShifts(shifts: Shift[], leadEmployeeId?: string | null): Shift[] {
+  return [...shifts].sort((a, b) => {
+    const aLead = isLeadOutingShift(a, leadEmployeeId) ? 0 : 1;
+    const bLead = isLeadOutingShift(b, leadEmployeeId) ? 0 : 1;
+    if (aLead !== bLead) return aLead - bLead;
+    return (a.employee?.fullName || "").localeCompare(b.employee?.fullName || "");
+  });
+}
+
+export type OutingAvatarEntry = {
+  key: string;
+  name: string;
+  image?: string;
+};
+
+/**
+ * Up to `max` client avatars for an outing's summary row.
+ * Legacy outings render the first `max` per-client shifts directly.
+ * Per-staff outings prefer `session.roster` (reusing profile images from matching shifts),
+ * falling back to shifts deduplicated by clientId when the roster isn't loaded.
+ */
+export function outingSummaryAvatars(
+  shifts: Shift[],
+  session?: Pick<CiSession, "shiftModel" | "roster"> | null,
+  max = 3,
+): OutingAvatarEntry[] {
+  if (!isPerStaffOuting(shifts, session)) {
+    return shifts.slice(0, max).map((s) => ({
+      key: s.id,
+      name: clientDisplayName(s),
+      image: s.client?.profileImage,
+    }));
+  }
+
+  const imageByClientId = new Map<string, string>();
+  for (const s of shifts) {
+    const cid = s.clientId || s.client?.id;
+    if (cid && s.client?.profileImage && !imageByClientId.has(cid)) {
+      imageByClientId.set(cid, s.client.profileImage);
+    }
+  }
+
+  if (session?.roster?.length) {
+    const seen = new Set<string>();
+    const avatars: OutingAvatarEntry[] = [];
+    for (const entry of session.roster) {
+      if (entry.clientId) {
+        if (seen.has(entry.clientId)) continue;
+        seen.add(entry.clientId);
+      }
+      avatars.push({
+        key: entry.clientId || `roster-${avatars.length}`,
+        name: entry.clientName?.trim() || entry.clientRef?.trim() || "Client",
+        image: entry.clientId ? imageByClientId.get(entry.clientId) : undefined,
+      });
+      if (avatars.length >= max) break;
+    }
+    return avatars;
+  }
+
+  const seen = new Set<string>();
+  const unique: Shift[] = [];
+  for (const s of shifts) {
+    const cid = s.clientId || s.client?.id;
+    if (cid) {
+      if (seen.has(cid)) continue;
+      seen.add(cid);
+    }
+    unique.push(s);
+    if (unique.length >= max) break;
+  }
+  return unique.map((s) => {
+    const cid = s.clientId || s.client?.id;
+    return {
+      key: cid || s.id,
+      name: clientDisplayName(s),
+      image: s.client?.profileImage || (cid ? imageByClientId.get(cid) : undefined),
+    };
+  });
+}
+
+/**
+ * Up to `max` unique staff avatars for an outing's summary row, lead first.
+ * Uses the outing's shifts (carrying profile photos and names) and fills in any
+ * additional staff listed on `session.employeeIds` / `session.staffNames`.
+ */
+export function outingStaffSummaryAvatars(
+  shifts: Shift[],
+  session?: Pick<CiSession, "leadEmployeeId" | "employeeIds" | "staffNames"> | null,
+  max = 3,
+  fallbackName = "Staff",
+): OutingAvatarEntry[] {
+  const orderedShifts = sortOutingStaffShifts(shifts, session?.leadEmployeeId);
+  const shiftByEmployeeId = new Map<string, Shift>();
+  for (const s of orderedShifts) {
+    const empId = s.employeeId || s.employee?.id;
+    if (empId && !shiftByEmployeeId.has(empId)) {
+      shiftByEmployeeId.set(empId, s);
+    }
+  }
+
+  const seen = new Set<string>();
+  const avatars: OutingAvatarEntry[] = [];
+  const pushEmployee = (empId: string, shift?: Shift) => {
+    if (seen.has(empId)) return;
+    seen.add(empId);
+    const s = shift ?? shiftByEmployeeId.get(empId);
+    avatars.push({
+      key: empId,
+      name: s?.employee?.fullName?.trim() || session?.staffNames?.[empId]?.trim() || fallbackName,
+      image: s?.employee?.profilePicture,
+    });
+  };
+
+  if (session?.leadEmployeeId) {
+    pushEmployee(session.leadEmployeeId);
+  }
+  for (const s of orderedShifts) {
+    if (avatars.length >= max) break;
+    const empId = s.employeeId || s.employee?.id;
+    if (empId) {
+      pushEmployee(empId, s);
+    } else {
+      avatars.push({
+        key: s.id,
+        name: s.employee?.fullName?.trim() || fallbackName,
+        image: s.employee?.profilePicture,
+      });
+    }
+  }
+  for (const empId of session?.employeeIds ?? []) {
+    if (avatars.length >= max) break;
+    if (empId) pushEmployee(empId);
+  }
+  return avatars.slice(0, max);
+}
+
+/** DDD/Medicaid ID from a matching outing shift if present, else the roster entry's clientRef. */
+export function rosterClientRef(
+  entry: Pick<CiRosterEntry, "clientId" | "clientRef">,
+  shifts: Shift[],
+): string {
+  const withOfficialId = shifts.find(
+    (s) => (s.clientId || s.client?.id) === entry.clientId && (s.client?.dddId || s.client?.medicaidId),
+  );
+  if (withOfficialId) return clientRef(withOfficialId);
+  if (entry.clientRef) return entry.clientRef;
+  const match = shifts.find((s) => (s.clientId || s.client?.id) === entry.clientId);
+  return match ? clientRef(match) : "";
 }
 
 /** A per-staff outing staff shift: an outing card even when it is the outing's only shift. */

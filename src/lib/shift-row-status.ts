@@ -1,6 +1,7 @@
 import { detectShiftAnomalyCodes } from "@/lib/shift-anomaly-detection";
 import type { AnomalyCode, Shift } from "@/lib/api/shifts";
 import { ShiftStatus } from "@/lib/api/shifts";
+import { isNonEvvShift } from "@/lib/service-evv-mode";
 import { SHIFT_ROW_PILL } from "@/lib/shift-visual-tokens";
 import { shiftEndOrEndOfDay, shiftStartAt } from "@/lib/shift-time";
 
@@ -56,6 +57,7 @@ export function parseShiftEndTimeToParts(time: string): { hours: number; minutes
 export const MISSED_AFTER_START_MINUTES = 15;
 
 export function isShiftMissed(shift: Shift, options?: { now?: number }): boolean {
+  if (isNonEvvShift(shift)) return false;
   const now = options?.now ?? Date.now();
   if (shift.status === ShiftStatus.COMPLETED) return false;
   if (shift.clockedInAt) return false;

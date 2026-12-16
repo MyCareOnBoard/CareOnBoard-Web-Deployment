@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ShiftStatus, type Shift } from "@/lib/api/shifts";
+import type { CiRosterEntry, CiSession } from "@/lib/api/ci-tracker";
 import {
   boardStatus,
   clientRef,
@@ -7,10 +8,16 @@ import {
   clockSummary,
   formatDuration,
   groupOutings,
+  isLeadOutingShift,
+  isPerStaffOuting,
   outingClientCount,
+  outingStaffSummaryAvatars,
   outingStatus,
+  outingSummaryAvatars,
+  rosterClientRef,
   scheduledMinutes,
   serviceLabel,
+  sortOutingStaffShifts,
 } from "./shift-board";
 
 const future = new Date(Date.now() + 2 * 86400000).toLocaleDateString("en-CA");
@@ -78,5 +85,121 @@ describe("shift board helpers", () => {
     expect(outingStatus([shift("a"), shift("b", { status: ShiftStatus.ONGOING })])).toBe("active");
     expect(outingStatus([shift("a", { status: ShiftStatus.COMPLETED }), shift("b", { status: ShiftStatus.COMPLETED })])).toBe("completed");
     expect(outingStatus([shift("a"), shift("b", { status: ShiftStatus.COMPLETED })])).toBe("scheduled");
+  });
+
+  it("identifies per-staff outings from shiftModel, ciRole, or multi-client clientIds", () => {
+    expect(isPerStaffOuting([shift("a")], { shiftModel: "perStaff" })).toBe(true);
+    expect(isPerStaffOuting([shift("a", { ciRole: "lead" })])).toBe(true);
+    expect(isPerStaffOuting([shift("a", { ciRole: "support" })])).toBe(true);
+    expect(isPerStaffOuting([shift("a", { clientIds: ["c1", "c2"] })])).toBe(true);
+    expect(isPerStaffOuting([shift("a"), shift("b")], { shiftModel: null })).toBe(false);
+    expect(isPerStaffOuting([shift("a", { clientIds: ["c1"] })])).toBe(false);
+  });
+
+  it("builds outing summary avatars from session roster for per-staff outings and dedupes anchor shifts as fallback", () => {
+    const anchorClient = { id: "c1", firstName: "Test", lastName: "ClientOne", profileImage: "https://example.com/c1.png" };
+    const perStaffShifts = [
+      shift("lead", { ciRole: "lead", clientId: "c1", clientIds: ["c1", "c2", "c3", "c4"], client: anchorClient as never }),
+      shift("sup", { ciRole: "support", clientId: "c1", clientIds: ["c1", "c2", "c3", "c4"], client: anchorClient as never }),
+    ];
+    const roster = [
+      { clientId: "c1", clientName: "Test ClientOne", clientRef: "REF-1" },
+      { clientId: "c2", clientName: "Test ClientTwo", clientRef: "REF-2" },
+      { clientId: "c3", clientName: "", clientRef: "REF-3" },
+      { clientId: "c4", clientName: "Test ClientFour", clientRef: "REF-4" },
+    ] as CiRosterEntry[];
+    const session = { shiftModel: "perStaff", roster } as Pick<CiSession, "shiftModel" | "roster">;
+
+    expect(outingSummaryAvatars(perStaffShifts, session)).toEqual([
+      { key: "c1", name: "Test ClientOne", image: "https://example.com/c1.png" },
+      { key: "c2", name: "Test ClientTwo", image: undefined },
+      { key: "c3", name: "REF-3", image: undefined },
+    ]);
+
+    // When roster is unavailable, dedupes duplicate anchor clientId across staff shifts.
+    expect(outingSummaryAvatars(perStaffShifts, { shiftModel: "perStaff", roster: [] })).toEqual([
+      { key: "c1", name: "Test ClientOne", image: "https://example.com/c1.png" },
+    ]);
+
+    // When shifts lack clientId, falls back to first 3 shifts.
+    const noClientIds = [
+      shift("s1", { ciRole: "lead", client: { firstName: "Alice", lastName: "One" } as never }),
+      shift("s2", { ciRole: "support", client: { firstName: "Bob", lastName: "Two" } as never }),
+    ];
+    expect(outingSummaryAvatars(noClientIds, null)).toEqual([
+      { key: "s1", name: "Alice One", image: undefined },
+      { key: "s2", name: "Bob Two", image: undefined },
+    ]);
+
+    // Legacy outing keeps exact first-3 shifts behavior.
+    const legacyShifts = [
+      shift("l1", { clientId: "c1", client: { id: "c1", firstName: "Alice", lastName: "One" } as never }),
+      shift("l2", { clientId: "c2", client: { id: "c2", firstName: "Bob", lastName: "Two" } as never }),
+    ];
+    expect(outingSummaryAvatars(legacyShifts, { shiftModel: null, roster: [] })).toEqual([
+      { key: "l1", name: "Alice One", image: undefined },
+      { key: "l2", name: "Bob Two", image: undefined },
+    ]);
+  });
+
+  it("sorts per-staff outing shifts with lead first and resolves roster client refs", () => {
+    const supB = shift("sb", { ciRole: "support", employeeId: "e3", employee: { id: "e3", fullName: "Zoe Support" } as never });
+    const supA = shift("sa", { ciRole: "support", employeeId: "e2", employee: { id: "e2", fullName: "Alex Support" } as never });
+    const leadShift = shift("sl", { ciRole: "lead", employeeId: "e1", employee: { id: "e1", fullName: "Morgan Lead" } as never });
+
+    expect(isLeadOutingShift(leadShift, "e1")).toBe(true);
+    expect(isLeadOutingShift(supA, "e1")).toBe(false);
+    expect(isLeadOutingShift(shift("by-id", { employeeId: "e1" }), "e1")).toBe(true);
+    expect(isLeadOutingShift(shift("no-id"), undefined)).toBe(false);
+    expect(sortOutingStaffShifts([supB, supA, leadShift], "e1").map((s) => s.id)).toEqual(["sl", "sa", "sb"]);
+
+    const anchorWithDdd = shift("a1", { clientId: "c1", client: { id: "c1", dddId: "9001" } as never });
+    const anchorWithoutOfficialId = shift("a2", { clientId: "c2", client: { id: "c2" } as never });
+    expect(rosterClientRef({ clientId: "c1", clientRef: "#C1" }, [anchorWithDdd])).toBe("DDD-9001");
+    expect(rosterClientRef({ clientId: "c2", clientRef: "REF-C2" }, [anchorWithoutOfficialId])).toBe("REF-C2");
+    expect(rosterClientRef({ clientId: "c3", clientRef: "REF-C3" }, [anchorWithDdd])).toBe("REF-C3");
+  });
+
+  it("builds outing staff summary avatars lead-first, deduped, and capped at max", () => {
+    const supB = shift("sb", {
+      ciRole: "support",
+      employeeId: "e3",
+      employee: { id: "e3", fullName: "Zoe Support", profilePicture: "https://example.com/e3.png" } as never,
+    });
+    const supA = shift("sa", {
+      ciRole: "support",
+      employeeId: "e2",
+      employee: { id: "e2", fullName: "Alex Support" } as never,
+    });
+    const leadShift = shift("sl", {
+      ciRole: "lead",
+      employeeId: "e1",
+      employee: { id: "e1", fullName: "Morgan Lead", profilePicture: "https://example.com/e1.png" } as never,
+    });
+
+    expect(
+      outingStaffSummaryAvatars([supB, supA, leadShift], {
+        leadEmployeeId: "e1",
+        employeeIds: ["e3", "e1", "e2", "e4"],
+        staffNames: { e4: "Extra Staff" },
+      }),
+    ).toEqual([
+      { key: "e1", name: "Morgan Lead", image: "https://example.com/e1.png" },
+      { key: "e2", name: "Alex Support", image: undefined },
+      { key: "e3", name: "Zoe Support", image: "https://example.com/e3.png" },
+    ]);
+
+    // Legacy outing with one shift employee plus additional staff listed on session.employeeIds / staffNames.
+    expect(
+      outingStaffSummaryAvatars([leadShift], {
+        leadEmployeeId: "e1",
+        employeeIds: ["e1", "e4", "e5"],
+        staffNames: { e4: "Dana Support" },
+      }, 3, "Unknown DSP"),
+    ).toEqual([
+      { key: "e1", name: "Morgan Lead", image: "https://example.com/e1.png" },
+      { key: "e4", name: "Dana Support", image: undefined },
+      { key: "e5", name: "Unknown DSP", image: undefined },
+    ]);
   });
 });
