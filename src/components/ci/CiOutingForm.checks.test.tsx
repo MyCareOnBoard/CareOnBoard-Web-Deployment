@@ -11,19 +11,22 @@ const api = vi.hoisted(() => ({
   getSettings: vi.fn(),
   rosterSuggestions: vi.fn(),
   createSession: vi.fn(),
+  deleteSession: vi.fn(),
 }));
 const staffList = vi.hoisted(() => vi.fn());
+const ensureProgramGoalsDocuments = vi.hoisted(() => vi.fn(async () => 0));
 vi.mock("@/lib/api/ci-tracker", async () => ({
   ...(await vi.importActual<typeof import("@/lib/api/ci-tracker")>("@/lib/api/ci-tracker")),
   ciApi: api,
   listProgramStaff: staffList,
-  ensureProgramGoalsDocuments: vi.fn(async () => 0),
+  ensureProgramGoalsDocuments,
 }));
 const createShift = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/shifts", async (orig) => ({ ...(await orig<typeof import("@/lib/api/shifts")>()), createShift }));
 const getAssignmentDecision = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/assignment-decision", async (orig) => ({ ...(await orig<typeof import("@/lib/api/assignment-decision")>()), getAssignmentDecision }));
-vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
 vi.mock("@/components/ui/datePicker", () => ({
   default: ({ ariaLabel, setDate }: { ariaLabel?: string; setDate: (d: Date | null) => void }) => (
     <input aria-label={ariaLabel} onChange={(e) => setDate(e.target.value ? parseISO(e.target.value) : null)} />
@@ -71,6 +74,8 @@ beforeEach(() => {
     clientServiceCodes: {},
     staffAnchors: { e1: { clientId: "c1", serviceCode: "H2015", serviceAuthorizationId: "svc-c1" }, e2: { clientId: "c2", serviceCode: "H2015", serviceAuthorizationId: "svc-c2" } },
   }));
+  api.deleteSession.mockResolvedValue({ id: "o-deleted", deleted: true });
+  ensureProgramGoalsDocuments.mockResolvedValue(0);
   createShift.mockImplementation(async (body: { id: string }) => ({ success: true, shift: { id: body.id } }));
   getAssignmentDecision.mockImplementation(decide("CLEARED"));
 });
@@ -284,32 +289,42 @@ describe("CiOutingForm assignment checks", () => {
     expect(maxInFlight).toBe(6);
   }, 15_000);
 
-  it("bypasses stale server refusal override when times or anchor client change while keeping Save disabled after partial save", async () => {
-    await fill({ clients: ["c1", "c2"] });
+  it("rolls back the empty outing on 409 BLOCKED refusal, bypasses stale server refusal override when times or anchor client change, and leaves Save enabled", async () => {
+    const { onCreated } = await fill({ clients: ["c1", "c2"] });
     await waitFor(() => expect(submit()).toBeEnabled());
     const [firstPreview] = getAssignmentDecision.mock.calls.at(-1)!;
     const blocked = await decide("BLOCKED")(firstPreview);
     createShift.mockRejectedValueOnce({ response: { status: 409, data: { code: "ASSIGNMENT_DECISION_CHANGED", error: "Requirements changed.", assignmentDecisions: { [blocked.contextKey]: blocked } } } });
     fireEvent.click(submit());
     await screen.findByText("Blocked · requirements need attention");
+    expect(api.deleteSession).toHaveBeenCalledTimes(1);
+    expect(api.deleteSession).toHaveBeenCalledWith("o-2026-12-21");
+    expect(ensureProgramGoalsDocuments).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Outing not saved", variant: "destructive" }));
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("The outing wasn't created because these shifts couldn't be created:");
+    expect(alert).toHaveTextContent("Resolve or acknowledge the requirements above, or adjust the details, then try scheduling again.");
+    expect(alert).not.toHaveTextContent(/The outing was saved/i);
+    expect(alert).not.toHaveTextContent(/Community inclusion page/i);
     expect(submit()).toBeDisabled();
 
-    // Changing end time generates a fresh shiftId and bypasses the stale override, while Save stays disabled because the outing was already created.
+    // Changing end time generates a fresh shiftId, bypasses the stale override, and leaves Save enabled because no empty outing was left on the server.
     fireEvent.change(screen.getByLabelText(/^Clock out time/), { target: { value: "15:00" } });
     await screen.findByText("Cleared · configured requirements passed");
-    expect(submit()).toBeDisabled();
+    await waitFor(() => expect(submit()).toBeEnabled());
     const [timeChangedPreview] = getAssignmentDecision.mock.calls.at(-1)!;
     expect(timeChangedPreview.input.shiftId).not.toBe(firstPreview.input.shiftId);
     expect(timeChangedPreview.input.endTime).toBe("15:00");
 
-    // Reverting end time restores the server refusal override, then removing c1 shifts anchor to c2 and bypasses it too.
+    // Reverting end time restores the server refusal override, then removing c1 shifts anchor to c2 and bypasses it too (with Save enabled).
     fireEvent.change(screen.getByLabelText(/^Clock out time/), { target: { value: "14:00" } });
     await screen.findByText("Blocked · requirements need attention");
     expect(submit()).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Client c1" }));
     await screen.findByText("Cleared · configured requirements passed");
-    expect(submit()).toBeDisabled();
+    await waitFor(() => expect(submit()).toBeEnabled());
     const [clientChangedPreview] = getAssignmentDecision.mock.calls.at(-1)!;
     expect(clientChangedPreview.clientId).toBe("c2");
     expect(clientChangedPreview.input.shiftId).not.toBe(firstPreview.input.shiftId);
@@ -331,6 +346,7 @@ describe("CiOutingForm assignment checks", () => {
     fireEvent.click(submit());
     await screen.findByText("Warning · requirements need review");
     expect(api.createSession).toHaveBeenCalledTimes(1);
+    expect(api.deleteSession).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/Kofi Asare: Requirements changed\./);
 
     // Removing the refused support staff leaves only cleared Lead checks, so partialSaveEdited is what keeps Save disabled.
@@ -387,9 +403,10 @@ describe("CiOutingForm assignment checks", () => {
 
     fireEvent.click(submit());
     await screen.findByText("Warning · requirements need review");
-    // Multi-day loop stopped after Day 1 refusal: Day 2 createSession was NOT called.
+    // Multi-day loop stopped after Day 1 refusal: Day 2 createSession was NOT called, and Day 1 was kept because Lead succeeded.
     expect(api.createSession).toHaveBeenCalledTimes(1);
     expect(api.createSession).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-12-21" }));
+    expect(api.deleteSession).not.toHaveBeenCalled();
     expect(screen.getByText(/Resolve or acknowledge the requirements above, then try scheduling again/)).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(`Remaining day (${formatCivilDate("2026-12-22")}): Not scheduled yet; resolve the refusal above and try scheduling again.`);
     expect(screen.queryByText(/Use Add attendee/)).not.toBeInTheDocument();
@@ -438,6 +455,7 @@ describe("CiOutingForm assignment checks", () => {
     await screen.findByText("Warning · requirements need review");
     expect(api.createSession).toHaveBeenCalledTimes(1);
     expect(api.createSession).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-12-21" }));
+    expect(api.deleteSession).not.toHaveBeenCalled();
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(`Kofi Asare (${formatCivilDate("2026-12-21")}): Requirements changed.`);
@@ -464,7 +482,7 @@ describe("CiOutingForm assignment checks", () => {
     ]);
   }, 15_000);
 
-  it("replaces Cleared with unavailable state on 503 assignment error without assignmentDecisions and allows retry after recheck", async () => {
+  it("replaces Cleared with unavailable state on 503 assignment error without assignmentDecisions, rolls back the empty outing, and creates a fresh session on retry", async () => {
     const { onCreated } = await fill({ clients: ["c1"] });
     await waitFor(() => expect(submit()).toBeEnabled());
 
@@ -474,6 +492,11 @@ describe("CiOutingForm assignment checks", () => {
 
     fireEvent.click(submit());
     await screen.findByText("Checks unavailable");
+    expect(api.deleteSession).toHaveBeenCalledTimes(1);
+    expect(api.deleteSession).toHaveBeenCalledWith("o-2026-12-21");
+    expect(ensureProgramGoalsDocuments).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(screen.getByText("The outing wasn't created because these shifts couldn't be created:")).toBeInTheDocument();
     expect(screen.queryByText("Cleared · configured requirements passed")).not.toBeInTheDocument();
     expect(submit()).toBeDisabled();
 
@@ -483,9 +506,138 @@ describe("CiOutingForm assignment checks", () => {
 
     fireEvent.click(submit());
     await waitFor(() => expect(onCreated).toHaveBeenLastCalledWith(expect.any(Array), true));
-    // Reused the already-created session on retry.
-    expect(api.createSession).toHaveBeenCalledTimes(1);
+    // Created a fresh session on retry because the empty session from the first attempt was rolled back.
+    expect(api.createSession).toHaveBeenCalledTimes(2);
     expect(createShift).toHaveBeenCalledTimes(2);
+  }, 15_000);
+
+  it("skips support shift creation and rolls back the fresh session when Lead fails on a multi-staff outing", async () => {
+    const { onCreated } = await fill({ support: true });
+    await waitFor(() => expect(submit()).toBeEnabled());
+    const previews = getAssignmentDecision.mock.calls.slice(-2).map(([s]) => s);
+    const leadPreview = previews.find((s) => s.input.employeeId === "e1")!;
+    const blocked = await decide("BLOCKED")(leadPreview);
+
+    createShift.mockRejectedValueOnce({
+      response: { status: 409, data: { code: "ASSIGNMENT_DECISION_CHANGED", error: "Requirements changed.", assignmentDecisions: { [blocked.contextKey]: blocked } } },
+    });
+
+    fireEvent.click(submit());
+    await screen.findByText("Blocked · requirements need attention");
+
+    // Support shift was NOT attempted because Lead failed on a brand new session.
+    expect(createShift).toHaveBeenCalledTimes(1);
+    expect(createShift.mock.calls[0][0]).toMatchObject({ employeeId: "e1", ciRole: "lead" });
+    expect(api.deleteSession).toHaveBeenCalledTimes(1);
+    expect(api.deleteSession).toHaveBeenCalledWith("o-2026-12-21");
+    expect(ensureProgramGoalsDocuments).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("The outing wasn't created because these shifts couldn't be created:");
+    expect(alert).toHaveTextContent(/Ama Boateng: Requirements changed\./);
+    expect(alert).toHaveTextContent(/Kofi Asare: Not attempted because the lead staff member's shift couldn't be created\./);
+    expect(alert).not.toHaveTextContent(/Community inclusion page/i);
+
+    // Editing form inputs is NOT blocked by partialSaveKey because the empty outing was rolled back.
+    fireEvent.change(screen.getByLabelText(/^Clock out time/), { target: { value: "15:00" } });
+    await screen.findByText("Cleared · configured requirements passed");
+    await waitFor(() => expect(submit()).toBeEnabled());
+  }, 15_000);
+
+  it("rolls back only Day 2 when Day 1 succeeds and Day 2 fails all shifts, then creates only Day 2 on retry", async () => {
+    const { onCreated } = await fill({ support: true, endDate: "2026-12-22" });
+    await waitFor(() => expect(submit()).toBeEnabled());
+    const previews = getAssignmentDecision.mock.calls.slice(-4).map(([s]) => s);
+    const day2LeadPreview = previews.find((s) => s.input.date === "2026-12-22" && s.input.employeeId === "e1")!;
+    const day2Warning = await decide("WARNING")(day2LeadPreview);
+
+    // Day 1 e1 + e2 succeed; Day 2 e1 fails with WARNING (Day 2 e2 should not be attempted).
+    createShift.mockImplementationOnce(async (body: { id: string }) => ({ success: true, shift: { id: body.id } }));
+    createShift.mockImplementationOnce(async (body: { id: string }) => ({ success: true, shift: { id: body.id } }));
+    createShift.mockRejectedValueOnce({
+      response: { status: 409, data: { code: "ASSIGNMENT_DECISION_CHANGED", error: "Requirements changed.", assignmentDecisions: { [day2Warning.contextKey]: day2Warning } } },
+    });
+
+    fireEvent.click(submit());
+    await screen.findByText("Warning · requirements need review");
+
+    expect(api.createSession).toHaveBeenCalledTimes(2);
+    expect(api.deleteSession).toHaveBeenCalledTimes(1);
+    expect(api.deleteSession).toHaveBeenCalledWith("o-2026-12-22");
+    expect(createShift).toHaveBeenCalledTimes(3);
+    expect(onCreated).toHaveBeenCalledWith(expect.any(Array), false);
+    expect(screen.getByRole("alert")).toHaveTextContent("The outing was saved, but these shifts weren't created:");
+
+    // Acknowledge Day 2 warning and retry: Day 1 stays saved (no duplicate createSession), only Day 2 is created fresh.
+    fireEvent.click(screen.getByLabelText("I reviewed these warnings"));
+    fireEvent.change(screen.getByLabelText("Reason for assigning with warnings"), { target: { value: "Approved Day 2" } });
+    await waitFor(() => expect(submit()).toBeEnabled());
+
+    createShift.mockClear();
+    fireEvent.click(submit());
+    await waitFor(() => expect(onCreated).toHaveBeenLastCalledWith(expect.any(Array), true));
+
+    expect(api.createSession).toHaveBeenCalledTimes(3);
+    expect(api.createSession.mock.calls.map(([arg]) => arg.date)).toEqual(["2026-12-21", "2026-12-22", "2026-12-22"]);
+    expect(createShift).toHaveBeenCalledTimes(2);
+    expect(createShift.mock.calls.map(([b]) => [b.ciSessionId, b.employeeId])).toEqual([
+      ["o-2026-12-22", "e1"],
+      ["o-2026-12-22", "e2"],
+    ]);
+    expect(createShift.mock.calls[0][0].assignmentAcknowledgments).toEqual([
+      { contextKey: day2Warning.contextKey, fingerprint: day2Warning.fingerprint, reason: "Approved Day 2" },
+    ]);
+  }, 15_000);
+
+  it("keeps partialSaveKey and reuses the saved session on retry if deleteSession rollback fails", async () => {
+    const { onCreated } = await fill({ clients: ["c1"] });
+    await waitFor(() => expect(submit()).toBeEnabled());
+    const [preview] = getAssignmentDecision.mock.calls.at(-1)!;
+    const changedWarning = await decide("WARNING")(preview);
+
+    createShift.mockRejectedValueOnce({
+      response: { status: 409, data: { code: "ASSIGNMENT_DECISION_CHANGED", error: "Requirements changed.", assignmentDecisions: { [changedWarning.contextKey]: changedWarning } } },
+    });
+    api.deleteSession.mockRejectedValueOnce({ response: { status: 500, data: { error: "Delete failed" } } });
+
+    fireEvent.click(submit());
+    await screen.findByText("Warning · requirements need review");
+
+    expect(api.createSession).toHaveBeenCalledTimes(1);
+    expect(api.deleteSession).toHaveBeenCalledTimes(1);
+    expect(api.deleteSession).toHaveBeenCalledWith("o-2026-12-21");
+    expect(ensureProgramGoalsDocuments).not.toHaveBeenCalled();
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("The outing was saved, but these shifts weren't created:");
+    expect(alert).toHaveTextContent(/Empty outing couldn't be removed automatically \(Delete failed\)/);
+
+    // Editing inputs keeps Save disabled because the empty session still exists on the server.
+    fireEvent.change(screen.getByLabelText(/^Clock out time/), { target: { value: "15:00" } });
+    await screen.findByText("Cleared · configured requirements passed");
+    expect(submit()).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/already saved on the server/i);
+
+    // Reverting, acknowledging, and retrying reuses the existing session without creating a duplicate.
+    fireEvent.change(screen.getByLabelText(/^Clock out time/), { target: { value: "14:00" } });
+    await screen.findByText("Warning · requirements need review");
+    fireEvent.click(screen.getByLabelText("I reviewed these warnings"));
+    fireEvent.change(screen.getByLabelText("Reason for assigning with warnings"), { target: { value: "Approved on retry" } });
+    await waitFor(() => expect(submit()).toBeEnabled());
+
+    createShift.mockClear();
+    fireEvent.click(submit());
+    await waitFor(() => expect(onCreated).toHaveBeenLastCalledWith(expect.any(Array), true));
+
+    expect(api.createSession).toHaveBeenCalledTimes(1);
+    expect(createShift).toHaveBeenCalledTimes(1);
+    expect(createShift.mock.calls[0][0]).toMatchObject({
+      id: preview.input.shiftId,
+      ciSessionId: "o-2026-12-21",
+      employeeId: "e1",
+      assignmentAcknowledgments: [{ contextKey: changedWarning.contextKey, fingerprint: changedWarning.fingerprint, reason: "Approved on retry" }],
+    });
   }, 15_000);
 
   it("hides summary note for weekend-only range with skip weekends, and shows first weekday for single-weekday range", async () => {
@@ -506,5 +658,20 @@ describe("CiOutingForm assignment checks", () => {
     const note = await screen.findByText(/will be created as one outing/);
     expect(note.parentElement).toHaveTextContent(formatCivilDate("2026-12-21"));
     expect(note.parentElement).not.toHaveTextContent(formatCivilDate("2026-12-19"));
+  }, 15_000);
+
+  it("shows the Eastern time abbreviation (EST/EDT) for the chosen start date next to the time pickers", async () => {
+    render(<CiOutingForm agencyId="a1" onCancel={vi.fn()} onCreated={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: "2026-12-21" } });
+    await waitFor(() =>
+      expect(api.rosterSuggestions).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2026-12-21" }), expect.anything()),
+    );
+    expect(screen.getByText("Times are in Eastern time (EST).")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^Start date/), { target: { value: "2026-07-15" } });
+    await waitFor(() =>
+      expect(api.rosterSuggestions).toHaveBeenLastCalledWith(expect.objectContaining({ date: "2026-07-15" }), expect.anything()),
+    );
+    expect(screen.getByText("Times are in Eastern time (EDT).")).toBeInTheDocument();
   }, 15_000);
 });

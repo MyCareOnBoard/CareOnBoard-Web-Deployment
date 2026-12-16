@@ -428,6 +428,7 @@ export const ciApi = {
     unwrap<CiSession>(await axiosClient.put(`${BASE}/sessions/${encodeURIComponent(id)}/attendance`, { marks, ...(guests ? { guests } : {}), ...(staff?.length ? { staff } : {}) })),
   completeSession: async (id: string) => unwrap<CiSession>(await axiosClient.post(`${BASE}/sessions/${encodeURIComponent(id)}/complete`)),
   cancelSession: async (id: string, reason: string) => unwrap<CiSession>(await axiosClient.post(`${BASE}/sessions/${encodeURIComponent(id)}/cancel`, { reason })),
+  deleteSession: async (id: string) => unwrap<{ id: string; deleted: boolean }>(await axiosClient.delete(`${BASE}/sessions/${encodeURIComponent(id)}`)),
 
   programShifts: async (params: { program: CiProgram; from: string; to: string; employeeId?: string }, signal?: AbortSignal) =>
     unwrap<CiProgramShift[]>(await axiosClient.get(`${BASE}/attendance/shifts`, { params, signal })),

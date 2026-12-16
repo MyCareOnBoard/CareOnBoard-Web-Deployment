@@ -7,6 +7,7 @@ import TimePicker from "@/components/TimePicker";
 import CustomDatePicker from "@/components/ui/datePicker";
 import { DrawerNote, DrawerSection, DRAWER_ERROR, DRAWER_FIELD, DRAWER_HINT, DRAWER_LABEL, DRAWER_PRIMARY, DRAWER_SECONDARY } from "@/components/agency/ScheduleDrawerParts";
 import { getNoteTitle } from "@/lib/notes/noteTypes";
+import { APP_TIME_ZONE, shiftDateTime, zoneAbbreviation } from "@/lib/shift-time";
 import { cn } from "@/lib/utils";
 import { formatDuration, scheduledMinutes } from "@/pages/agency/scheduling/shift-board";
 import { useToast } from "@/hooks/use-toast";
@@ -203,7 +204,8 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   const outingKeyFor = (placeKey: string) =>
     JSON.stringify([agencyId, program, date, endDate, skipWeekends, startTime, endTime, clientsKey, leadId, otherStaffKey, placeKey]);
   const outingInputsKey = outingKeyFor(placeInputKey);
-  const partialSaveEdited = partialSaveKey !== null && outingInputsKey !== partialSaveKey;
+  const hasPartialSave = partialSaveKey !== null;
+  const partialSaveEdited = hasPartialSave && outingInputsKey !== partialSaveKey;
   const prevOutingInputsRef = useRef({ key: outingInputsKey, placeId });
   useEffect(() => {
     const prev = prevOutingInputsRef.current;
@@ -216,7 +218,6 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
     pendingCreatedPlaceIdRef.current = null;
     if (savedProgressRef.current.size > 0) return;
     setFailures((f) => (f.length ? [] : f));
-    setDecisionOverrides((d) => (Object.keys(d).length ? {} : d));
   }, [outingInputsKey, placeId]);
 
   useEffect(() => {
@@ -393,10 +394,12 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
       const failedRows: { name: string; error: string }[] = [];
       let daysSaved = 0;
       const savedDays: { perStaff: boolean }[] = [];
+      let allAttemptedPerStaff = true;
       for (let dayIndex = 0; dayIndex < days.length; dayIndex++) {
         const day = days[dayIndex];
         try {
           let progress = savedProgressRef.current.get(day);
+          const createdSessionNow = !progress;
           if (!progress) {
             const res = await ciApi.createSession({
               program,
@@ -421,6 +424,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
             };
             savedProgressRef.current.set(day, progress);
           }
+          if (!progress.perStaff) allAttemptedPerStaff = false;
           const { session, shiftTemplate, clientServiceCodes, staffAnchors } = progress;
           // Each client bills under their own SDR row (code and modifiers) for the service.
           const serviceCodes = Object.fromEntries([...clients].map((id) => [id, clientServiceCodes[id] || suggestions?.find((s) => s.clientId === id)?.serviceCode]));
@@ -482,14 +486,28 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
             const pendingLead = progress.createdEmployeeIds.has(leadId) ? [] : [leadId];
             const pendingOthers = others.filter((id) => !progress.createdEmployeeIds.has(id));
             const leadRows = pendingLead.length ? await createSupportShifts({ ...shared, employeeIds: pendingLead, ciRole: "lead" }) : [];
-            const supportRows = pendingOthers.length ? await createSupportShifts({ ...shared, employeeIds: pendingOthers }) : [];
-            const allRows = [...leadRows, ...supportRows];
-            for (const r of allRows) {
+            for (const r of leadRows) {
               if (r.ok) progress.createdEmployeeIds.add(r.employeeId);
             }
-            daysSaved += 1;
+            const skipOthersBecauseLeadFailed = pendingLead.length > 0 && progress.createdEmployeeIds.size === 0;
+            const supportRows = !skipOthersBecauseLeadFailed && pendingOthers.length
+              ? await createSupportShifts({ ...shared, employeeIds: pendingOthers })
+              : [];
+            for (const r of supportRows) {
+              if (r.ok) progress.createdEmployeeIds.add(r.employeeId);
+            }
+            const allRows = [...leadRows, ...supportRows];
             created.push(...allRows.flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
             failedRows.push(...staffFailures(allRows));
+            if (skipOthersBecauseLeadFailed && pendingOthers.length > 0) {
+              for (const id of pendingOthers) {
+                const member = staff.find((e) => e.id === id);
+                failedRows.push({
+                  name: `${member?.fullName || member?.email || "Staff"}${label}`,
+                  error: "Not attempted because the lead staff member's shift couldn't be created.",
+                });
+              }
+            }
           } else {
             const pendingClients = [...clients].filter((id) => !progress.createdClientIds.has(id));
             const pendingOthers = others.filter((id) => !progress.createdEmployeeIds.has(id));
@@ -508,12 +526,30 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
               if (r.ok) progress.createdEmployeeIds.add(r.employeeId);
             }
             recordAssignmentRefusals(results.map((r) => ({ ...r, employeeId: leadId })));
-            daysSaved += 1;
             created.push(...[...results, ...support].flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
             failedRows.push(...results.filter((r) => !r.ok).map((f) => ({ name: `${nameOf(f.clientId)}${label}`, error: f.error || "" })));
             failedRows.push(...staffFailures(support));
           }
-          savedDays.push({ perStaff: progress.perStaff });
+          const dayHasCreatedShifts = progress.perStaff
+            ? progress.createdEmployeeIds.size > 0
+            : (progress.createdClientIds.size > 0 || progress.createdEmployeeIds.size > 0);
+          let sessionRemainsOnServer = true;
+          if (createdSessionNow && !dayHasCreatedShifts) {
+            try {
+              await ciApi.deleteSession(session.id);
+              savedProgressRef.current.delete(day);
+              sessionRemainsOnServer = false;
+            } catch (rollbackError) {
+              failedRows.push({
+                name: `Outing on ${formatCivilDate(day)}`,
+                error: `Empty outing couldn't be removed automatically (${apiErrorMessage(rollbackError, "delete failed")}). Retry scheduling to reuse it, or cancel it on the Community inclusion page.`,
+              });
+            }
+          }
+          if (sessionRemainsOnServer) {
+            daysSaved += 1;
+            savedDays.push({ perStaff: progress.perStaff });
+          }
           // Stop scheduling further days when a shift is refused for an assignment-policy reason.
           if (dayHadAssignmentRefusal) {
             const remainingDays = days.slice(dayIndex + 1).filter((d) => !savedProgressRef.current.has(d));
@@ -531,36 +567,48 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
           failedRows.push({ name: `Outing on ${formatCivilDate(day)}`, error: apiErrorMessage(error, "Not saved.") });
         }
       }
-      // Start one draft Individualized Goals document per client that has
-      // none yet, so Goals & documents shows what still needs writing.
-      // Per-staff outings carry every client on one shift, so use the roster that was saved.
-      const scheduledIds = savedDays.some((d) => d.perStaff)
-        ? [...clients]
-        : ([...new Set(created.map((shift) => shift.clientId).filter(Boolean))] as string[]);
-      void ensureProgramGoalsDocuments(agencyId, program, scheduledIds.map((id) => ({ id, name: suggestions?.find((s) => s.clientId === id)?.clientName || "" }))).catch(() => undefined);
-      if (!daysSaved) {
-        if (savedProgressRef.current.size > 0) {
-          setPartialSaveKey(outingKeyFor(locationId));
-          setFailures(failedRows);
-        }
+      if (created.length > 0) {
+        // Start one draft Individualized Goals document per client that has
+        // none yet, so Goals & documents shows what still needs writing.
+        // Per-staff outings carry every client on one shift, so use the roster that was saved.
+        const scheduledIds = savedDays.some((d) => d.perStaff)
+          ? [...clients]
+          : ([...new Set(created.map((shift) => shift.clientId).filter(Boolean))] as string[]);
+        void ensureProgramGoalsDocuments(agencyId, program, scheduledIds.map((id) => ({ id, name: suggestions?.find((s) => s.clientId === id)?.clientName || "" }))).catch(() => undefined);
+      }
+      const hasSavedOutings = savedProgressRef.current.size > 0;
+      if (failedRows.length > 0 && !hasSavedOutings) {
+        setPartialSaveKey(null);
+        setFailures(failedRows);
+        setFailuresPerStaff(allAttemptedPerStaff);
+        toast({
+          title: "Outing not saved",
+          description: failedRows[0]?.error || "The outing wasn't created because its shifts couldn't be created.",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (!daysSaved && !hasSavedOutings) {
         throw new Error(failedRows[0]?.error || "Please try again.");
       }
-      const when = days.length > 1 ? ` over ${daysSaved} day${daysSaved === 1 ? "" : "s"}` : "";
+      const savedDayCount = Math.max(daysSaved, savedProgressRef.current.size);
+      const when = days.length > 1 ? ` over ${savedDayCount} day${savedDayCount === 1 ? "" : "s"}` : "";
       const totalCreated = [...savedProgressRef.current.values()].reduce(
         (sum, p) => sum + (p.perStaff ? p.createdEmployeeIds.size : p.createdClientIds.size + p.createdEmployeeIds.size),
         0,
       );
       const totalExpected = days.length * ((savedDays[0]?.perStaff ?? true) ? 1 + others.length : clients.size + others.length);
       if (failedRows.length) {
-        if (savedProgressRef.current.size > 0) setPartialSaveKey(outingKeyFor(locationId));
+        setPartialSaveKey(outingKeyFor(locationId));
         setFailures(failedRows);
-        setFailuresPerStaff(savedDays.length ? savedDays.every((d) => d.perStaff) : true);
+        setFailuresPerStaff(savedDays.length ? savedDays.every((d) => d.perStaff) : allAttemptedPerStaff);
         toast({ title: `Outing saved${when}: ${totalCreated} of ${totalExpected} shifts created`, description: "The items below weren't created.", variant: "destructive" });
         onCreated(created, false);
         return;
       }
       savedProgressRef.current.clear();
       setPartialSaveKey(null);
+      setDecisionOverrides({});
       toast({ title: "Outing scheduled", description: `${totalCreated} shift${totalCreated === 1 ? "" : "s"} created${when}.` });
       onCreated(created, true);
     } catch (error) {
@@ -578,6 +626,12 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   const shiftCount = shiftsPerDay * Math.max(days.length, 1);
   const clientsCovered = clients.size === 1 ? "the client" : `all ${clients.size} clients`;
   const shiftHours = timesValid ? formatDuration(scheduledMinutes({ startTime, endTime }) ?? 0) : null;
+  const tzAbbr = zoneAbbreviation(
+    shiftDateTime(date, startTime || "12:00", APP_TIME_ZONE)
+      ?? shiftDateTime(date, "12:00", APP_TIME_ZONE)
+      ?? new Date(),
+    APP_TIME_ZONE,
+  );
   const pickable = visible.filter((s) => !clients.has(s.clientId));
 
   return (
@@ -784,6 +838,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
               </div>
             ))}
           </div>
+          <p className={`-mt-2 ${DRAWER_HINT}`}>Times are in Eastern time ({tzAbbr}).</p>
           {endDate && endDate > date && (
             <label className="-mt-1 flex cursor-pointer items-center gap-2 text-[13px] text-[#34434c] dark:text-[#c9d3d6]">
               <input type="checkbox" checked={skipWeekends} onChange={(e) => setSkipWeekends(e.target.checked)} />Skip Saturdays and Sundays
@@ -825,14 +880,20 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
 
           {failures.length > 0 && (
             <div role="alert" className="rounded-[10px] bg-[#fde8e6] px-3.5 py-3 text-[13px] text-[#b42318]">
-              <p className="font-semibold">The outing was saved, but these shifts weren't created:</p>
+              <p className="font-semibold">
+                {hasPartialSave
+                  ? "The outing was saved, but these shifts weren't created:"
+                  : "The outing wasn't created because these shifts couldn't be created:"}
+              </p>
               <ul className="mt-1 list-disc pl-5">{failures.map((f, i) => <li key={`${f.name}:${i}`}>{f.name}: {f.error}</li>)}</ul>
               <p className="mt-1">
-                {partialSaveEdited
-                  ? "An outing was already saved on the server for the previous details. Revert your changes to retry creating the missing shifts on that outing, or close this form and manage the outing on the Community inclusion page."
-                  : failuresPerStaff
-                    ? "Resolve or acknowledge the requirements above, then try scheduling again, or manage the outing on the Community inclusion page."
-                    : "Use Add attendee on the Community inclusion page once the issue is fixed."}
+                {!hasPartialSave
+                  ? "Resolve or acknowledge the requirements above, or adjust the details, then try scheduling again."
+                  : partialSaveEdited
+                    ? "An outing was already saved on the server for the previous details. Revert your changes to retry creating the missing shifts on that outing, or close this form and manage the outing on the Community inclusion page."
+                    : failuresPerStaff
+                      ? "Resolve or acknowledge the requirements above, then try scheduling again, or manage the outing on the Community inclusion page."
+                      : "Use Add attendee on the Community inclusion page once the issue is fixed."}
               </p>
             </div>
           )}
