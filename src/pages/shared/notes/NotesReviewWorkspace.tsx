@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, NotebookText } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NOTE_TYPES, type NoteTypeId, getNoteShortLabel, noteTypesForClientType } from "@/lib/notes/noteTypes";
+import { CI_NOTE_TYPES } from "@/lib/api/ci-tracker";
 import { useGetAllSubmittedNotesQuery } from "@/pages/agency/notes/api";
 import EditableNoteActions from "./EditableNoteActions";
 import { cn } from "@/lib/utils";
@@ -12,8 +13,8 @@ import {
   agencyRowMenuButton, agencyTd, agencyTh, agencyTheadRow, agencyTr,
 } from "@/components/agency/AgencyListKit";
 
-/** Community inclusion and day program logs are approved from the note, where the goal alignment is recorded. */
-const CI_REVIEW_TYPES = new Set(["community-inclusion", "day-habilitation"]);
+/** Community inclusion, day program, and prevocational training logs are approved from the note, where the goal alignment is recorded. */
+const CI_REVIEW_TYPES = new Set(CI_NOTE_TYPES);
 const ALIGNMENT_PILL: Record<string, { label: string; className: string }> = {
   aligned: { label: "Goals aligned", className: "bg-[#e6f6ec] text-[#1a7f37] dark:bg-[#30a46c]/15 dark:text-[#7ee2a8]" },
   partly: { label: "Partly aligned", className: "bg-[#fcf5dc] text-[#7a5800] dark:bg-[#e0b400]/15 dark:text-[#f0cf6b]" },

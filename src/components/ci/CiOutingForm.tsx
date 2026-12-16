@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AssignmentDecision, assignmentAcknowledgments, type AssignmentConsentDrafts } from "@/components/AssignmentDecision";
+import { CHECKS_UNAVAILABLE, getAssignmentDecision, type AssignmentDecision as Decision, type DecisionSelection } from "@/lib/api/assignment-decision";
 import { format, parseISO } from "date-fns";
 import { Check, ChevronDown, Clock, Loader2, Search, X } from "lucide-react";
 import TimePicker from "@/components/TimePicker";
@@ -31,12 +33,17 @@ import {
   type CiLocationCategory,
   type CiProgram,
   type CiRosterSuggestion,
+  type CiSession,
   type CiSettings,
+  type CiShiftTemplate,
+  type CiStaffAnchor,
 } from "@/lib/api/ci-tracker";
 
 const MAX_ROSTER = 30;
 /** Longest multi-day outing, in days (two weeks). */
 const MAX_OUTING_DAYS = 14;
+/** Maximum assignment-decision preview requests in flight at once. */
+const MAX_CHECK_CONCURRENCY = 6;
 
 /** Every civil date from start to end, inclusive (YYYY-MM-DD). */
 export function outingDates(start: string, end: string, skipWeekends = false): string[] {
@@ -99,6 +106,37 @@ function StaffDropdown({ label, placeholder, options, selected, onPick, multiple
 }
 const DATE_FIELD = "h-11 min-h-11 rounded-[10px] border-[#dcdfe2]";
 
+/** One staff shift POST /shifts will check: the staff member, the day and the anchor client createSession picks. */
+type OutingCheck = { shiftId: string; employeeId: string; day: string; selection: DecisionSelection | null; unavailable?: boolean };
+
+/** Already-saved session and shifts for one day, so a retry after a shift refusal doesn't recreate them. */
+type SavedDayProgress = {
+  session: CiSession;
+  shiftTemplate: CiShiftTemplate;
+  clientServiceCodes: Record<string, string>;
+  staffAnchors: Record<string, CiStaffAnchor>;
+  perStaff: boolean;
+  createdEmployeeIds: Set<string>;
+  createdClientIds: Set<string>;
+};
+
+/**
+ * Mirrors createSession's staff anchor (ci-store assertStaffAssigned): the first roster client, in the
+ * order sent, whose service row on that day names the staff member. The row's id and code are the
+ * ones the saved shift links to, so the preview's context key and fingerprint match POST /shifts.
+ */
+export function outingStaffAnchor(roster: CiRosterSuggestion[], day: string, staff: { id?: string; uid?: string; userId?: string }) {
+  const ids = [staff.id, staff.uid, staff.userId].filter(Boolean);
+  for (const s of roster) {
+    const i = s.dayServices?.findIndex((d) => d.date === day) ?? -1;
+    const row = s.dayServices?.[i];
+    if (row?.serviceCode && s.assignedDspLists?.[i]?.some((id) => ids.includes(id))) {
+      return { clientId: s.clientId, serviceCode: row.serviceCode, serviceAuthorizationId: row.serviceAuthorizationId };
+    }
+  }
+  return null;
+}
+
 /**
  * Group outing form inside "Add new Schedule": one outing per day (a single date, or
  * every day from the start to the optional end date), one shift per staff member per day.
@@ -136,6 +174,50 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [failures, setFailures] = useState<{ name: string; error: string }[]>([]);
+  const [failuresPerStaff, setFailuresPerStaff] = useState(true);
+  const [partialSaveKey, setPartialSaveKey] = useState<string | null>(null);
+  const savedProgressRef = useRef(new Map<string, SavedDayProgress>());
+  const pendingCreatedPlaceIdRef = useRef<string | null>(null);
+  // Shift ids chosen before saving (keyed by full assignment tuple): each assignment check is keyed to its shift.
+  const shiftIds = useRef(new Map<string, string>());
+  const shiftIdFor = (
+    day: string,
+    employeeId: string,
+    anchor: { clientId: string; serviceCode: string; serviceAuthorizationId: string | null },
+  ) => {
+    const key = [agencyId, program, anchor.clientId, employeeId, anchor.serviceAuthorizationId || "", anchor.serviceCode, day, startTime, endTime].join("|");
+    if (!shiftIds.current.has(key)) shiftIds.current.set(key, crypto.randomUUID());
+    return shiftIds.current.get(key)!;
+  };
+  const [checkRun, setCheckRun] = useState(0);
+  const [checked, setChecked] = useState<{ key: string; byShift: Record<string, { decision: Decision | null; error: string | null }> }>({ key: "", byShift: {} });
+  // The server's newer decision when it refused a shift on save (e.g. requirements changed since the preview).
+  const [decisionOverrides, setDecisionOverrides] = useState<Record<string, Decision>>({});
+  const [consentDrafts, setConsentDrafts] = useState<AssignmentConsentDrafts>({});
+
+  const clientsKey = [...clients].join(",");
+  const otherStaffKey = [...otherStaff].sort().join(",");
+  const placeInputKey = placeId === NEW_PLACE
+    ? `${NEW_PLACE}:${newPlace.name}:${newPlace.category}:${newPlace.address?.address || ""}`
+    : placeId;
+  const outingKeyFor = (placeKey: string) =>
+    JSON.stringify([agencyId, program, date, endDate, skipWeekends, startTime, endTime, clientsKey, leadId, otherStaffKey, placeKey]);
+  const outingInputsKey = outingKeyFor(placeInputKey);
+  const partialSaveEdited = partialSaveKey !== null && outingInputsKey !== partialSaveKey;
+  const prevOutingInputsRef = useRef({ key: outingInputsKey, placeId });
+  useEffect(() => {
+    const prev = prevOutingInputsRef.current;
+    prevOutingInputsRef.current = { key: outingInputsKey, placeId };
+    if (prev.key === outingInputsKey) return;
+    if (prev.placeId === NEW_PLACE && pendingCreatedPlaceIdRef.current && placeId === pendingCreatedPlaceIdRef.current) {
+      pendingCreatedPlaceIdRef.current = null;
+      return;
+    }
+    pendingCreatedPlaceIdRef.current = null;
+    if (savedProgressRef.current.size > 0) return;
+    setFailures((f) => (f.length ? [] : f));
+    setDecisionOverrides((d) => (Object.keys(d).length ? {} : d));
+  }, [outingInputsKey, placeId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -201,8 +283,88 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
     : !suggestions || !staff.length ? "Loading staff…"
     : !eligibleLeads.length ? "No staff member is assigned to this service for any of these clients. Assign staff in client management."
     : null;
+  // Assignment checks for every staff shift the save creates: each staff member on each day.
+  const checks: OutingCheck[] = !lead || !timesValid || !days.length
+    ? []
+    : days.flatMap((day) => [lead, ...otherOptions.filter((e) => others.includes(e.id!))].map((e) => {
+      const anchor = outingStaffAnchor(selectedSuggestions, day, e);
+      if (!anchor) {
+        return { shiftId: `${day}|${e.id!}|missing`, employeeId: e.id!, day, selection: null, unavailable: true };
+      }
+      const shiftId = shiftIdFor(day, e.id!, anchor);
+      return {
+        shiftId,
+        employeeId: e.id!,
+        day,
+        selection: {
+          agencyId,
+          clientId: anchor.clientId,
+          input: {
+            program: "ddd" as const,
+            kind: "shift" as const,
+            employeeId: e.id!,
+            shiftId,
+            date: day,
+            startTime,
+            endTime,
+            serviceCode: anchor.serviceCode,
+            ...(anchor.serviceAuthorizationId ? { serviceAuthorizationId: anchor.serviceAuthorizationId } : {}),
+          },
+        },
+      };
+    }));
+  const fetchableChecks = checks.filter((c): c is OutingCheck & { selection: DecisionSelection } => c.selection !== null);
+  const checksKey = fetchableChecks.length ? `${checkRun}:${JSON.stringify(fetchableChecks.map((c) => c.selection))}` : "";
+  useEffect(() => {
+    if (!fetchableChecks.length) {
+      setChecked((prev) => (prev.key || Object.keys(prev.byShift).length ? { key: "", byShift: {} } : prev));
+      return;
+    }
+    const controller = new AbortController();
+    const rows: (readonly [string, { decision: Decision | null; error: string | null }])[] = new Array(fetchableChecks.length);
+    let nextIndex = 0;
+    const worker = async () => {
+      while (!controller.signal.aborted) {
+        const index = nextIndex++;
+        if (index >= fetchableChecks.length) return;
+        const c = fetchableChecks[index];
+        rows[index] = await getAssignmentDecision(c.selection, controller.signal).then(
+          (decision) => [c.shiftId, { decision, error: decision.state === "unavailable" ? CHECKS_UNAVAILABLE : null }] as const,
+          () => [c.shiftId, { decision: null, error: CHECKS_UNAVAILABLE }] as const,
+        );
+      }
+    };
+    void Promise.all(Array.from({ length: Math.min(MAX_CHECK_CONCURRENCY, fetchableChecks.length) }, () => worker())).then(() => {
+      if (!controller.signal.aborted) setChecked({ key: checksKey, byShift: Object.fromEntries(rows) });
+    });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checksKey]);
+  const checksLoading = fetchableChecks.length > 0 && checked.key !== checksKey;
+  const checkFor = (c: OutingCheck) => {
+    if (c.unavailable || !c.selection) return { decision: null, error: CHECKS_UNAVAILABLE };
+    const override = decisionOverrides[c.shiftId];
+    if (override) return { decision: override, error: override.state === "unavailable" ? CHECKS_UNAVAILABLE : null };
+    return (!checksLoading && checked.byShift[c.shiftId]) || { decision: null, error: checksLoading ? null : CHECKS_UNAVAILABLE };
+  };
+  const decisions = Object.fromEntries(checks.flatMap((c) => { const d = checkFor(c).decision; return d ? [[d.contextKey, d]] : []; }));
+  const acknowledgments = assignmentAcknowledgments(decisions, consentDrafts);
+  const hasIssue = (c: OutingCheck) => {
+    const { decision, error } = checkFor(c);
+    return !decision || !!error || decision.state !== "ready" || decision.decision !== "CLEARED";
+  };
+  const needsAttention = (c: OutingCheck) => {
+    const { decision, error } = checkFor(c);
+    return !decision || !!error || decision.state !== "ready" || decision.decision === "BLOCKED"
+      || (decision.decision === "WARNING" && !acknowledgments.some((a) => a.contextKey === decision.contextKey));
+  };
+  // Blocks saving until every check passes or its warnings are acknowledged, so no empty outing is saved first.
+  const checksBlocked = checksLoading || checks.some(needsAttention);
+  const allClear = !checks.some(hasIssue);
+  const shownChecks = allClear ? checks.slice(0, 1) : checks.filter(hasIssue);
+  const refreshChecks = () => { setDecisionOverrides({}); setCheckRun((n) => n + 1); };
   // Not while the client list reloads: the assignments aren't known yet.
-  const canSave = !busy && !!suggestions && !!date && rangeValid && days.length > 0 && timesValid && placeValid && !!lead && clients.size > 0 && clients.size <= MAX_ROSTER;
+  const canSave = !busy && !!suggestions && !!date && rangeValid && days.length > 0 && timesValid && placeValid && !!lead && clients.size > 0 && clients.size <= MAX_ROSTER && !checksBlocked;
 
   const toggle = (set: Set<string>, id: string) => {
     const next = new Set(set);
@@ -211,7 +373,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   };
 
   async function save() {
-    if (!canSave) return;
+    if (!canSave || partialSaveEdited) return;
     setBusy(true);
     setFailures([]);
     try {
@@ -221,57 +383,150 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
       if (placeId === NEW_PLACE) {
         const created = await ciApi.createLocation({ name: newPlace.name.trim(), category: newPlace.category, ...(newPlace.address ? { address: newPlace.address } : {}) });
         setPlaces((list) => [...list, created]);
+        pendingCreatedPlaceIdRef.current = created.id;
         setPlaceId(created.id);
         locationId = created.id;
       }
-      // One outing (session + a shift per client) for each day in the range. Each day's
+      // One outing (session + a shift per staff member) for each day in the range. Each day's
       // shifts stay open until the clients are signed in; nothing is completed up front.
       const created: Shift[] = [];
       const failedRows: { name: string; error: string }[] = [];
-      let total = 0;
       let daysSaved = 0;
       const savedDays: { perStaff: boolean }[] = [];
-      for (const day of days) {
+      for (let dayIndex = 0; dayIndex < days.length; dayIndex++) {
+        const day = days[dayIndex];
         try {
-          const { session, shiftTemplate, clientServiceCodes, staffAnchors } = await ciApi.createSession({
-            program,
-            date: day,
-            startTime,
-            endTime,
-            serviceCode: program === "se" ? "H2023-GROUP" : CI_PROGRAMS[program].serviceCodes[0],
-            ...(locationId ? { locationId } : {}),
-            leadEmployeeId: leadId,
-            employeeIds: [leadId, ...others],
-            clientIds: [...clients],
-            notes: notes.trim() || undefined,
-          });
+          let progress = savedProgressRef.current.get(day);
+          if (!progress) {
+            const res = await ciApi.createSession({
+              program,
+              date: day,
+              startTime,
+              endTime,
+              serviceCode: program === "se" ? "H2023-GROUP" : CI_PROGRAMS[program].serviceCodes[0],
+              ...(locationId ? { locationId } : {}),
+              leadEmployeeId: leadId,
+              employeeIds: [leadId, ...others],
+              clientIds: [...clients],
+              notes: notes.trim() || undefined,
+            });
+            progress = {
+              session: res.session,
+              shiftTemplate: res.shiftTemplate,
+              clientServiceCodes: res.clientServiceCodes,
+              staffAnchors: res.staffAnchors,
+              perStaff: res.session.shiftModel === "perStaff",
+              createdEmployeeIds: new Set<string>(),
+              createdClientIds: new Set<string>(),
+            };
+            savedProgressRef.current.set(day, progress);
+          }
+          const { session, shiftTemplate, clientServiceCodes, staffAnchors } = progress;
           // Each client bills under their own SDR row (code and modifiers) for the service.
           const serviceCodes = Object.fromEntries([...clients].map((id) => [id, clientServiceCodes[id] || suggestions?.find((s) => s.clientId === id)?.serviceCode]));
           const label = days.length > 1 ? ` (${formatCivilDate(day)})` : "";
-          const staffFailures = (rows: { ok: boolean; employeeId: string; error?: string }[]) =>
-            rows.filter((r) => !r.ok).map((f) => ({ name: `${staff.find((e) => e.id === f.employeeId)?.fullName || "Staff"}${label}`, error: f.error || "" }));
-          if (session.shiftModel === "perStaff") {
+          const dayShiftIds = Object.fromEntries(checks.filter((c) => c.day === day).map((c) => [c.employeeId, c.shiftId]));
+          let dayHadAssignmentRefusal = false;
+          const recordAssignmentRefusals = (rows: { ok: boolean; employeeId: string; assignmentDecisions?: Record<string, Decision>; assignmentErrorCode?: string; assignmentUnavailable?: boolean }[]) => {
+            // Show the server's current check (or unavailable state) in place of the preview.
+            const overrides: [string, Decision][] = [];
+            const resetContextKeys: string[] = [];
+            for (const r of rows) {
+              if (r.ok) continue;
+              if (!r.assignmentDecisions && !r.assignmentErrorCode && !r.assignmentUnavailable) continue;
+              dayHadAssignmentRefusal = true;
+              const shiftId = dayShiftIds[r.employeeId];
+              if (!shiftId) continue;
+              const serverDecision = r.assignmentDecisions && Object.values(r.assignmentDecisions)[0];
+              if (serverDecision) {
+                overrides.push([shiftId, serverDecision]);
+                resetContextKeys.push(serverDecision.contextKey);
+              } else {
+                overrides.push([shiftId, {
+                  state: "unavailable",
+                  policyRevision: null,
+                  evaluatedAt: new Date().toISOString(),
+                  contextKey: shiftId,
+                  findings: [],
+                  hasRestrictedFindings: false,
+                  canAcknowledge: false,
+                }]);
+              }
+            }
+            if (overrides.length) setDecisionOverrides((prev) => ({ ...prev, ...Object.fromEntries(overrides) }));
+            if (resetContextKeys.length) {
+              setConsentDrafts((prev) => {
+                let changed = false;
+                const next = { ...prev };
+                for (const key of resetContextKeys) {
+                  if (next[key]?.consent) {
+                    next[key] = { ...next[key], consent: false };
+                    changed = true;
+                  }
+                }
+                return changed ? next : prev;
+              });
+            }
+          };
+          const staffFailures = (rows: { ok: boolean; employeeId: string; error?: string; assignmentDecisions?: Record<string, Decision>; assignmentErrorCode?: string; assignmentUnavailable?: boolean }[]) => {
+            recordAssignmentRefusals(rows);
+            return rows.filter((r) => !r.ok).map((f) => {
+              const member = staff.find((e) => e.id === f.employeeId);
+              return { name: `${member?.fullName || member?.email || "Staff"}${label}`, error: f.error || "" };
+            });
+          };
+          if (progress.perStaff) {
             // One shift per staff member covering the whole roster; each shift anchors on a client they're assigned to.
             const anchor = shiftTemplate.clientId || [...clients].find((id) => serviceCodes[id]) || [...clients][0];
-            const shared = { agencyId, sessionId: session.id, template: shiftTemplate, clientId: anchor, serviceCode: serviceCodes[anchor], staffAnchors };
-            const lead = await createSupportShifts({ ...shared, employeeIds: [leadId], ciRole: "lead" });
-            const support = await createSupportShifts({ ...shared, employeeIds: others });
+            const shared = { agencyId, sessionId: session.id, template: shiftTemplate, clientId: anchor, serviceCode: serviceCodes[anchor], staffAnchors, shiftIds: dayShiftIds, assignmentAcknowledgments: acknowledgments };
+            const pendingLead = progress.createdEmployeeIds.has(leadId) ? [] : [leadId];
+            const pendingOthers = others.filter((id) => !progress.createdEmployeeIds.has(id));
+            const leadRows = pendingLead.length ? await createSupportShifts({ ...shared, employeeIds: pendingLead, ciRole: "lead" }) : [];
+            const supportRows = pendingOthers.length ? await createSupportShifts({ ...shared, employeeIds: pendingOthers }) : [];
+            const allRows = [...leadRows, ...supportRows];
+            for (const r of allRows) {
+              if (r.ok) progress.createdEmployeeIds.add(r.employeeId);
+            }
             daysSaved += 1;
-            total += lead.length + support.length;
-            created.push(...[...lead, ...support].flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
-            failedRows.push(...staffFailures([...lead, ...support]));
+            created.push(...allRows.flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
+            failedRows.push(...staffFailures(allRows));
           } else {
-            const results = await createOutingShifts({ agencyId, sessionId: session.id, employeeId: leadId, template: shiftTemplate, clientIds: [...clients], serviceCodes });
+            const pendingClients = [...clients].filter((id) => !progress.createdClientIds.has(id));
+            const pendingOthers = others.filter((id) => !progress.createdEmployeeIds.has(id));
+            const results = pendingClients.length
+              ? await createOutingShifts({ agencyId, sessionId: session.id, employeeId: leadId, template: shiftTemplate, clientIds: pendingClients, serviceCodes, assignmentAcknowledgments: acknowledgments })
+              : [];
             // Each other staff member gets their own shift, so the outing is on their dashboard.
             const firstClient = [...clients][0];
-            const support = await createSupportShifts({ agencyId, sessionId: session.id, employeeIds: others, template: shiftTemplate, clientId: firstClient, serviceCode: serviceCodes[firstClient] });
+            const support = pendingOthers.length
+              ? await createSupportShifts({ agencyId, sessionId: session.id, employeeIds: pendingOthers, template: shiftTemplate, clientId: firstClient, serviceCode: serviceCodes[firstClient], shiftIds: dayShiftIds, assignmentAcknowledgments: acknowledgments })
+              : [];
+            for (const r of results) {
+              if (r.ok) progress.createdClientIds.add(r.clientId);
+            }
+            for (const r of support) {
+              if (r.ok) progress.createdEmployeeIds.add(r.employeeId);
+            }
+            recordAssignmentRefusals(results.map((r) => ({ ...r, employeeId: leadId })));
             daysSaved += 1;
-            total += results.length + support.length;
             created.push(...[...results, ...support].flatMap((r) => (r.ok && r.shift ? [r.shift] : [])));
             failedRows.push(...results.filter((r) => !r.ok).map((f) => ({ name: `${nameOf(f.clientId)}${label}`, error: f.error || "" })));
             failedRows.push(...staffFailures(support));
           }
-          savedDays.push({ perStaff: session.shiftModel === "perStaff" });
+          savedDays.push({ perStaff: progress.perStaff });
+          // Stop scheduling further days when a shift is refused for an assignment-policy reason.
+          if (dayHadAssignmentRefusal) {
+            const remainingDays = days.slice(dayIndex + 1).filter((d) => !savedProgressRef.current.has(d));
+            if (remainingDays.length > 0) {
+              failedRows.push({
+                name: remainingDays.length === 1
+                  ? `Remaining day (${formatCivilDate(remainingDays[0])})`
+                  : `Remaining days (${formatCivilDate(remainingDays[0])} to ${formatCivilDate(remainingDays[remainingDays.length - 1])})`,
+                error: "Not scheduled yet; resolve the refusal above and try scheduling again.",
+              });
+            }
+            break;
+          }
         } catch (error) {
           failedRows.push({ name: `Outing on ${formatCivilDate(day)}`, error: apiErrorMessage(error, "Not saved.") });
         }
@@ -283,15 +538,30 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
         ? [...clients]
         : ([...new Set(created.map((shift) => shift.clientId).filter(Boolean))] as string[]);
       void ensureProgramGoalsDocuments(agencyId, program, scheduledIds.map((id) => ({ id, name: suggestions?.find((s) => s.clientId === id)?.clientName || "" }))).catch(() => undefined);
-      if (!daysSaved) throw new Error(failedRows[0]?.error || "Please try again.");
+      if (!daysSaved) {
+        if (savedProgressRef.current.size > 0) {
+          setPartialSaveKey(outingKeyFor(locationId));
+          setFailures(failedRows);
+        }
+        throw new Error(failedRows[0]?.error || "Please try again.");
+      }
       const when = days.length > 1 ? ` over ${daysSaved} day${daysSaved === 1 ? "" : "s"}` : "";
+      const totalCreated = [...savedProgressRef.current.values()].reduce(
+        (sum, p) => sum + (p.perStaff ? p.createdEmployeeIds.size : p.createdClientIds.size + p.createdEmployeeIds.size),
+        0,
+      );
+      const totalExpected = days.length * ((savedDays[0]?.perStaff ?? true) ? 1 + others.length : clients.size + others.length);
       if (failedRows.length) {
+        if (savedProgressRef.current.size > 0) setPartialSaveKey(outingKeyFor(locationId));
         setFailures(failedRows);
-        toast({ title: `Outing saved${when}: ${created.length} of ${total + (days.length - daysSaved) * ((savedDays[0]?.perStaff ?? true) ? 1 + others.length : clients.size + others.length)} shifts created`, description: "The items below weren't created.", variant: "destructive" });
+        setFailuresPerStaff(savedDays.length ? savedDays.every((d) => d.perStaff) : true);
+        toast({ title: `Outing saved${when}: ${totalCreated} of ${totalExpected} shifts created`, description: "The items below weren't created.", variant: "destructive" });
         onCreated(created, false);
         return;
       }
-      toast({ title: "Outing scheduled", description: `${created.length} shift${created.length === 1 ? "" : "s"} created${when}.` });
+      savedProgressRef.current.clear();
+      setPartialSaveKey(null);
+      toast({ title: "Outing scheduled", description: `${totalCreated} shift${totalCreated === 1 ? "" : "s"} created${when}.` });
       onCreated(created, true);
     } catch (error) {
       toast({ title: "Outing not saved", description: apiErrorMessage(error, "Please try again."), variant: "destructive" });
@@ -305,6 +575,7 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
   const leadName = staff.find((e) => e.id === leadId)?.fullName;
   // New outings are per-staff: one shift per staff member (the lead counts before one is picked).
   const shiftsPerDay = 1 + others.length;
+  const shiftCount = shiftsPerDay * Math.max(days.length, 1);
   const clientsCovered = clients.size === 1 ? "the client" : `all ${clients.size} clients`;
   const shiftHours = timesValid ? formatDuration(scheduledMinutes({ startTime, endTime }) ?? 0) : null;
   const pickable = visible.filter((s) => !clients.has(s.clientId));
@@ -521,23 +792,48 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
           {!rangeValid && <p className={`-mt-2 ${DRAWER_ERROR}`}>{endDate < date ? "The end date must be on or after the start date." : `An outing can run for up to ${MAX_OUTING_DAYS} days.`}</p>}
           {rangeValid && endDate > date && !days.length && <p className={`-mt-2 ${DRAWER_ERROR}`}>Those dates are all weekend days.</p>}
           {!timesValid && <p className={`-mt-2 ${DRAWER_ERROR}`}>Clock out must be after clock in.</p>}
-          {clients.size > 0 && timesValid && date && (
+          {clients.size > 0 && timesValid && days.length > 0 && (
             <DrawerNote>
               {days.length > 1 ? <>
                 <strong className="font-semibold">{days.length} outings, {shiftsPerDay * days.length} shifts</strong>: one outing a day from{" "}
                 {formatCivilDate(days[0])} to {formatCivilDate(days[days.length - 1])}{skipWeekends ? " (weekdays)" : ""}, {startTime} to {endTime} ({shiftHours} each). One shift per staff member per day, covering {clientsCovered}{leadName ? `, led by ${leadName}` : ""}. Each day stays open until the clients are signed in.
               </> : <>
                 <strong className="font-semibold">{shiftsPerDay} shift{shiftsPerDay === 1 ? "" : "s"} will be created as one outing</strong> on{" "}
-                {formatCivilDate(date)}, {startTime} to {endTime} ({shiftHours} each). One shift per staff member, covering {clientsCovered}{leadName ? `, led by ${leadName}` : ""}.
+                {formatCivilDate(days[0])}, {startTime} to {endTime} ({shiftHours} each). One shift per staff member, covering {clientsCovered}{leadName ? `, led by ${leadName}` : ""}.
               </>}
             </DrawerNote>
           )}
 
+          {checks.length > 0 && (checksLoading
+            ? <AssignmentDecision decision={null} loading refresh={refreshChecks} onChange={() => undefined} />
+            : shownChecks.map((c) => {
+              const { decision, error } = checkFor(c);
+              const member = staff.find((e) => e.id === c.employeeId);
+              return (
+                <AssignmentDecision
+                  key={c.shiftId}
+                  decision={decision}
+                  error={error}
+                  refresh={refreshChecks}
+                  employeeName={allClear ? `${staffCount} staff` : (member?.fullName || member?.email)}
+                  date={allClear && days.length > 1 ? `${formatCivilDate(days[0])} to ${formatCivilDate(days[days.length - 1])}` : formatCivilDate(c.day)}
+                  draft={decision ? consentDrafts[decision.contextKey] : undefined}
+                  onChange={(draft) => decision && setConsentDrafts((prev) => ({ ...prev, [decision.contextKey]: draft }))}
+                />
+              );
+            }))}
+
           {failures.length > 0 && (
             <div role="alert" className="rounded-[10px] bg-[#fde8e6] px-3.5 py-3 text-[13px] text-[#b42318]">
               <p className="font-semibold">The outing was saved, but these shifts weren't created:</p>
-              <ul className="mt-1 list-disc pl-5">{failures.map((f) => <li key={f.name}>{f.name}: {f.error}</li>)}</ul>
-              <p className="mt-1">Use Add attendee on the Community inclusion page once the issue is fixed.</p>
+              <ul className="mt-1 list-disc pl-5">{failures.map((f, i) => <li key={`${f.name}:${i}`}>{f.name}: {f.error}</li>)}</ul>
+              <p className="mt-1">
+                {partialSaveEdited
+                  ? "An outing was already saved on the server for the previous details. Revert your changes to retry creating the missing shifts on that outing, or close this form and manage the outing on the Community inclusion page."
+                  : failuresPerStaff
+                    ? "Resolve or acknowledge the requirements above, then try scheduling again, or manage the outing on the Community inclusion page."
+                    : "Use Add attendee on the Community inclusion page once the issue is fixed."}
+              </p>
             </div>
           )}
         </DrawerSection>
@@ -547,8 +843,8 @@ export function CiOutingForm({ agencyId, kindSwitch, onCancel, onCreated }: {
         <button type="button" onClick={onCancel} disabled={busy} className={DRAWER_SECONDARY}>
           {failures.length ? "Close" : "Cancel"}
         </button>
-        <button type="button" onClick={save} disabled={!canSave || failures.length > 0} className={DRAWER_PRIMARY}>
-          {busy ? <><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Scheduling…</> : `Schedule outing${clients.size ? ` (${clients.size * Math.max(days.length, 1)} shift${clients.size * Math.max(days.length, 1) === 1 ? "" : "s"})` : ""}`}
+        <button type="button" onClick={save} disabled={!canSave || partialSaveEdited} className={DRAWER_PRIMARY}>
+          {busy ? <><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Scheduling…</> : `Schedule outing${clients.size ? ` (${shiftCount} shift${shiftCount === 1 ? "" : "s"})` : ""}`}
         </button>
       </div>
     </>

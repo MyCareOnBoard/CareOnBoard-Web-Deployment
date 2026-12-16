@@ -20,7 +20,7 @@ vi.mock("@/pages/agency/notes/api", () => ({
 
 vi.mock("@/pages/agency/notes/components/activitiesLogTemplate", () => {
   templateLoads.activities();
-  return { default: () => <div>Activities template</div> };
+  return { default: ({ ciProgram }: { ciProgram?: string }) => <div>Activities template{ciProgram ? `: ${ciProgram}` : ""}</div> };
 });
 
 vi.mock("@/pages/agency/notes/components/commnityBased", () => {
@@ -109,3 +109,8 @@ it('scopes reconciliation evidence and hides retained data while reauthorizing',
   expect(screen.queryByText('Respite template: read only')).not.toBeInTheDocument();
 });
 it('labels a group outing note in the detail view',()=>{detailsHook.mockReturnValue({data:{...submittedNote,ciSessionId:'o1'},isLoading:false});render(<SubmittedNoteModal isOpen submissionId="submission-1" readOnly onClose={vi.fn()}/>);expect(screen.getByText('Group outing')).toBeInTheDocument();});
+it("passes ciProgram='prevoc' for prevocational training notes", async () => {
+  detailsHook.mockReturnValue({ data: { ...submittedNote, activityType: "prevocational-training" }, isLoading: false });
+  render(<SubmittedNoteModal isOpen submissionId="submission-1" readOnly={false} onClose={vi.fn()} />);
+  expect(await screen.findByText("Activities template: prevoc")).toBeInTheDocument();
+});

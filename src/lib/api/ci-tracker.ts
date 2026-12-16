@@ -7,6 +7,7 @@
 import axiosClient from "../axios";
 import { createShift, ShiftStatus, ShiftType, SubmissionStatus, type Shift } from "./shifts";
 import { listEmployees, type Employee } from "./employees";
+import { assignmentDecisionError, type AssignmentAcknowledgment, type AssignmentDecision } from "./assignment-decision";
 import { createGoalDocument, getDocumentsByClient, DocumentType, SubmissionStatus as GoalStatus, type GoalDocument } from "./goals-and-documents";
 
 const BASE = "/communityInclusions";
@@ -44,6 +45,8 @@ export const CI_PROGRAMS: Record<CiProgram, CiProgramDef> = {
 export const CI_PROGRAM_KEYS = Object.keys(CI_PROGRAMS) as CiProgram[];
 /** Note types with a weekly goals log (the weekly grid and weekly due dates). */
 export const CI_NOTE_TYPES = Object.values(CI_PROGRAMS).filter((p) => p.weeklyLog).map((p) => p.notesType);
+/** Goals document types that need office approval before log rows can link to them. */
+export const CI_GOAL_TYPES: ReadonlySet<string> = new Set(Object.values(CI_PROGRAMS).flatMap((p) => (p.goalsType ? [p.goalsType] : [])));
 type OutingShiftLike = { ciSessionId?: string | null; notesType?: string | null; clientIds?: string[]; ciProgram?: string };
 /**
  * The program of an outing shift without a request: null for a plain shift, undefined when
@@ -332,6 +335,8 @@ export interface CiRosterSuggestion {
   serviceName?: string | null;
   /** DSPs the client's authorization allows, one list per restricted day; empty or absent means any. */
   assignedDspLists?: string[][];
+  /** Each requested day's service row (the one the outing shifts link to); nulls when none covers the day. */
+  dayServices?: { date: string; serviceCode: string | null; serviceAuthorizationId: string | null }[];
   /** null for programs without a goals document. */
   goalsApproved: boolean | null;
   regularAtLocation?: boolean;
@@ -544,6 +549,54 @@ export interface OutingShiftResult {
   ok: boolean;
   shift?: Shift;
   error?: string;
+  /** The server's current assignment check when it refused the shift (e.g. requirements changed). */
+  assignmentDecisions?: Record<string, AssignmentDecision>;
+  /** Server ASSIGNMENT_* error code when POST /shifts refused the shift for an assignment-policy reason. */
+  assignmentErrorCode?: string;
+  /** True when POST /shifts refused for an assignment-policy reason without returning a decision payload. */
+  assignmentUnavailable?: boolean;
+}
+
+export interface SupportShiftResult {
+  employeeId: string;
+  ok: boolean;
+  shift?: Shift;
+  error?: string;
+  assignmentDecisions?: Record<string, AssignmentDecision>;
+  assignmentErrorCode?: string;
+  assignmentUnavailable?: boolean;
+}
+
+/**
+ * The acknowledgments for one shift: those keyed to its own id and client. POST /shifts refuses
+ * a key it didn't evaluate, so a key for another shift (or a stale anchor) is never sent.
+ */
+export function acknowledgmentsForShift(acks: AssignmentAcknowledgment[] | undefined, shiftId: string | undefined, clientId: string): AssignmentAcknowledgment[] {
+  if (!shiftId || !acks?.length) return [];
+  return acks.filter((ack) => {
+    try {
+      const key = JSON.parse(ack.contextKey) as unknown[];
+      return key[1] === clientId && key[5] === shiftId;
+    } catch {
+      return false;
+    }
+  });
+}
+
+async function createOutingShift(body: Parameters<typeof createShift>[0], acks: AssignmentAcknowledgment[] | undefined) {
+  try {
+    const response = await createShift({ ...body, assignmentAcknowledgments: acknowledgmentsForShift(acks, body.id, body.clientId || "") }, { agencyId: body.agencyId });
+    return { ok: true, shift: response?.shift } as const;
+  } catch (error) {
+    const conflict = assignmentDecisionError(error);
+    const decisions = conflict?.assignmentDecisions && Object.keys(conflict.assignmentDecisions).length ? conflict.assignmentDecisions : undefined;
+    return {
+      ok: false,
+      error: apiErrorMessage(error, "The shift could not be created."),
+      ...(decisions ? { assignmentDecisions: decisions } : {}),
+      ...(conflict ? { assignmentErrorCode: conflict.code, ...(decisions ? {} : { assignmentUnavailable: true }) } : {}),
+    } as const;
+  }
 }
 
 /**
@@ -559,30 +612,30 @@ export async function createOutingShifts(args: {
   clientIds: string[];
   /** Each client's own SDR code; the template's code is the fallback. */
   serviceCodes?: Record<string, string | null | undefined>;
+  /** Pre-chosen shift ids by client, so previewed assignment checks match the saved shifts. */
+  shiftIds?: Record<string, string>;
+  assignmentAcknowledgments?: AssignmentAcknowledgment[];
 }): Promise<OutingShiftResult[]> {
   const results: OutingShiftResult[] = [];
   for (const clientId of args.clientIds) {
-    try {
-      const response = await createShift({
-        agencyId: args.agencyId,
-        employeeId: args.employeeId,
-        clientId,
-        ciSessionId: args.sessionId,
-        date: args.template.date,
-        startTime: args.template.startTime,
-        endTime: args.template.endTime,
-        location: args.template.location || "Community",
-        serviceCode: args.serviceCodes?.[clientId] || args.template.serviceCode,
-        notesType: args.template.notesType ?? undefined,
-        ...(args.template.goalsType ? { goalsType: args.template.goalsType } : {}),
-        status: ShiftStatus.PENDING,
-        type: ShiftType.AUTOMATIC,
-        submissionStatus: SubmissionStatus.DRAFT,
-      }, { agencyId: args.agencyId });
-      results.push({ clientId, ok: true, shift: response?.shift });
-    } catch (error) {
-      results.push({ clientId, ok: false, error: apiErrorMessage(error, "The shift could not be created.") });
-    }
+    const id = args.shiftIds?.[clientId];
+    results.push({ clientId, ...(await createOutingShift({
+      ...(id ? { id } : {}),
+      agencyId: args.agencyId,
+      employeeId: args.employeeId,
+      clientId,
+      ciSessionId: args.sessionId,
+      date: args.template.date,
+      startTime: args.template.startTime,
+      endTime: args.template.endTime,
+      location: args.template.location || "Community",
+      serviceCode: args.serviceCodes?.[clientId] || args.template.serviceCode,
+      notesType: args.template.notesType ?? undefined,
+      ...(args.template.goalsType ? { goalsType: args.template.goalsType } : {}),
+      status: ShiftStatus.PENDING,
+      type: ShiftType.AUTOMATIC,
+      submissionStatus: SubmissionStatus.DRAFT,
+    }, args.assignmentAcknowledgments)) });
   }
   return results;
 }
@@ -603,31 +656,31 @@ export async function createSupportShifts(args: {
   /** Per-staff outings: each staff member's own assigned anchor client/service row. */
   staffAnchors?: Record<string, CiStaffAnchor>;
   ciRole?: "support" | "lead";
-}): Promise<{ employeeId: string; ok: boolean; shift?: Shift; error?: string }[]> {
+  /** Pre-chosen shift ids by staff member, so previewed assignment checks match the saved shifts. */
+  shiftIds?: Record<string, string>;
+  assignmentAcknowledgments?: AssignmentAcknowledgment[];
+}): Promise<SupportShiftResult[]> {
   const results = [];
   for (const employeeId of args.employeeIds) {
     const anchor = args.staffAnchors?.[employeeId];
-    try {
-      const response = await createShift({
-        agencyId: args.agencyId,
-        employeeId,
-        clientId: anchor?.clientId || args.clientId,
-        ciSessionId: args.sessionId,
-        ciRole: args.ciRole || "support",
-        date: args.template.date,
-        startTime: args.template.startTime,
-        endTime: args.template.endTime,
-        location: args.template.location || "Community",
-        serviceCode: anchor?.serviceCode || args.serviceCode || args.template.serviceCode,
-        ...(anchor?.serviceAuthorizationId ? { serviceAuthorizationId: anchor.serviceAuthorizationId } : {}),
-        status: ShiftStatus.PENDING,
-        type: ShiftType.AUTOMATIC,
-        submissionStatus: SubmissionStatus.DRAFT,
-      }, { agencyId: args.agencyId });
-      results.push({ employeeId, ok: true, shift: response?.shift });
-    } catch (error) {
-      results.push({ employeeId, ok: false, error: apiErrorMessage(error, "The shift could not be created.") });
-    }
+    const id = args.shiftIds?.[employeeId];
+    results.push({ employeeId, ...(await createOutingShift({
+      ...(id ? { id } : {}),
+      agencyId: args.agencyId,
+      employeeId,
+      clientId: anchor?.clientId || args.clientId,
+      ciSessionId: args.sessionId,
+      ciRole: args.ciRole || "support",
+      date: args.template.date,
+      startTime: args.template.startTime,
+      endTime: args.template.endTime,
+      location: args.template.location || "Community",
+      serviceCode: anchor?.serviceCode || args.serviceCode || args.template.serviceCode,
+      ...(anchor?.serviceAuthorizationId ? { serviceAuthorizationId: anchor.serviceAuthorizationId } : {}),
+      status: ShiftStatus.PENDING,
+      type: ShiftType.AUTOMATIC,
+      submissionStatus: SubmissionStatus.DRAFT,
+    }, args.assignmentAcknowledgments)) });
   }
   return results;
 }

@@ -49,7 +49,7 @@ export default function SubmittedNoteModal({ isOpen, submissionId, readOnly, sco
       case "day-habilitation":
         return <ActivitiesLogTemplate {...commonProps} title="Day Habilitation Services – Activities Log (:serviceCode)" ciProgram="day" />;
       case "prevocational-training":
-        return <ActivitiesLogTemplate {...commonProps} title="Prevocational Training Services – Activities Log (:serviceCode)" />;
+        return <ActivitiesLogTemplate {...commonProps} title="Prevocational Training Services – Activities Log (:serviceCode)" ciProgram="prevoc" />;
       case "supported-employment-pre":
         return <ActivitiesLogTemplate {...commonProps} title="Supported Employment Services – Pre-Employment – Activities Log (:serviceCode)" />;
       case "supported-employment-intervention":

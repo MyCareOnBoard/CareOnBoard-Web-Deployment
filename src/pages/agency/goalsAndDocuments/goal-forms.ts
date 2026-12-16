@@ -1,6 +1,6 @@
 import { addDays, differenceInCalendarDays, format, isValid, parseISO, subDays } from "date-fns";
 import { Routes } from "@/routes/constants";
-import { CI_PROGRAMS } from "@/lib/api/ci-tracker";
+import { CI_GOAL_TYPES, CI_PROGRAMS } from "@/lib/api/ci-tracker";
 import { DocumentType, SubmissionStatus, type GoalDocument } from "@/lib/api/goals-and-documents";
 import type { CareerPlanSummary } from "@/lib/api/career-planning";
 import type { Client, ClientService } from "@/lib/api/clients";
@@ -50,7 +50,7 @@ const either = (...tests: ((s: ClientService) => boolean)[]) => (s: ClientServic
 
 const isCi = either(codeIn(CI_PROGRAMS.ci.serviceCodes), nameHas("community inclusion"));
 const isDay = (s: ClientService) => !isCi(s) && either(codeIn(CI_PROGRAMS.day.serviceCodes), nameHas("day habilitation", "day hab"))(s);
-const isPrevoc = nameHas("prevocational", "pre-vocational", "prevoc");
+const isPrevoc = either(codeIn(CI_PROGRAMS.prevoc.serviceCodes), nameHas("prevocational", "pre-vocational", "prevoc"));
 const isCareer = nameHas("career planning");
 const isNaturalSupports = nameHas("natural support");
 
@@ -127,7 +127,7 @@ export function ispOutcomesForForm(client: Pick<Client, "outcomes" | "services">
 }
 
 const submittedAt = (d: GoalDocument) => parseDay(d.submittedAt) ?? parseDay(d.updatedAt);
-const isCiGoals = (form: GoalFormDef) => form.documentType === DocumentType.COMMUNITY_INCLUSION_INDIVIDUALIZED_GOALS || form.documentType === DocumentType.DAY_HABILITATION_INDIVIDUALIZED_GOALS;
+const isCiGoals = (form: GoalFormDef) => !!form.documentType && CI_GOAL_TYPES.has(form.documentType);
 
 function withQuery(route: string, params: Record<string, string | undefined>) {
     const query = new URLSearchParams();

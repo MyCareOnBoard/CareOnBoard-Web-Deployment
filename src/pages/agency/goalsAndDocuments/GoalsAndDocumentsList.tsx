@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/utils/auth";
 import { useGetAllGoalDocumentsQuery } from "./api";
 import { GoalDocument, SubmissionStatus, DocumentType } from "@/lib/api/goals-and-documents";
+import { CI_GOAL_TYPES } from "@/lib/api/ci-tracker";
 import { Button } from "@/components/ui/button";
 import {
     Select,
@@ -15,8 +16,6 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 
-/** Goals documents that community inclusion / day program logs link to once approved. */
-const CI_GOAL_TYPES = new Set<string>([DocumentType.COMMUNITY_INCLUSION_INDIVIDUALIZED_GOALS, DocumentType.DAY_HABILITATION_INDIVIDUALIZED_GOALS]);
 
 const documentTypeLabels: Record<string, string> = {
     natural_supports_training: "Natural Supports Training",

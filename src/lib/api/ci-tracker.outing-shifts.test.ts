@@ -49,6 +49,51 @@ describe("outing shift creation", () => {
     expect(createShift.mock.calls[1][0]).toMatchObject({ employeeId: "e2", clientId: "c2", serviceCode: "H2015", serviceAuthorizationId: "svc-c2" });
   });
 
+  it("forwards each shift's own assignment acknowledgments and pre-chosen id to createShift", async () => {
+    const key = (clientId: string, employeeId: string, shiftId: string) => JSON.stringify(["a1", clientId, employeeId, "ddd", "shift", shiftId, "H2015", "2026-12-14", "2026-12-14", "10:00", "14:00"]);
+    const acks = [
+      { contextKey: key("c1", "e1", "id-e1"), fingerprint: "f".repeat(64), reason: "Reviewed" },
+      { contextKey: key("c2", "e2", "id-e2"), fingerprint: "a".repeat(64), reason: "Reviewed too" },
+    ];
+    await createSupportShifts({ agencyId: "a1", sessionId: "o1", employeeIds: ["e1", "e2"], template, clientId: "c1", shiftIds: { e1: "id-e1", e2: "id-e2" }, assignmentAcknowledgments: acks,
+      staffAnchors: { e1: { clientId: "c1" }, e2: { clientId: "c2" } } });
+    expect(createShift.mock.calls[0][0]).toMatchObject({ id: "id-e1", assignmentAcknowledgments: [acks[0]] });
+    expect(createShift.mock.calls[1][0]).toMatchObject({ id: "id-e2", assignmentAcknowledgments: [acks[1]] });
+    createShift.mockClear();
+    // An acknowledgment whose anchor client no longer matches is not sent (POST /shifts refuses unknown keys).
+    await createSupportShifts({ agencyId: "a1", sessionId: "o1", employeeIds: ["e1"], template, clientId: "c9", shiftIds: { e1: "id-e1" }, assignmentAcknowledgments: acks });
+    expect(createShift.mock.calls[0][0].assignmentAcknowledgments).toEqual([]);
+    createShift.mockClear();
+    await createOutingShifts({ agencyId: "a1", sessionId: "o1", employeeId: "e1", template, clientIds: ["c1"], shiftIds: { c1: "id-e1" }, assignmentAcknowledgments: acks });
+    expect(createShift.mock.calls[0][0]).toMatchObject({ id: "id-e1", clientId: "c1", assignmentAcknowledgments: [acks[0]] });
+  });
+
+  it("returns the server's assignment decision when POST /shifts refuses the shift", async () => {
+    const decision = { state: "ready", decision: "WARNING", policyRevision: 2, evaluatedAt: "2026-12-14T10:00:00.000Z", contextKey: "k", fingerprint: "b".repeat(64),
+      findings: [{ ruleId: "r", ruleVersion: 1, severity: "warning", code: "c", message: "Changed" }], hasRestrictedFindings: false, canAcknowledge: true };
+    createShift.mockRejectedValueOnce({ response: { status: 409, data: { code: "ASSIGNMENT_DECISION_CHANGED", assignmentDecisions: { k: decision } } } });
+    const [row] = await createSupportShifts({ agencyId: "a1", sessionId: "o1", employeeIds: ["e1"], template, clientId: "c1", ciRole: "lead" });
+    expect(row).toMatchObject({ ok: false, assignmentDecisions: { k: decision }, assignmentErrorCode: "ASSIGNMENT_DECISION_CHANGED" });
+    expect(row.assignmentUnavailable).toBeUndefined();
+  });
+
+  it("flags assignmentUnavailable when POST /shifts returns an assignment error without assignmentDecisions", async () => {
+    createShift.mockRejectedValueOnce({ response: { status: 503, data: { code: "ASSIGNMENT_REQUIREMENTS_UNAVAILABLE", error: "Checks unavailable" } } });
+    const [supportRow] = await createSupportShifts({ agencyId: "a1", sessionId: "o1", employeeIds: ["e1"], template, clientId: "c1", ciRole: "lead" });
+    expect(supportRow).toMatchObject({ ok: false, error: "Checks unavailable", assignmentErrorCode: "ASSIGNMENT_REQUIREMENTS_UNAVAILABLE", assignmentUnavailable: true });
+    expect(supportRow.assignmentDecisions).toBeUndefined();
+
+    createShift.mockRejectedValueOnce({ response: { status: 503, data: { code: "ASSIGNMENT_REQUIREMENTS_UNAVAILABLE", error: "Empty envelope", assignmentDecisions: {} } } });
+    const [legacyRow] = await createOutingShifts({ agencyId: "a1", sessionId: "o1", employeeId: "e1", template, clientIds: ["c1"] });
+    expect(legacyRow).toMatchObject({ ok: false, error: "Empty envelope", assignmentErrorCode: "ASSIGNMENT_REQUIREMENTS_UNAVAILABLE", assignmentUnavailable: true });
+    expect(legacyRow.assignmentDecisions).toBeUndefined();
+
+    createShift.mockRejectedValueOnce(new Error("Generic error"));
+    const [plainRow] = await createSupportShifts({ agencyId: "a1", sessionId: "o1", employeeIds: ["e1"], template, clientId: "c1" });
+    expect(plainRow.assignmentErrorCode).toBeUndefined();
+    expect(plainRow.assignmentUnavailable).toBeUndefined();
+  });
+
   it("legacy: still one shift per client for the lead", async () => {
     await createOutingShifts({ agencyId: "a1", sessionId: "o1", employeeId: "e1", template, clientIds: ["c1", "c2"] });
     expect(createShift.mock.calls.map((c) => [c[0].clientId, c[0].ciRole])).toEqual([["c1", undefined], ["c2", undefined]]);

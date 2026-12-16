@@ -63,6 +63,23 @@ describe("goal form cards", () => {
         expect(approved).toMatchObject({ state: "completed", detail: "Completed 10 Nov 2026" });
     });
 
+    it("shows submitted prevocational goals as needing approval until approved", () => {
+        const prevoc = { ispPeriod: client.ispPeriod, services: [{ id: "p", name: "Prevocational Training", code: "H2025" }] } as unknown as Client;
+        const submitted = doc({ id: "p1", documentType: DocumentType.PREVOCATIONAL_TRAINING_INDIVIDUALIZED_GOALS, status: SubmissionStatus.SUBMITTED, submittedAt: "2026-11-10T00:00:00Z" });
+        expect(cardFor(buildGoalFormCards({ client: prevoc, clientId: "c1", documents: [submitted], now }), "prevoc_goals")).toMatchObject({ state: "review" });
+        const approved = { ...submitted, approval: { status: "approved" as const, version: 1 } };
+        expect(cardFor(buildGoalFormCards({ client: prevoc, clientId: "c1", documents: [approved], now }), "prevoc_goals")).toMatchObject({ state: "completed" });
+    });
+
+    it("matches prevocational services by code alone and tracks goal approval state", () => {
+        const prevocByCode = { ispPeriod: client.ispPeriod, services: [{ id: "p", code: "H2025" }] } as unknown as Client;
+        expect(buildGoalFormCards({ client: prevocByCode, clientId: "c1", documents: [], now }).map((c) => c.form.key)).toEqual(["prevoc_goals", "prevoc_annual"]);
+        const submitted = doc({ id: "p2", documentType: DocumentType.PREVOCATIONAL_TRAINING_INDIVIDUALIZED_GOALS, status: SubmissionStatus.SUBMITTED, submittedAt: "2026-11-10T00:00:00Z" });
+        expect(cardFor(buildGoalFormCards({ client: prevocByCode, clientId: "c1", documents: [submitted], now }), "prevoc_goals")).toMatchObject({ state: "review" });
+        const approved = { ...submitted, approval: { status: "approved" as const, version: 1 } };
+        expect(cardFor(buildGoalFormCards({ client: prevocByCode, clientId: "c1", documents: [approved], now }), "prevoc_goals")).toMatchObject({ state: "completed" });
+    });
+
     it("treats goals submitted before this plan year as last year's", () => {
         const old = doc({ status: SubmissionStatus.SUBMITTED, submittedAt: "2025-11-10T00:00:00Z", approval: { status: "approved", version: 1 } });
         expect(cardFor(buildGoalFormCards({ client, clientId: "c1", documents: [old], now }), "ci_goals").state).toBe("due");

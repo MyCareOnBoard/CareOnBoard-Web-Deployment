@@ -1,17 +1,15 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { DocumentType, type GoalDocument } from "@/lib/api/goals-and-documents";
-import { ciApi, apiErrorMessage } from "@/lib/api/ci-tracker";
-
-const TRACKED = new Set<string>([DocumentType.COMMUNITY_INCLUSION_INDIVIDUALIZED_GOALS, DocumentType.DAY_HABILITATION_INDIVIDUALIZED_GOALS]);
+import { type GoalDocument } from "@/lib/api/goals-and-documents";
+import { ciApi, apiErrorMessage, CI_GOAL_TYPES } from "@/lib/api/ci-tracker";
 
 /**
- * Approval bar for a submitted community inclusion / day program goals document.
+ * Approval bar for a submitted community inclusion / day program / prevocational goals document.
  * Approved goals are the ones staff can link log rows to.
  */
 export function CiGoalApproval({ document, onApproved }: { document: GoalDocument; onApproved: () => void }) {
   const [busy, setBusy] = useState(false);
-  if (!TRACKED.has(document.documentType)) return null;
+  if (!CI_GOAL_TYPES.has(document.documentType)) return null;
   const approved = document.approval?.status === "approved";
 
   async function approve() {
