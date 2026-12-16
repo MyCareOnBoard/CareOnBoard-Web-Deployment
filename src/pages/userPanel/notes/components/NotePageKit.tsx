@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import {useId, useRef, type KeyboardEvent, type ReactNode} from 'react';
 import {Link} from 'react-router';
 import {AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronRight, Circle, ClipboardList, CloudOff, HeartHandshake, Lightbulb, Loader2, ShieldCheck} from 'lucide-react';
 import {Skeleton} from '@/components/ui/skeleton';
@@ -323,17 +323,53 @@ export function OptionTile({label, checked, onChange, disabled, type = 'checkbox
 export function SegmentedChoice({legend, options, value, onChange, disabled, name}: {
     legend: string; options: string[]; value: string; onChange: (value: string) => void; disabled?: boolean; name: string;
 }) {
-    return <fieldset>
-        <legend className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">{legend}</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {options.map(option => <label key={option} className={cn('flex min-h-10 items-center justify-center rounded-[8px] border px-2 text-center text-[13px] transition-colors focus-within:ring-2 focus-within:ring-[#007679]/30',
-                value === option ? 'border-[#007679] bg-[#f0f8f8] font-medium text-[#00494a] dark:border-[#5fd0cd] dark:bg-[#00a3a7]/10 dark:text-[#7fe0e2]' : 'border-[#e3e8ea] text-[#34434c] hover:bg-[#f7f9f9] dark:border-white/10 dark:text-[#c9d3d6] dark:hover:bg-white/5',
-                disabled ? 'cursor-default opacity-70' : 'cursor-pointer')}>
-                <input type="radio" name={name} value={option} checked={value === option} disabled={disabled} onChange={() => onChange(option)} className="sr-only"/>
-                {option}
-            </label>)}
+    const legendId = useId();
+    const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+    const selectedIndex = options.indexOf(value);
+    const focusableIndex = selectedIndex >= 0 ? selectedIndex : 0;
+
+    const handleKeyDown = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
+        if (disabled || options.length === 0) return;
+        let nextIndex: number | null = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+            nextIndex = (index + 1) % options.length;
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+            nextIndex = (index - 1 + options.length) % options.length;
+        } else if (event.key === 'Home') {
+            nextIndex = 0;
+        } else if (event.key === 'End') {
+            nextIndex = options.length - 1;
+        }
+        if (nextIndex === null) return;
+        event.preventDefault();
+        const nextValue = options[nextIndex];
+        buttonRefs.current[nextIndex]?.focus();
+        if (nextValue !== value) onChange(nextValue);
+    };
+
+    return <div data-choice-name={name}>
+        <p id={legendId} className="mb-2 text-[14px] font-medium text-[#10141a] dark:text-[#f4f6f7]">{legend}</p>
+        <div role="radiogroup" aria-labelledby={legendId} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {options.map((option, index) => {
+                const checked = value === option;
+                return <button
+                    key={option}
+                    ref={node => { buttonRefs.current[index] = node; }}
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    tabIndex={disabled ? -1 : index === focusableIndex ? 0 : -1}
+                    disabled={disabled}
+                    onClick={() => { if (!disabled && !checked) onChange(option); }}
+                    onKeyDown={event => handleKeyDown(index, event)}
+                    className={cn('flex min-h-10 items-center justify-center rounded-[8px] border px-2 text-center text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]/40',
+                        checked ? 'border-[#007679] bg-[#f0f8f8] font-medium text-[#00494a] dark:border-[#5fd0cd] dark:bg-[#00a3a7]/10 dark:text-[#7fe0e2]' : 'border-[#e3e8ea] text-[#34434c] hover:bg-[#f7f9f9] dark:border-white/10 dark:text-[#c9d3d6] dark:hover:bg-white/5',
+                        disabled ? 'cursor-default opacity-70' : 'cursor-pointer')}>
+                    {option}
+                </button>;
+            })}
         </div>
-    </fieldset>;
+    </div>;
 }
 
 /** Read-only list of ticked items for a sent note. */

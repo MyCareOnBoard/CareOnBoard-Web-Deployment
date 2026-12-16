@@ -29,7 +29,7 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
  * Community inclusion and day program settings (reporting week, outing rules and saved
  * places), opened from the Community inclusion page.
  */
-export function CiSettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function CiSettingsDialog({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; onSaved?: (settings: CiSettings) => void }) {
   const [settings, setSettings] = useState<CiSettings | null>(null);
   const [ratioText, setRatioText] = useState("");
   const [saving, setSaving] = useState(false);
@@ -62,6 +62,7 @@ export function CiSettingsDialog({ open, onOpenChange }: { open: boolean; onOpen
       const saved = await ciApi.saveSettings({ ...settings, staffRatio: ratio });
       setSettings(saved);
       toast.success("Community inclusion settings saved");
+      onSaved?.(saved);
       onOpenChange(false);
     } catch (err) {
       toast.error(apiErrorMessage(err, "Settings could not be saved."));

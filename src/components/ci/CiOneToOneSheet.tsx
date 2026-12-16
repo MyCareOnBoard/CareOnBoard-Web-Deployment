@@ -37,7 +37,7 @@ const time = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString([]
  * from the shift itself (EVV clock or client sign-in), so they match billing. Before a
  * sign-in the agency can mark Did not attend with a quick-pick reason.
  */
-export function CiOneToOneSheet({ program, date, staffNames, canMark }: { program: CiProgram; date: string; staffNames: Map<string, string>; canMark: boolean }) {
+export function CiOneToOneSheet({ program, date, staffNames, canMark, onChanged }: { program: CiProgram; date: string; staffNames: Map<string, string>; canMark: boolean; onChanged?: () => void }) {
   const { toast } = useToast();
   const [rows, setRows] = useState<CiProgramShift[] | null>(null);
   const [error, setError] = useState("");
@@ -68,6 +68,7 @@ export function CiOneToOneSheet({ program, date, staffNames, canMark }: { progra
       setAbsentFor(null);
       setCode("");
       setReason("");
+      onChanged?.();
       await load();
     } catch (err) {
       toast({ title: "Couldn't save", description: apiErrorMessage(err, "Try again."), variant: "destructive" });

@@ -82,11 +82,22 @@ export default function DayTimeline({shifts, showNow, onOpen}: Props) {
     const to = outingDates[outingDates.length - 1];
     const sheetOpen = !!useCarePanel().program;
     const [sessions, setSessions] = useState<Map<string, CiSession>>(() => new Map());
+    const fetchedForRef = useRef<{from: string; to: string; shifts: Shift[]} | null>(null);
     useEffect(() => {
-        if (!from || !to || sheetOpen) return;
+        if (!from || !to) {
+            fetchedForRef.current = null;
+            return;
+        }
+        const alreadyFetched = fetchedForRef.current?.from === from
+            && fetchedForRef.current?.to === to
+            && fetchedForRef.current?.shifts === shifts;
+        if (sheetOpen && alreadyFetched) return;
         const controller = new AbortController();
         ciApi.listSessions({from, to}, controller.signal)
-            .then(list => setSessions(new Map(list.map(session => [session.id, session]))))
+            .then(list => {
+                fetchedForRef.current = {from, to, shifts};
+                setSessions(new Map(list.map(session => [session.id, session])));
+            })
             .catch(() => undefined);
         return () => controller.abort();
     }, [from, to, sheetOpen, shifts]);

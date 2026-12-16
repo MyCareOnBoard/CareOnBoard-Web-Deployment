@@ -146,7 +146,7 @@ function TripDrawer({ id, staffNames, onClose, onSaved }: { id: string | null; s
     : null;
   const serviceLabel = (code: string) => services.find((s) => s.code === code)?.label || code;
   return (
-    <SidePanel open={!!id} onOpenChange={(open) => { if (!open) onClose(); }} busy={busy} title="Trip" description={trip ? `${trip.purposeLabel} · ${clock(trip.startedAt)}` : "Loading…"} footer={footer}>
+    <SidePanel wide open={!!id} onOpenChange={(open) => { if (!open) onClose(); }} busy={busy} title="Trip" description={trip ? `${trip.purposeLabel} · ${clock(trip.startedAt)}` : "Loading…"} footer={footer}>
       <div className={PANEL_BODY}>
         {error && <p role="alert" className="text-sm text-[#b42318]">{error}</p>}
         {trip && (

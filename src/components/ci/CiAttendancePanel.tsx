@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Navigation, Plus, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import { useToast } from "@/hooks/use-toast";
@@ -6,7 +6,7 @@ import { clockIn, clockOut } from "@/lib/api/shifts";
 import { Routes } from "@/routes/constants";
 import { PANEL_BODY, SidePanel, StatusPill, type Tone } from "@/pages/userPanel/records/RecordsKit";
 import MileageMap from "@/pages/userPanel/mileage/components/MileageMap";
-import { shiftDateTime, shiftTimeZone, shiftTimesIn, viewerTimeZone } from "@/lib/shift-time";
+import { shiftDateTime, shiftTimeZone, shiftTimesIn, viewerTimeZone, zoneAbbreviation } from "@/lib/shift-time";
 import { formatDurationMinutes, formatMiles, minutesSince, type Movement } from "@/lib/api/movements";
 import { useAuth } from "@/utils/auth/context/AuthContext";
 import { cn } from "@/lib/utils";
@@ -63,7 +63,7 @@ const AVATAR = "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e8ede
 const TAG = "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold";
 
 type Draft = Record<string, CiAttendanceMark>;
-type SheetHeader = { title: string; description: ReactNode; canTrip?: boolean };
+type SheetHeader = { title: string; description: ReactNode; canTrip?: boolean; tripDisabledReason?: string };
 
 function position(): Promise<{ latitude: number; longitude: number }> {
   return new Promise((resolve, reject) => {
@@ -89,7 +89,7 @@ const toOutingClock = (date: string, clock: string) => {
 };
 const outingNow = () => hhmm(new Date(), shiftTimeZone());
 const deviceClock = (iso: string | null | undefined) => (iso ? hhmm(new Date(iso), viewerTimeZone()) : "");
-const shortTime = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const shortTime = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: viewerTimeZone() });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function useTicker(on: boolean) {
@@ -140,11 +140,12 @@ export function CiAttendancePanel({ program, date, view, sessionId, onClose, onS
   const [header, setHeader] = useState<SheetHeader | null>(null);
   // The attendance tab says whether a client is signed in; the logs tab keeps the last answer for this sheet.
   const sheetKey = `${program}:${date ?? ""}:${view}:${sessionId ?? ""}`;
-  const [trippable, setTrippable] = useState({ key: sheetKey, value: false });
+  const [trippable, setTrippable] = useState<{ key: string; value: boolean; reason?: string }>({ key: sheetKey, value: false });
   const canTrip = trippable.key === sheetKey && trippable.value;
+  const tripDisabledReason = trippable.key === sheetKey && trippable.reason ? trippable.reason : "Sign in a client to start a trip";
   const onHeader = useCallback((next: SheetHeader | null) => {
     setHeader(next);
-    if (next) setTrippable({ key: sheetKey, value: !!next.canTrip });
+    if (next) setTrippable({ key: sheetKey, value: !!next.canTrip, reason: next.tripDisabledReason });
   }, [sheetKey]);
   const tripPanel = useTripPanel();
   const { trip } = useLiveTrip();
@@ -161,7 +162,7 @@ export function CiAttendancePanel({ program, date, view, sessionId, onClose, onS
       Trip · {formatDurationMinutes(minutesSince(trip.startedAt, now))}
     </button>
   ) : (
-    <button type="button" aria-label="Start trip" aria-disabled={!canTrip} title={canTrip ? "Start trip" : "Sign in a client to start a trip"}
+    <button type="button" aria-label="Start trip" aria-disabled={!canTrip} title={canTrip ? "Start trip" : tripDisabledReason}
       className={cn(TRIP, TRIP_IDLE, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")} onClick={() => canTrip && tripPanel.open()}>
       <Navigation aria-hidden="true" className="h-4 w-4" /><span className="hidden sm:inline">Start trip</span>
     </button>
@@ -242,19 +243,30 @@ function WeekBody({ program, initialDate, onFooter }: { program: CiProgram; init
   return (
     <div className={PANEL_BODY}>
       <div className="flex items-center gap-1">
-        <button type="button" aria-label="Previous week" className={BUTTON} onClick={() => setDate((d) => addDays(d, -7))}><ChevronLeft aria-hidden="true" className="h-4 w-4" /></button>
+        <button type="button" aria-label="Previous week" className={BUTTON} onClick={() => setDate((d) => addDays(week?.weekStart ?? d, -7))}><ChevronLeft aria-hidden="true" className="h-4 w-4" /></button>
         <span className="flex-1 text-center text-[13px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">Week of {formatCivilDate(week?.weekStart || date, { day: "numeric", month: "short" })}</span>
-        <button type="button" aria-label="Next week" className={BUTTON} onClick={() => setDate((d) => addDays(d, 7))}><ChevronRight aria-hidden="true" className="h-4 w-4" /></button>
+        <button type="button" aria-label="Next week" className={BUTTON} onClick={() => setDate((d) => addDays(week?.weekStart ?? d, 7))}><ChevronRight aria-hidden="true" className="h-4 w-4" /></button>
       </div>
       <CiWeekList week={week} />
     </div>
   );
 }
 
-function clientState(cur: { attendance: string; signIn: string | null; signOut: string | null }, entry: CiRosterEntry): ClientState {
+const isLockIn = (entry: CiRosterEntry) => entry.shift?.signInMethod !== "attendance" && !!entry.shift?.clockedInAt;
+const isLockOut = (entry: CiRosterEntry) => entry.shift?.signInMethod !== "attendance" && !!entry.shift?.clockedOutAt;
+
+function clientState(
+  cur: { attendance: string; signIn: string | null; signOut: string | null },
+  entry: CiRosterEntry,
+  mark?: CiAttendanceMark,
+): ClientState {
   if (cur.attendance === "absent") return "absent";
-  if (cur.signOut || entry.shift?.clockedOutAt) return "out";
-  if (cur.signIn || entry.shift?.clockedInAt) return "in";
+  const lockOut = isLockOut(entry);
+  const hasOut = lockOut || (mark?.signOut !== undefined ? !!mark.signOut : Boolean(cur.signOut || entry.shift?.clockedOutAt));
+  if (hasOut) return "out";
+  const lockIn = isLockIn(entry);
+  const hasIn = lockIn || (mark?.signIn !== undefined ? !!mark.signIn : Boolean(cur.signIn || entry.shift?.clockedInAt));
+  if (hasIn) return "in";
   return "none";
 }
 
@@ -315,6 +327,26 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
   const savedGuests = useMemo(() => session?.guests ?? [], [session]);
   const guests = guestDraft ?? savedGuests;
   const dirty = Object.keys(draft).length > 0 || guestDraft !== null;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const changeDate = useCallback((next: string) => {
+    if (next === date) return;
+    if (dirtyRef.current && !window.confirm("Leave without saving this attendance?")) return;
+    setDraft({});
+    setGuestDraft(null);
+    setGuestName("");
+    setAbsentFor(null);
+    setDate(next);
+  }, [date]);
+  const selectSession = (next: string) => {
+    if (next === sessionId) return;
+    if (dirtyRef.current && !window.confirm("Leave without saving this attendance?")) return;
+    setDraft({});
+    setGuestDraft(null);
+    setGuestName("");
+    setAbsentFor(null);
+    setSessionId(next);
+  };
   const guestChanges = guestDraft
     ? guestDraft.filter((g) => JSON.stringify(g) !== JSON.stringify(savedGuests.find((o) => o.id === g.id))).length
       + savedGuests.filter((o) => !guestDraft.some((g) => g.id === o.id)).length
@@ -376,28 +408,47 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
     }
   }
 
+  const dropDraft = (clientIds: string[]) =>
+    setDraft((prev) => {
+      if (!clientIds.some((id) => id in prev)) return prev;
+      const next = { ...prev };
+      for (const id of clientIds) delete next[id];
+      return next;
+    });
+
   /**
-   * Sign the group in or out on each client's own shift: EVV clock in/out with this
-   * device's location, or (EVV-exempt services) a client sign-in/out with no location.
+   * Sign one or more clients in or out: roster marks on per-staff outings, or each client's
+   * own shift on legacy outings (EVV clock with location, or attendance-only with no location).
    * The shift keeps the times, so billing and payroll read the same values.
    */
-  async function clockAll(direction: "in" | "out") {
-    if (!session) return;
-    if (perStaff) {
-      // Per-staff outings: clients have no shift; their sign-in/out is a roster mark.
+  async function clockClients(targets: CiRosterEntry[], direction: "in" | "out", staffCount = 0) {
+    if (!session || !targets.length) return;
+    const verb = direction === "in" ? "Signed in" : "Signed out";
+    const successTitle = (clientCount: number) =>
+      staffCount > 0 ? `${verb} ${staffCount + clientCount} people` : `${verb} ${plural(clientCount, "client")}`;
+    if (perStaff || (direction === "out" && targets.every((r) => !r.shiftId))) {
+      // Per-staff outings (and shiftless legacy sign-outs): clients have no shift; their sign-in/out is a roster mark.
       const now = outingNow();
-      const marks: CiAttendanceMark[] = openClients
-        .filter((r) => (direction === "in" ? !r.signIn : !!r.signIn && !r.signOut))
-        .map((r) => ({
-          clientId: r.clientId, attendance: "attended", absenceReason: null, absenceReasonCode: null,
-          signIn: direction === "in" ? now : r.signIn, signOut: direction === "in" ? null : now < r.signIn! ? r.signIn : now,
-        }));
-      if (!marks.length) return;
+      const marks: CiAttendanceMark[] = targets.map((r) => {
+        const cur = effective(r, draft[r.clientId]);
+        const signInTime = direction === "in" ? now : (cur.signIn ?? (r.shift?.clockedInAt ? hhmm(new Date(r.shift.clockedInAt), shiftTimeZone()) : null));
+        const signOutTime = direction === "in" ? null : (signInTime && now < signInTime ? signInTime : now);
+        return {
+          clientId: r.clientId,
+          attendance: direction === "in" ? "attended" : (["late", "left_early"].includes(cur.attendance) ? cur.attendance : "attended"),
+          absenceReason: null,
+          absenceReasonCode: null,
+          signIn: signInTime,
+          signOut: signOutTime,
+        };
+      });
       setClocking(true);
       try {
         const updated = await ciApi.saveAttendance(session.id, marks);
         setSessions((prev) => prev?.map((s) => (s.id === updated.id ? updated : s)) ?? prev);
-        toast({ title: `${direction === "in" ? "Signed in" : "Signed out"} ${plural(marks.length, "client")}` });
+        dropDraft(targets.map((r) => r.clientId));
+        if (absentFor && targets.some((r) => r.clientId === absentFor)) setAbsentFor(null);
+        toast({ title: successTitle(marks.length) });
       } catch (err) {
         toast({ title: `Couldn't sign ${direction}`, description: apiErrorMessage(err, "Please try again."), variant: "destructive" });
       } finally {
@@ -405,38 +456,108 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
       }
       return;
     }
-    const targets = session.roster.filter((r) => r.shiftId && r.attendance !== "absent"
-      && (direction === "in" ? !r.shift?.clockedInAt : !!r.shift?.clockedInAt && !r.shift?.clockedOutAt));
-    if (!targets.length) {
-      toast({ title: direction === "in" ? "Everyone is already signed in" : "No one is signed in to sign out" });
-      return;
-    }
     setClocking(true);
     try {
       const needsLocation = targets.some((r) => r.shift?.signInMethod !== "attendance");
       const coords = needsLocation ? await position() : null;
+      const succeeded: string[] = [];
       const failed: string[] = [];
       for (const entry of targets) {
         const attendanceOnly = entry.shift?.signInMethod === "attendance";
         try {
           await (direction === "in" ? clockIn : clockOut)(entry.shiftId!, attendanceOnly ? { attendance: true } : coords!);
+          succeeded.push(entry.clientId);
         } catch (err) {
           failed.push(`${entry.clientRef}: ${apiErrorMessage(err, "failed")}`);
         }
       }
-      const verb = direction === "in" ? "Signed in" : "Signed out";
       if (failed.length) {
-        toast({ title: `${verb} ${targets.length - failed.length} of ${targets.length}`, description: failed.join("; "), variant: "destructive" });
+        const total = staffCount + targets.length;
+        toast({ title: `${verb} ${total - failed.length} of ${total}`, description: failed.join("; "), variant: "destructive" });
       } else {
-        toast({ title: `${verb} ${plural(targets.length, "client")}` });
+        toast({ title: successTitle(targets.length) });
       }
       const fresh = await ciApi.getSession(session.id).catch(() => null);
       if (fresh) setSessions((prev) => prev?.map((s) => (s.id === fresh.id ? fresh : s)) ?? prev);
+      if (succeeded.length) {
+        dropDraft(succeeded);
+        if (absentFor && succeeded.includes(absentFor)) setAbsentFor(null);
+      }
     } catch (err) {
       toast({ title: `Couldn't sign ${direction}`, description: err instanceof Error ? err.message : "Please try again.", variant: "destructive" });
     } finally {
       setClocking(false);
     }
+  }
+
+  async function clockAll(direction: "in" | "out", staffCount = 0) {
+    if (!session) return;
+    const targets = perStaff
+      ? openClients.filter((r) => (direction === "in" ? !r.signIn : !!r.signIn && !r.signOut))
+      : session.roster.filter((r) => r.shiftId && r.attendance !== "absent"
+        && (direction === "in" ? !r.shift?.clockedInAt : !!r.shift?.clockedInAt && !r.shift?.clockedOutAt));
+    if (!targets.length) {
+      if (staffCount > 0) {
+        const verb = direction === "in" ? "Signed in" : "Signed out";
+        toast({ title: staffCount === 1 ? verb : `${verb} ${staffCount} staff` });
+      } else if (!perStaff) {
+        toast({ title: direction === "in" ? "Everyone is already signed in" : "No one is signed in to sign out" });
+      }
+      return;
+    }
+    await clockClients(targets, direction, staffCount);
+  }
+
+  async function undoClientSignIn(entry: CiRosterEntry) {
+    if (!session) return;
+    setClocking(true);
+    try {
+      const updated = await ciApi.saveAttendance(session.id, [{
+        clientId: entry.clientId,
+        attendance: "scheduled",
+        absenceReason: null,
+        absenceReasonCode: null,
+        signIn: null,
+        signOut: null,
+      }]);
+      setSessions((prev) => prev?.map((s) => (s.id === updated.id ? updated : s)) ?? prev);
+      dropDraft([entry.clientId]);
+    } catch (err) {
+      toast({ title: "Couldn't undo sign-in", description: apiErrorMessage(err, "Please try again."), variant: "destructive" });
+    } finally {
+      setClocking(false);
+    }
+  }
+
+  async function undoClientSignOut(entry: CiRosterEntry) {
+    if (!session) return;
+    const cur = effective(entry, draft[entry.clientId]);
+    const signIn = cur.signIn ?? (entry.shift?.clockedInAt ? hhmm(new Date(entry.shift.clockedInAt), shiftTimeZone()) : null);
+    setClocking(true);
+    try {
+      const updated = await ciApi.saveAttendance(session.id, [{
+        clientId: entry.clientId,
+        attendance: ["late", "left_early"].includes(cur.attendance) ? cur.attendance : "attended",
+        absenceReason: null,
+        absenceReasonCode: null,
+        signIn,
+        signOut: null,
+      }]);
+      setSessions((prev) => prev?.map((s) => (s.id === updated.id ? updated : s)) ?? prev);
+      dropDraft([entry.clientId]);
+    } catch (err) {
+      toast({ title: "Couldn't undo sign-out", description: apiErrorMessage(err, "Please try again."), variant: "destructive" });
+    } finally {
+      setClocking(false);
+    }
+  }
+
+  function markPresent(entry: CiRosterEntry) {
+    if (entry.attendance !== "absent") {
+      dropDraft([entry.clientId]);
+      return;
+    }
+    edit(entry, { attendance: "scheduled", absenceReason: null, absenceReasonCode: null, signIn: null, signOut: null });
   }
 
   function confirmAbsent() {
@@ -448,12 +569,21 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
     setAbsentCode("");
   }
 
-  const times = session ? shiftTimesIn(session) : null;
+  const times = session ? shiftTimesIn(session, viewerTimeZone()) : null;
+  const viewerZone = times?.converted ? zoneAbbreviation(times.start ?? new Date(), viewerTimeZone()) : null;
   const staffIds = session ? [...new Set([session.leadEmployeeId, ...session.employeeIds])].filter(Boolean) : [];
-  const clientIn = !!session && (session.roster.some((entry) => {
-    const cur = effective(entry, draft[entry.clientId]);
-    return cur.attendance !== "absent" && (!!cur.signIn || !!entry.shift?.clockedInAt || ["attended", "late", "left_early"].includes(cur.attendance));
-  }));
+  const clientIn = !!session && session.roster.some((entry) => {
+    const mark = draft[entry.clientId];
+    const cur = effective(entry, mark);
+    const state = clientState(cur, entry, mark);
+    return state === "in" || (state === "none" && ["attended", "late", "left_early"].includes(cur.attendance));
+  });
+  const canStartTrip = !completed && viewerIsLead && clientIn;
+  const tripDisabledReason = completed
+    ? "Outing is completed"
+    : session && !viewerIsLead
+      ? "Only the lead can start a trip"
+      : "Sign in a client to start a trip";
 
   useEffect(() => {
     onHeader({
@@ -461,9 +591,9 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
       description: (
         <div className="mt-1.5 flex flex-col gap-2">
           <div className="flex items-center gap-1">
-            <button type="button" aria-label="Previous day" className={cn(BUTTON, "h-8 w-8 px-0")} onClick={() => setDate((d) => addDays(d, -1))}><ChevronLeft aria-hidden="true" className="h-4 w-4" /></button>
-            <input type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className={cn(FIELD, "h-8 w-auto text-[13px]")} />
-            <button type="button" aria-label="Next day" className={cn(BUTTON, "h-8 w-8 px-0")} onClick={() => setDate((d) => addDays(d, 1))}><ChevronRight aria-hidden="true" className="h-4 w-4" /></button>
+            <button type="button" aria-label="Previous day" className={cn(BUTTON, "h-8 w-8 px-0")} onClick={() => changeDate(addDays(date, -1))}><ChevronLeft aria-hidden="true" className="h-4 w-4" /></button>
+            <input type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && changeDate(e.target.value)} className={cn(FIELD, "h-8 w-auto text-[13px]")} />
+            <button type="button" aria-label="Next day" className={cn(BUTTON, "h-8 w-8 px-0")} onClick={() => changeDate(addDays(date, 1))}><ChevronRight aria-hidden="true" className="h-4 w-4" /></button>
           </div>
           {!sessions && !error && (
             <div aria-hidden="true" className="flex flex-wrap gap-1.5">
@@ -472,18 +602,20 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
           )}
           {session && times && (
             <div className="flex flex-wrap gap-1.5">
-              <StatusPill tone="neutral" label={`${times.startLabel} – ${times.endLabel}`} />
+              <StatusPill tone="neutral" label={`${times.startLabel} – ${times.endLabel}${viewerZone ? ` ${viewerZone}` : ""}`} />
               <StatusPill tone="neutral" label={`Group · ${plural(session.roster.length, "client")}${guests.length ? ` · ${plural(guests.length, "guest")}` : ""}`} />
               <StatusPill tone="neutral" label={`${staffIds.length} staff`} />
               <StatusPill tone="neutral" label={label} />
+              {viewerZone && <StatusPill tone="neutral" label={`Times in ${viewerZone}`} />}
             </div>
           )}
         </div>
       ),
-      canTrip: clientIn,
+      canTrip: canStartTrip,
+      tripDisabledReason,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, sessions, error, date, guests.length, label, onHeader, clientIn]);
+  }, [session, sessions, error, date, changeDate, guests.length, label, onHeader, canStartTrip, tripDisabledReason, viewerZone]);
   useEffect(() => () => onHeader(null), [onHeader]);
 
   // The footer lives in the panel shell; keep it in step with this body's state.
@@ -495,7 +627,7 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
         {canEditClients && <button type="button" className={PRIMARY} disabled={!session || !dirty || saving} onClick={() => void save()}>{saving ? "Saving…" : "Save attendance"}</button>}
         {viewerIsLead && !completed && (
           <button type="button" className={PRIMARY} disabled={!session?.readyToComplete || dirty || completing}
-            title={dirty ? "Save attendance first" : session?.readyToComplete ? undefined : "Sign everyone out first"} onClick={() => void complete()}>
+            title={dirty ? "Save attendance first" : session?.readyToComplete ? undefined : "Sign out the lead, present clients, and any signed-in support staff first"} onClick={() => void complete()}>
             {completing ? "Completing…" : "Complete shift"}
           </button>
         )}
@@ -550,7 +682,12 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
         return { employeeId: id, signIn, signOut: now < signIn ? signIn : now };
       });
     if (rows.length && !(await signStaff(rows))) return;
-    if (direction === "in" ? clientsToIn : clientsToOut) await clockAll(direction);
+    if (direction === "in" ? clientsToIn : clientsToOut) {
+      await clockAll(direction, rows.length);
+    } else if (rows.length) {
+      const verb = direction === "in" ? "Signed in" : "Signed out";
+      toast({ title: rows.length === 1 ? verb : `${verb} ${rows.length} staff` });
+    }
   }
 
   return (
@@ -564,9 +701,9 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
       {sessions && sessions.length > 1 && (
         <div role="tablist" aria-label="Outings" className="flex flex-wrap gap-2">
           {sessions.map((s) => (
-            <button key={s.id} type="button" role="tab" aria-selected={s.id === sessionId} onClick={() => setSessionId(s.id)}
+            <button key={s.id} type="button" role="tab" aria-selected={s.id === sessionId} onClick={() => selectSession(s.id)}
               className={`cursor-pointer rounded-full border px-3 py-1.5 text-[13px] font-medium ${s.id === sessionId ? "border-[#003839] bg-[#003839] text-white" : "border-[#e3e8ea] text-[#10141a] dark:border-white/10 dark:text-[#f4f6f7]"}`}>
-              {shiftTimesIn(s).startLabel} · {s.location?.name || "No place"}
+              {shiftTimesIn(s, viewerTimeZone()).startLabel} · {s.location?.name || "No place"}
             </button>
           ))}
         </div>
@@ -574,12 +711,12 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
 
       {session && times && (
         <>
-          <Progress session={session} states={session.roster.map((entry) => clientState(effective(entry, draft[entry.clientId]), entry))} staffStates={staffIds.map((id) => staffState(staffMarks[id]))}
-            startLabel={times.startLabel} busy={clocking} action={completed ? null : action} onAction={(direction) => void signEveryone(direction)} />
+          <Progress session={session} states={session.roster.map((entry) => clientState(effective(entry, draft[entry.clientId]), entry, draft[entry.clientId]))} staffStates={staffIds.map((id) => staffState(staffMarks[id]))}
+            startLabel={times.startLabel} zoneLabel={viewerZone} busy={clocking} action={completed ? null : action} onAction={(direction) => void signEveryone(direction)} />
           {onOuting(live.trip) ? (
             <LiveTripCard trip={live.trip} now={now} position={live.position} path={live.path} gpsNote={live.gpsNote} onOpen={tripPanel.open} />
           ) : onOuting(live.ended) ? (
-            <TripReportCard trip={live.ended} onAnother={() => { setLiveTrip({ ended: null }); tripPanel.open(); }} />
+            <TripReportCard trip={live.ended} completed={completed} canAnother={canStartTrip} disabledReason={tripDisabledReason} onAnother={() => { setLiveTrip({ ended: null }); tripPanel.open(); }} />
           ) : null}
 
           <StaffTable session={session} ids={staffIds} viewerIds={viewerIds} busy={clocking} canSign={canSignStaff} onSign={(row) => void signStaff([row])} />
@@ -594,11 +731,14 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
                 {session.roster.map((entry) => {
                   const mark = draft[entry.clientId];
                   const cur = effective(entry, mark);
-                  const state = clientState(cur, entry);
+                  const state = clientState(cur, entry, mark);
                   const absent = state === "absent";
                   const name = `Client ${entry.clientRef}`;
-                  const lockIn = entry.shift?.signInMethod !== "attendance" && !!entry.shift?.clockedInAt;
-                  const lockOut = entry.shift?.signInMethod !== "attendance" && !!entry.shift?.clockedOutAt;
+                  const lockIn = isLockIn(entry);
+                  const lockOut = isLockOut(entry);
+                  const nonEvv = perStaff || !entry.shift || entry.shift.signInMethod === "attendance";
+                  const canUndoIn = !lockIn && nonEvv;
+                  const canUndoOut = !lockOut && nonEvv;
                   const signIn = !lockIn && mark?.signIn !== undefined ? toDeviceClock(session.date, mark.signIn) : deviceClock(entry.shift?.clockedInAt) || toDeviceClock(session.date, cur.signIn);
                   const signOut = !lockOut && mark?.signOut !== undefined ? toDeviceClock(session.date, mark.signOut) : deviceClock(entry.shift?.clockedOutAt) || toDeviceClock(session.date, cur.signOut);
                   return [
@@ -612,17 +752,55 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
                         </span>
                       </div>
                       <div role="cell" className="justify-self-end sm:justify-self-start"><StatusPill {...STATES[state]} /></div>
-                      <TimeCell label="Sign in" who={name} value={absent ? null : signIn}
-                        locked={lockIn} onChange={lockIn || !canEditClients ? undefined : (v) => edit(entry, { signIn: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" ? "attended" : cur.attendance })} />
-                      <TimeCell label="Sign out" who={name} value={absent ? null : signOut} locked={lockOut} onChange={lockOut || !canEditClients ? undefined : (v) => edit(entry, { signOut: toOutingClock(session.date, v), attendance: cur.attendance === "scheduled" && entry.shift?.clockedInAt ? "attended" : cur.attendance })} />
-                      <div role="cell" className="col-span-2 sm:col-span-1 sm:text-right">
+                      <TimeCell label="Sign in" who={name} value={absent ? null : signIn} locked={lockIn} />
+                      <TimeCell label="Sign out" who={name} value={absent ? null : signOut} locked={lockOut} />
+                      <div role="cell" className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 sm:col-span-1 sm:justify-end">
                         {completed && <OutingNote entry={entry} absent={absent} lead={viewerIsLead} starting={startingShift === entry.noteShiftId}
                           onOpen={(shiftId) => void openNote({ shiftId, noteType: CI_PROGRAMS[session.program].notesType, activityLogId: null })} />}
-                        {canEditClients && absentFor !== entry.clientId && (
-                          <button type="button" className={cn(LINK, absent ? LINK_OK : LINK_BAD)}
-                            onClick={() => absent ? edit(entry, { attendance: "attended", absenceReason: null, absenceReasonCode: null }) : (setAbsentFor(entry.clientId), setAbsentReason(""), setAbsentCode(""))}>
-                            {absent ? "Mark present" : "Did not attend"}
-                          </button>
+                        {canEditClients && (
+                          state === "none" ? (
+                            <>
+                              {(perStaff || (!!entry.shiftId && entry.attendance !== "absent")) ? (
+                                <button type="button" disabled={clocking || saving} aria-label={`Sign in ${name}`} className={cn(LINK, LINK_OK)}
+                                  onClick={() => void clockClients([entry], "in")}>
+                                  Sign in
+                                </button>
+                              ) : !perStaff && !!entry.shiftId && entry.attendance === "absent" ? (
+                                <span className={cn(SUB, "text-[12px]")}>Save to sign in</span>
+                              ) : null}
+                              {absentFor !== entry.clientId && (
+                                <button type="button" disabled={clocking || saving} className={cn(LINK, LINK_BAD)}
+                                  onClick={() => { setAbsentFor(entry.clientId); setAbsentReason(""); setAbsentCode(""); }}>
+                                  Did not attend
+                                </button>
+                              )}
+                            </>
+                          ) : state === "in" ? (
+                            <>
+                              <button type="button" disabled={clocking || saving} aria-label={`Sign out ${name}`} className={cn(LINK, LINK_OK)}
+                                onClick={() => void clockClients([entry], "out")}>
+                                Sign out
+                              </button>
+                              {canUndoIn && (
+                                <button type="button" disabled={clocking || saving} aria-label={`Undo sign-in for ${name}`} className={cn(LINK, LINK_BAD)}
+                                  onClick={() => void undoClientSignIn(entry)}>
+                                  Undo sign-in
+                                </button>
+                              )}
+                            </>
+                          ) : state === "out" ? (
+                            canUndoOut && (
+                              <button type="button" disabled={clocking || saving} aria-label={`Undo sign-out for ${name}`} className={cn(LINK, LINK_BAD)}
+                                onClick={() => void undoClientSignOut(entry)}>
+                                Undo sign-out
+                              </button>
+                            )
+                          ) : (
+                            <button type="button" disabled={clocking || saving} className={cn(LINK, LINK_OK)}
+                              onClick={() => markPresent(entry)}>
+                              Mark present
+                            </button>
+                          )
                         )}
                       </div>
                     </div>,
@@ -645,7 +823,7 @@ function AttendanceBody({ program, initialDate, pinnedSessionId, onBusy, onDirty
                               <input value={absentReason} maxLength={300} onChange={(e) => setAbsentReason(e.target.value)} className={`${FIELD} px-3`} />
                             </label>
                             <button type="button" className={cn(BUTTON, "h-10")} onClick={() => setAbsentFor(null)}>Cancel</button>
-                            <button type="button" className={PRIMARY} disabled={!absentCode || (absentCode === "other" && !absentReason.trim())} onClick={confirmAbsent}>Mark did not attend</button>
+                            <button type="button" className={PRIMARY} disabled={clocking || saving || !absentCode || (absentCode === "other" && !absentReason.trim())} onClick={confirmAbsent}>Mark did not attend</button>
                           </div>
                         </div>
                       </div>
@@ -737,11 +915,12 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 type SignAction = { label: string; direction: "in" | "out" };
 
 /** Staff and clients signed in, a bar, and the one action that fits where the group is. */
-function Progress({ session, states, staffStates, startLabel, busy, action, onAction }: {
+function Progress({ session, states, staffStates, startLabel, zoneLabel, busy, action, onAction }: {
   session: CiSession;
   states: ClientState[];
   staffStates: StaffState[];
   startLabel: string;
+  zoneLabel: string | null;
   busy: boolean;
   action: SignAction | null;
   onAction: (direction: "in" | "out") => void;
@@ -767,7 +946,9 @@ function Progress({ session, states, staffStates, startLabel, busy, action, onAc
       </div>
       {session.notes && <p className="mt-2 text-[13px] text-[#2a3138] dark:text-[#c9d1d4]">{session.notes}</p>}
       {session.status === "completed" && session.completedAt && (
-        <p className="mt-2 text-[13px] text-[#2a3138] dark:text-[#c9d1d4]">Completed at {formatClock(new Date(session.completedAt).toTimeString().slice(0, 5))}. Attendance is locked.</p>
+        <p className="mt-2 text-[13px] text-[#2a3138] dark:text-[#c9d1d4]">
+          Completed at {formatClock(hhmm(new Date(session.completedAt), viewerTimeZone()))}{zoneLabel ? ` ${zoneAbbreviation(new Date(session.completedAt), viewerTimeZone())}` : ""}. Attendance is locked.
+        </p>
       )}
       <button type="button" className={cn(PRIMARY, "mt-3 w-full")} disabled={busy || !action} onClick={() => action && onAction(action.direction)}>
         {busy ? "Working…" : action?.label ?? (everyoneOut ? "Everyone signed out" : "Sign everyone in")}
@@ -919,7 +1100,13 @@ function LiveTripCard({ trip, now, position: at, path, gpsNote, onOpen }: {
   );
 }
 
-function TripReportCard({ trip, onAnother }: { trip: Movement; onAnother: () => void }) {
+function TripReportCard({ trip, completed, canAnother, disabledReason, onAnother }: {
+  trip: Movement;
+  completed: boolean;
+  canAnother: boolean;
+  disabledReason?: string;
+  onAnother: () => void;
+}) {
   const ended = trip.endedAt ? new Date(trip.endedAt).getTime() : Date.now();
   return (
     <section aria-label="Trip report" className={CARD}>
@@ -938,7 +1125,12 @@ function TripReportCard({ trip, onAnother }: { trip: Movement; onAnother: () => 
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className={SUB}>Report attached to the shift's notes</span>
-        <button type="button" className={cn(LINK, LINK_OK, "whitespace-nowrap")} onClick={onAnother}>Start another trip</button>
+        {!completed && (
+          <button type="button" disabled={!canAnother} title={!canAnother ? disabledReason : undefined}
+            className={cn(LINK, LINK_OK, "whitespace-nowrap")} onClick={onAnother}>
+            Start another trip
+          </button>
+        )}
       </div>
     </section>
   );

@@ -473,6 +473,7 @@ export const WEEK_STATE_LABELS: Record<CiWeekState, string> = {
 
 export const FLAG_LABELS: Record<string, string> = {
   attended_without_log: "Attended without a log",
+  note_needs_review: "Activity log needs review",
   row_without_location: "Log entry without a location",
   row_without_library_location: "Log entry without a saved place",
   row_without_goal: "Log entry without a goal",

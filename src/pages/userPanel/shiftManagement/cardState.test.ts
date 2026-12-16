@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest';
-import type {Shift} from '@/lib/api/shifts';
+import {ShiftStatus, type Shift} from '@/lib/api/shifts';
 import type {CiSession} from '@/lib/api/ci-tracker';
 import {shiftStartAt} from '@/lib/shift-time';
-import {cardState, outingProgress} from './timeline';
+import {cardState, outingProgress, shiftTone} from './timeline';
 
 const shift = (extra: Partial<Shift> = {}) => ({id: 's', date: '2026-11-24', startTime: '10:00', endTime: '14:00', timeZone: 'UTC', ...extra}) as Shift;
 const session = (extra: Partial<CiSession> = {}) => ({
@@ -26,11 +26,20 @@ describe('outingProgress', () => {
         expect(progress).toEqual({present: 4, signedIn: 3, done: false});
     });
 
-    it('is done only when everyone present has signed out', () => {
-        const everyone = {e1: {signIn: '10:00', signOut: '14:00'}, e2: {signIn: '10:00', signOut: '14:00'}};
+    it('is done once clients, guests, lead and any signed-in support staff have signed out', () => {
         const roster = [{clientId: 'c1', attendance: 'attended', signIn: '10:00', signOut: '14:00'}] as CiSession['roster'];
-        expect(outingProgress(session({roster, staffAttendance: everyone})).done).toBe(true);
-        expect(outingProgress(session({roster, staffAttendance: {...everyone, e2: {signIn: '10:00', signOut: null}}})).done).toBe(false);
+        const guests = [{present: true, signIn: '10:00', signOut: '14:00'}] as CiSession['guests'];
+        const leadOut = {e1: {signIn: '10:00', signOut: '14:00'}};
+        // Support staff never signed in -> done: true
+        expect(outingProgress(session({roster, guests, staffAttendance: leadOut})).done).toBe(true);
+        // Support staff signed in and not yet signed out -> done: false
+        expect(outingProgress(session({roster, guests, staffAttendance: {...leadOut, e2: {signIn: '10:00', signOut: null}}})).done).toBe(false);
+        // Support staff signed in and signed out -> done: true
+        expect(outingProgress(session({roster, guests, staffAttendance: {...leadOut, e2: {signIn: '10:00', signOut: '14:00'}}})).done).toBe(true);
+        // Lead still signed in, lead never signed in, or guest still signed in -> done: false
+        expect(outingProgress(session({roster, guests, staffAttendance: {e1: {signIn: '10:00', signOut: null}, e2: {signIn: '10:00', signOut: '14:00'}}})).done).toBe(false);
+        expect(outingProgress(session({roster, guests, staffAttendance: {e2: {signIn: '10:00', signOut: '14:00'}}})).done).toBe(false);
+        expect(outingProgress(session({roster, guests: [{present: true, signIn: '10:00', signOut: null}] as CiSession['guests'], staffAttendance: leadOut})).done).toBe(false);
     });
 
     it('counts a client whose shift is clocked out as signed out', () => {
@@ -65,5 +74,16 @@ describe('cardState', () => {
         const clockedIn = at('10:00').toISOString();
         expect(cardState(shift({clockedInAt: clockedIn}), at('11:00')).status).toBe('live');
         expect(cardState(shift({clockedInAt: clockedIn, clockedOutAt: at('14:00').toISOString()}), at('15:00')).status).toBe('done');
+    });
+
+    it('keeps an outing-linked shift live before Complete shift even when clockedOutAt is set and session is not loaded', () => {
+        const clockedIn = at('10:00').toISOString();
+        const clockedOut = at('14:00').toISOString();
+        expect(shiftTone(shift({ciSessionId: 'o1', status: ShiftStatus.ONGOING, clockedInAt: clockedIn, clockedOutAt: clockedOut}), at('15:00'))).toBe('ongoing');
+        expect(shiftTone(shift({ciSessionId: 'o1', status: ShiftStatus.PENDING, clockedInAt: clockedIn, clockedOutAt: clockedOut}), at('15:00'))).toBe('ongoing');
+        expect(shiftTone(shift({ciSessionId: 'o1', status: ShiftStatus.COMPLETED, clockedInAt: clockedIn, clockedOutAt: clockedOut}), at('15:00'))).toBe('completed');
+        expect(cardState(shift({ciSessionId: 'o1', status: ShiftStatus.ONGOING, clockedInAt: clockedIn, clockedOutAt: clockedOut}), at('15:00')).status).toBe('live');
+        expect(cardState(shift({ciSessionId: 'o1', status: ShiftStatus.PENDING, clockedInAt: clockedIn, clockedOutAt: clockedOut}), at('15:00')).status).toBe('live');
+        expect(cardState(shift({ciSessionId: 'o1', status: ShiftStatus.COMPLETED, clockedInAt: clockedIn, clockedOutAt: clockedOut}), at('15:00')).status).toBe('done');
     });
 });

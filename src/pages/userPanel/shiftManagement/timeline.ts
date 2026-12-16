@@ -90,9 +90,9 @@ export function visibleHours(items: TimelineItem[]): {first: number; last: numbe
 
 /** Colour family for a shift: done, happening now, still to come, or missed. */
 export function shiftTone(shift: Shift, now: Date = new Date()): ShiftTone {
-    if (shift.status === ShiftStatus.COMPLETED || shift.clockedOutAt) return 'completed';
+    if (shift.status === ShiftStatus.COMPLETED || (!shift.ciSessionId && shift.clockedOutAt)) return 'completed';
     if (shift.status === ShiftStatus.EXPIRED) return 'missed';
-    if (shift.status === ShiftStatus.ONGOING || (shift.clockedInAt && !shift.clockedOutAt)) return 'ongoing';
+    if (shift.status === ShiftStatus.ONGOING || shift.clockedInAt || (shift.ciSessionId && shift.clockedOutAt)) return 'ongoing';
     const span = shiftSpan(shift);
     const startsAt = shiftStartAt(shift);
     if (span && startsAt && startsAt.getTime() + (span.end - span.start) * 60_000 < now.getTime()) return 'missed';
@@ -109,17 +109,22 @@ export interface CardState {
     text: string | null;
 }
 
-/** Present clients, guests and staff on an outing, how many have signed in, and whether all of them have signed out. */
+/** Present clients, guests and staff on an outing, how many have signed in, and whether the lead, present clients, guests and any signed-in support staff have signed out. */
 export function outingProgress(session: CiSession) {
     const clients = session.roster.filter(entry => entry.attendance !== 'absent')
         .map(entry => entry.signOut || entry.shift?.clockedOutAt ? 'out' : entry.signIn || entry.shift?.clockedInAt ? 'in' : 'none');
     const guests = (session.guests ?? []).filter(guest => guest.present !== false)
         .map(guest => guest.signOut ? 'out' : guest.signIn ? 'in' : 'none');
     const marks = session.staffAttendance ?? {};
-    const staff = [...new Set([session.leadEmployeeId, ...(session.employeeIds ?? [])])].filter(Boolean)
-        .map(id => marks[id]?.signOut ? 'out' : marks[id]?.signIn ? 'in' : 'none');
+    const staffState = (id: string) => marks[id]?.signOut ? 'out' : marks[id]?.signIn ? 'in' : 'none';
+    const staff = [...new Set([session.leadEmployeeId, ...(session.employeeIds ?? [])])].filter(Boolean).map(staffState);
     const states = [...clients, ...guests, ...staff];
-    return {present: states.length, signedIn: states.filter(state => state !== 'none').length, done: states.length > 0 && states.every(state => state === 'out')};
+    const required = [...clients, ...guests, ...(session.leadEmployeeId ? [staffState(session.leadEmployeeId)] : [])];
+    return {
+        present: states.length,
+        signedIn: states.filter(state => state !== 'none').length,
+        done: required.length > 0 && required.every(state => state === 'out') && !staff.includes('in'),
+    };
 }
 
 const sinceText = (minutes: number) => formatDuration(Math.max(1, Math.floor(minutes)));
