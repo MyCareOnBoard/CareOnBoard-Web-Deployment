@@ -3,6 +3,7 @@ import { LifeBuoy } from "lucide-react";
 import { MessagingPage } from "@/components/chat/MessagingPage";
 import { AgencyPageHeader } from "@/components/agency/AgencyShell";
 import { AskSupportPanel } from "@/components/support/AskSupportPanel";
+import { HelpVideosPanel } from "@/components/support/HelpVideosPanel";
 import { SupportDesk } from "@/components/support/SupportDesk";
 import { ViewSwitch } from "@/components/support/ViewSwitch";
 import { useEffectiveAgencyMode } from "@/hooks/useEffectiveAgencyMode";
@@ -10,7 +11,7 @@ import { isProgramScopedRole } from "@/lib/roleLabel";
 import { Routes } from "@/routes/constants";
 
 const BASE = Routes.agency.support;
-type View = "messages" | "cases" | "careonboard";
+type View = "messages" | "cases" | "careonboard" | "videos";
 
 /** Field staff open on their DSP profile; other people have no agency profile page. */
 function profileHref(participant: { uid: string; role: string }) {
@@ -20,7 +21,7 @@ function profileHref(participant: { uid: string; role: string }) {
 /**
  * Agency Support: messages with DSPs, office staff and CareOnboard (the default
  * view), the support desk your staff's questions land on (the assistant answers
- * first), and a way to ask CareOnboard for help.
+ * first), a way to ask CareOnboard for help, and the Help videos.
  */
 export default function AgencySupportPage() {
   const programMode = useEffectiveAgencyMode();
@@ -31,6 +32,7 @@ export default function AgencySupportPage() {
   const view: View = conversationId ? "messages"
     : requested === "cases" || (!requested && searchParams.has("case")) ? "cases"
     : requested === "careonboard" ? "careonboard"
+    : requested === "videos" ? "videos"
     : "messages";
 
   const switcher = (
@@ -41,6 +43,7 @@ export default function AgencySupportPage() {
         { value: "messages", label: "Messages", to: BASE },
         { value: "cases", label: "Staff cases", to: `${BASE}?view=cases` },
         { value: "careonboard", label: "Ask CareOnboard", to: `${BASE}?view=careonboard` },
+        { value: "videos", label: "Help videos", to: `${BASE}?view=videos` },
       ]}
     />
   );
@@ -68,7 +71,9 @@ export default function AgencySupportPage() {
         title="Support"
         description={view === "careonboard"
           ? "Questions for the CareOnboard team about the platform, billing or your account."
-          : "Your staff's questions. The assistant answers first and hands the rest to your team."}
+          : view === "videos"
+            ? "Short videos that show how each part of CareOnboard works."
+            : "Your staff's questions. The assistant answers first and hands the rest to your team."}
         actions={switcher}
       />
       {view === "careonboard" ? (
@@ -81,6 +86,8 @@ export default function AgencySupportPage() {
             placeholder="For example: our 837P batch was rejected with a 999 error. What should we check?"
           />
         </div>
+      ) : view === "videos" ? (
+        <HelpVideosPanel />
       ) : (
         <SupportDesk desk="agency" variant="agency" />
       )}
