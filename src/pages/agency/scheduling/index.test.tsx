@@ -6,6 +6,13 @@ import { ShiftStatus, type Shift } from "@/lib/api/shifts";
 import type { CiRosterEntry, CiSession } from "@/lib/api/ci-tracker";
 import SchedulingPage from "./index";
 
+// Stored shift times are Eastern; pin the viewer there so the expected clocks read as stored.
+const viewer = vi.hoisted(() => ({ zone: "America/New_York" }));
+vi.mock("@/lib/shift-time", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/shift-time")>()),
+  viewerTimeZone: () => viewer.zone,
+}));
+
 const listShifts = vi.hoisted(() => vi.fn());
 const deleteShift = vi.hoisted(() => vi.fn());
 const listSessions = vi.hoisted(() => vi.fn());
@@ -177,7 +184,7 @@ describe("SchedulingPage group outing row", () => {
     expect(leadName).toHaveAttribute("title", "Test Dsp One");
     expect(leadName).toHaveClass("truncate");
 
-    const leadSubtitle = within(outingRow).getByText("Lead · +1 staff");
+    const leadSubtitle = within(outingRow).getByText("Lead · +1 staff · 2 shifts");
     expect(leadSubtitle).toHaveClass("truncate");
 
     fireEvent.click(toggleButton!);
@@ -516,7 +523,7 @@ describe("SchedulingPage group outing row", () => {
     listShifts.mockResolvedValue({ shifts, nextCursor: null });
     listSessions.mockResolvedValue([session]);
 
-    render(
+    const { unmount } = render(
       <MemoryRouter initialEntries={[`/agency/scheduling?date=${outingDate}`]}>
         <SchedulingPage />
       </MemoryRouter>,
@@ -531,6 +538,18 @@ describe("SchedulingPage group outing row", () => {
     expect(await screen.findByText("Left early")).toBeInTheDocument();
     expect(screen.getByText("09:00 / 10:15")).toBeInTheDocument();
     expect(screen.getByText("1 client covered")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Time \(E[SD]T\)$/ })).toBeInTheDocument();
+    unmount();
+    // A UTC viewer sees the same Eastern times on their own clock, labelled with their zone.
+    viewer.zone = "UTC";
+    try {
+      render(<MemoryRouter initialEntries={[`/agency/scheduling?date=${outingDate}`]}><SchedulingPage /></MemoryRouter>);
+      fireEvent.click((await screen.findByText("Main Center day program")).closest("button")!);
+      expect(await screen.findByText(/^1[34]:00 \/ 1[45]:15$/)).toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: /^Clock in \/ out \(UTC\)$/ })).toBeInTheDocument();
+    } finally {
+      viewer.zone = "America/New_York";
+    }
   });
 
   it("caps the avatar stack at 3 thumbnails with a +N badge when an outing has more than 3 clients", async () => {
@@ -723,6 +742,6 @@ describe("SchedulingPage group outing row", () => {
     expect(within(dspStack).queryByTitle("Delta Support")).not.toBeInTheDocument();
     expect(within(dspStack).queryByTitle("Gamma Support")).not.toBeInTheDocument();
     expect(within(dspStack).getByText("+2")).toHaveAttribute("title", "2 more DSPs");
-    expect(within(dspCell).getByText("Lead · +4 staff")).toBeInTheDocument();
+    expect(within(dspCell).getByText(/^Lead · \+4 staff/)).toBeInTheDocument();
   });
 });

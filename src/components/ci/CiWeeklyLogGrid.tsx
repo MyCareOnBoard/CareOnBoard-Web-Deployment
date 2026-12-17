@@ -80,7 +80,7 @@ export function CiWeeklyLogGrid({ week, title = "This week's activity logs", not
         {week && (
           <p className="text-[13px] text-[#5b636b] dark:text-[#9aa4a8]">
             {formatCivilDate(week.weekStart, { day: "numeric", month: "short" })} – {formatCivilDate(week.weekEnd, { day: "numeric", month: "short" })}
-            {due && <> · logs due {new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE, timeZoneName: "short" }).format(due)}</>}
+            {due && <> · logs due {new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE, timeZoneName: "short" }).format(due)} (agency time)</>}
           </p>
         )}
         <ul className="ml-auto flex flex-wrap items-center gap-3 text-xs text-[#5b636b] dark:text-[#9aa4a8]">
@@ -140,7 +140,7 @@ export function CiWeekList({ week, emptyText = "No attended days this week yet."
       {week && (
         <p className="text-[13px] text-[#5b636b] dark:text-[#9aa4a8]">
           {formatCivilDate(week.weekStart, { day: "numeric", month: "short" })} – {formatCivilDate(week.weekEnd, { day: "numeric", month: "short" })}
-          {due && <> · logs due {new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE, timeZoneName: "short" }).format(due)}</>}
+          {due && <> · logs due {new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: APP_TIME_ZONE, timeZoneName: "short" }).format(due)} (agency time)</>}
         </p>
       )}
       {!week ? (

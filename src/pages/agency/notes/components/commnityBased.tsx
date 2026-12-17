@@ -170,7 +170,7 @@ export default function AgencyCommunityBasedNote(
     if (!date) {
       return "";
     }
-    return format(date, "dd.MM.yy");
+    return format(date, "MMM d, yyyy");
   };
 
   const toggleStrategy = (id: string) => {

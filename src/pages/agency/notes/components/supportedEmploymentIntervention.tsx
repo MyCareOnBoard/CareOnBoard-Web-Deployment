@@ -276,7 +276,7 @@ export default function AgencySupportedEmploymentIntervention(
     if (!date) {
       return "";
     }
-    return format(date, "dd.MM.yy");
+    return format(date, "MMM d, yyyy");
   };
 
   const calculateHoursDifference = (startTime: string, endTime: string): string => {

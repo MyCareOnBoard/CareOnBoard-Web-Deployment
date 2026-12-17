@@ -35,6 +35,8 @@ export interface MovementPoint { lat: number; lng: number; at: string; accuracy?
 export interface Movement {
   id: string;
   employeeId: string;
+  /** Login uid of the staff member; staff name maps are keyed by it. */
+  employeeUid?: string | null;
   status: MovementStatus;
   clients: { clientId: string; clientRef: string; clientName?: string; shiftId: string | null; droppedOffAt: string | null }[];
   sessionId: string | null;

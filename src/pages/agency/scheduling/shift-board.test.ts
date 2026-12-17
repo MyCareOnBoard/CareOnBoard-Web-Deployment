@@ -87,6 +87,20 @@ describe("shift board helpers", () => {
     expect(outingStatus([shift("a"), shift("b", { status: ShiftStatus.COMPLETED })])).toBe("scheduled");
   });
 
+  it("shows a completed outing or lead shift as completed even with a pending or expired support shift", () => {
+    const lead = shift("lead", { status: ShiftStatus.COMPLETED });
+    const support = shift("support", { status: ShiftStatus.EXPIRED });
+    expect(outingStatus([lead, support], { lead })).toBe("completed");
+    expect(outingStatus([shift("a"), shift("b")], { outingCompleted: true })).toBe("completed");
+    expect(outingStatus([shift("a"), support], { lead: shift("a") })).toBe("missed");
+  });
+
+  it("shows the outing as active while the lead is working, even if the support shift is missed", () => {
+    const lead = shift("lead", { status: ShiftStatus.ONGOING });
+    const support = shift("support", { status: ShiftStatus.EXPIRED });
+    expect(outingStatus([lead, support], { lead })).toBe("active");
+  });
+
   it("identifies per-staff outings from shiftModel, ciRole, or multi-client clientIds", () => {
     expect(isPerStaffOuting([shift("a")], { shiftModel: "perStaff" })).toBe(true);
     expect(isPerStaffOuting([shift("a", { ciRole: "lead" })])).toBe(true);

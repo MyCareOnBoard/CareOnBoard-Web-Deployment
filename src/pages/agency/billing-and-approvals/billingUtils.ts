@@ -42,7 +42,8 @@ export function computeBillingAmount(
   hours: number,
   units: number
 ): number {
-  if (payType === "15-min") return (hours * 60) / 15 * rate;
+  // Whole 15-min units, rounded to nearest (8-minute rule), same as backend claims (evv-visit-model unitsFor).
+  if (payType === "15-min") return Math.round((hours * 60) / 15) * rate;
   if (payType === "daily" || payType === "mile") return units * rate;
   return hours * rate;
 }

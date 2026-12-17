@@ -84,7 +84,7 @@ describe("NotesReviewWorkspace", () => {
   it("resets pagination when the selected agency changes", () => {
     const { rerender } = render(<NotesReviewWorkspace agencyId="agency-1" readOnly />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(queryHook).toHaveBeenLastCalledWith(expect.objectContaining({
       agencyId: "agency-1",
       page: 2,
@@ -112,4 +112,22 @@ it("uses goal-alignment review for prevocational training logs", () => {
   rerender(<NotesReviewWorkspace agencyId="agency-1" readOnly={false} />);
   fireEvent.click(screen.getByRole("button", { name: "Approved" }));
   expect(screen.getByText("Goals aligned")).toBeInTheDocument();
+});
+
+it("keeps Review goals for a weekly-log note with linked goals and adds no hint", () => {
+  queryHook.mockReturnValue({ ...result, data: { ...result.data, data: [{ ...result.data.data[0], status: "submitted", activityType: "community-inclusion", hasLinkedGoals: true }] } });
+  render(<NotesReviewWorkspace agencyId="agency-1" readOnly={false} />);
+  expect(screen.getByRole("button", { name: "Review goals" })).toBeInTheDocument();
+  expect(screen.queryByText("No goals linked")).not.toBeInTheDocument();
+  expect(screen.getByText("Submitted notes", { selector: "h2" })).toBeInTheDocument();
+  expect(screen.queryByText("Documents")).not.toBeInTheDocument();
+});
+
+it("offers plain approve and return with a No goals linked hint when a weekly-log note links no goal", () => {
+  queryHook.mockReturnValue({ ...result, data: { ...result.data, data: [{ ...result.data.data[0], status: "submitted", activityType: "community-inclusion", hasLinkedGoals: false }] } });
+  render(<NotesReviewWorkspace agencyId="agency-1" readOnly={false} />);
+  expect(screen.queryByRole("button", { name: "Review goals" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Return" })).toBeEnabled();
+  expect(screen.getByText("No goals linked")).toBeInTheDocument();
 });

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, NotebookText } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, NotebookText } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NOTE_TYPES, type NoteTypeId, getNoteShortLabel, noteTypesForClientType } from "@/lib/notes/noteTypes";
+import { timeAndDay, zoneName } from "@/lib/notes/notesList";
 import { CI_NOTE_TYPES } from "@/lib/api/ci-tracker";
 import { useGetAllSubmittedNotesQuery } from "@/pages/agency/notes/api";
 import EditableNoteActions from "./EditableNoteActions";
@@ -115,7 +116,7 @@ export default function NotesReviewWorkspace({
         <AgencyPageHeader
           icon={NotebookText}
           title="Notes"
-          description="Manage and review all submitted documents"
+          description="Review and approve notes your staff have submitted"
           className="mb-5"
         />
       )}
@@ -169,10 +170,10 @@ export default function NotesReviewWorkspace({
         </div>
       )}
 
-      <AgencyListCard label="Documents" className="mt-4">
+      <AgencyListCard label="Submitted notes" className="mt-4">
         <div className="p-4">
-          <h2 className="text-base font-semibold text-[#10141a] dark:text-[#f4f6f7]">Documents</h2>
-          <p className="text-[13px] text-[#4b535b] dark:text-[#9aa4a8]">Manage and review all submitted documents</p>
+          <h2 className="text-base font-semibold text-[#10141a] dark:text-[#f4f6f7]">Submitted notes</h2>
+          <p className="text-[13px] text-[#4b535b] dark:text-[#9aa4a8]">Review and approve notes your staff have submitted</p>
         </div>
         <div className="overflow-x-auto">
           {isLoading || isFetching ? (
@@ -203,9 +204,14 @@ export default function NotesReviewWorkspace({
                     {showAgencyColumn && <td className={agencyTd}>{note.agencyName}</td>}
                     <td className={agencyTd}>
                       {getNoteShortLabel(note.activityType)}
+                      {note.clientName && <p className="text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">{note.clientName}</p>}
                       {note.ciSessionId && <p className="text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">Group outing</p>}
+                      {CI_REVIEW_TYPES.has(note.activityType) && note.hasLinkedGoals === false && <p className="inline-flex items-center gap-1 text-xs font-medium text-[#8a5a00] dark:text-[#ffd27a]"><AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />No goals linked</p>}
                     </td>
-                    <td className={cn(agencyTd, "whitespace-nowrap text-[13px] text-[#4b535b] dark:text-[#9aa4a8]")}>{note.submittedAt ? formatDistanceToNow(new Date(note.submittedAt), { addSuffix: true }) : "Unknown"}</td>
+                    <td className={cn(agencyTd, "whitespace-nowrap text-[13px] text-[#4b535b] dark:text-[#9aa4a8]")}>{note.submittedAt ? <>
+                      {timeAndDay(note.submittedAt)} {zoneName(undefined, new Date(note.submittedAt))}
+                      <p className="text-[12px]">{formatDistanceToNow(new Date(note.submittedAt), { addSuffix: true })}</p>
+                    </> : "Unknown"}</td>
                     {statusTab === "approved" && <td className={agencyTd}>{CI_REVIEW_TYPES.has(note.activityType) && <AlignmentPill value={note.goalAlignment ?? null} />}</td>}
                     <td className={agencyTd}>
                       <AgencyPill tone={note.status === "approved" ? "green" : "slate"}>{note.status === "approved" ? "Approved" : "Submitted"}</AgencyPill>
@@ -213,7 +219,7 @@ export default function NotesReviewWorkspace({
                     <td className={agencyTd}>
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         <button type="button" onClick={() => openNote(note.id)} className={smallOutline}>View</button>
-                        {!readOnly && statusTab === "submitted" && (CI_REVIEW_TYPES.has(note.activityType)
+                        {!readOnly && statusTab === "submitted" && (CI_REVIEW_TYPES.has(note.activityType) && note.hasLinkedGoals !== false
                           ? <button type="button" onClick={() => openNote(note.id)} className="inline-flex h-8 cursor-pointer items-center rounded-[8px] bg-[#003839] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#0b4c4d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] dark:bg-[#0f7e7d] dark:hover:bg-[#13908f]">Review goals</button>
                           : <EditableNoteActions submissionId={note.id} canEdit={note.activityType!=="career-planning"} onEdit={() => openNote(note.id)} />)}
                       </div>

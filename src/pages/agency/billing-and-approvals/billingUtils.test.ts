@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getClientRate, getStaffRate } from "./billingUtils";
+import { computeBillingAmount, getClientRate, getStaffRate } from "./billingUtils";
 import type { ClientServiceDefinition } from "./api";
 
 const baseService = (): ClientServiceDefinition => ({
@@ -36,5 +36,13 @@ describe("billingUtils rate helpers", () => {
   it("getStaffRate returns 0 when staffRate missing", () => {
     const svc = { ...baseService(), clientRate: "9.61" };
     expect(getStaffRate(svc).rate).toBe(0);
+  });
+});
+
+describe("computeBillingAmount 15-min", () => {
+  it("bills whole units rounded to the nearest 15 minutes", () => {
+    expect(computeBillingAmount(7.5, "15-min", 1.02, 0)).toBe(30); // 61 min -> 4 units
+    expect(computeBillingAmount(7.5, "15-min", 7 / 60, 0)).toBe(0); // 7 min -> 0 units
+    expect(computeBillingAmount(7.5, "15-min", 8 / 60, 0)).toBe(7.5); // 8 min -> 1 unit
   });
 });

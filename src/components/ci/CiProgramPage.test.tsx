@@ -27,6 +27,12 @@ vi.mock("@/lib/api/ci-tracker", async (importOriginal) => {
     listProgramStaff: vi.fn().mockResolvedValue([{ id: "e1", fullName: "Ama Boateng" }]),
   };
 });
+// Times show on the viewer's clock; tests default to an Eastern viewer so stored times read as-is.
+const viewer = vi.hoisted(() => ({ zone: "America/New_York" }));
+vi.mock("@/lib/shift-time", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/shift-time")>()),
+  viewerTimeZone: () => viewer.zone,
+}));
 vi.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { agencyId: "agency-1", userType: "agency" } }) }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/hooks/useEffectiveAgencyMode", () => ({ useEffectiveAgencyMode: () => "ddd" }));
@@ -41,6 +47,9 @@ vi.mock("@/components/ci/CiWeeklyLogGrid", () => ({
   CiWeeklyLogGrid: ({ week }: { week: { weekStart: string; rows: Array<{ clientRef: string }> } | null }) => (
     <div data-testid="weekly-log-grid">{week ? `${week.weekStart}:${week.rows.map((r) => r.clientRef).join(",")}` : "loading-week"}</div>
   ),
+}));
+vi.mock("@/pages/shared/notes/SubmittedNoteModal", () => ({
+  default: ({ submissionId, readOnly }: { submissionId: string; readOnly: boolean }) => <div role="dialog" aria-label="Submitted note">{`${submissionId}:${readOnly ? "read-only" : "editable"}`}</div>,
 }));
 vi.mock("@/components/ci/CiAddClientPanel", () => ({ CiAddClientPanel: () => null }));
 vi.mock("@/components/ci/CiSettingsDialog", () => ({
@@ -103,6 +112,52 @@ describe("CiProgramPage attendance actions", () => {
     childCallbacks.oneToOneOnChanged = undefined;
     childCallbacks.settingsOnSaved = undefined;
     api.dashboard.mockResolvedValue(null);
+    viewer.zone = "America/New_York";
+  });
+
+  it("shows outing, attendance and staff times on the viewer's clock with the zone, and each staff member's state", async () => {
+    viewer.zone = "UTC";
+    const completed = makeSession([
+      makeEntry({ clientId: "c1", clientRef: "AAA111", clientName: "Alice Adams", shiftId: null, attendance: "attended", signIn: "10:02", signOut: "13:00" }),
+    ], {
+      status: "completed",
+      shiftModel: "perStaff",
+      employeeIds: ["e1", "e2"],
+      staffNames: { e1: "Ama Boateng", e2: "Kofi Mensah" },
+      staffShiftClock: { e1: { clockedInAt: "2026-12-10T15:00:00Z", clockedOutAt: "2026-12-10T18:05:00Z" } },
+    });
+    api.listSessions.mockResolvedValue([completed]);
+
+    renderPage();
+    await screen.findByText("Alice Adams");
+    const table = screen.getByRole("table");
+
+    // 09:00-12:00 Eastern on 10 Dec is 14:00-17:00 UTC.
+    expect(screen.getByText("2:00 PM – 5:00 PM UTC")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Central park · 2:00 PM UTC" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Attendance (UTC)" })).toBeInTheDocument();
+    expect(within(table).getByText("3:02 PM")).toBeInTheDocument();
+    expect(within(table).getByText("6:00 PM")).toBeInTheDocument();
+    // The lead signed out; the support staff member never signed in, which blocks nothing.
+    expect(screen.getByText("Signed out 6:05 PM")).toBeInTheDocument();
+    expect(screen.getByText(/Kofi Mensah/)).toBeInTheDocument();
+    expect(screen.getByText("Did not sign in")).toBeInTheDocument();
+  });
+
+  it("saves a time typed on the viewer's clock as the outing's Eastern time", async () => {
+    viewer.zone = "UTC";
+    const s = makeSession([makeEntry({ clientId: "c1", clientName: "Alice Adams", shiftId: null, attendance: "attended", signIn: "10:02" })], { shiftModel: "perStaff" });
+    api.listSessions.mockResolvedValue([s]);
+    api.saveAttendance.mockResolvedValue(s);
+
+    renderPage();
+    const input = await screen.findByLabelText("Sign in time for Alice Adams");
+    expect(input).toHaveValue("15:02");
+    fireEvent.change(input, { target: { value: "15:30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save attendance" }));
+
+    await waitFor(() => expect(api.saveAttendance).toHaveBeenCalled());
+    expect(api.saveAttendance.mock.calls[0][1][0]).toMatchObject({ clientId: "c1", signIn: "10:30" });
   });
 
   it("keeps non-EVV time inputs editable and EVV-clocked times read-only with state-driven row actions", async () => {
@@ -254,6 +309,22 @@ describe("CiProgramPage attendance actions", () => {
     expect(within(table).getByText("1:00 PM")).toBeInTheDocument();
     expect(within(table).queryByLabelText(/Sign (in|out) time for/)).not.toBeInTheDocument();
     expect(within(table).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("opens a client's submitted note in place from the Note column; states without a note stay plain", async () => {
+    api.listSessions.mockResolvedValue([makeSession([
+      makeEntry({ clientId: "c1", clientRef: "AAA111", clientName: "Alice Adams", shiftId: null, attendance: "attended", signIn: "10:02", signOut: "13:00", noteState: "submitted", noteSubmissionId: "sub-1" }),
+      makeEntry({ clientId: "c2", clientRef: "BBB222", clientName: "Bob Brown", shiftId: null, attendance: "attended", signIn: "10:02", signOut: "13:00", noteState: "missing" }),
+      makeEntry({ clientId: "c3", clientRef: "CCC333", clientName: "Cara Clark", shiftId: null, attendance: "absent", absenceReasonCode: "illness" }),
+    ], { status: "completed", shiftModel: "perStaff" })]);
+
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "View note for Alice Adams" }));
+    expect(await screen.findByRole("dialog", { name: "Submitted note" })).toHaveTextContent("sub-1:read-only");
+    expect(screen.queryByRole("button", { name: /View note for (Bob Brown|Cara Clark)/ })).not.toBeInTheDocument();
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Not started").closest("button")).toBeNull();
+    expect(within(table).getByText("Not needed").closest("button")).toBeNull();
   });
 
   it("ignores blank intermediate time edits, clears via Undo sign-in, and hides Did not attend for present rows", async () => {

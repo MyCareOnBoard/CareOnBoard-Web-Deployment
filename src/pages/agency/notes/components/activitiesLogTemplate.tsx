@@ -135,7 +135,7 @@ export default function AgencyActivitiesLogTemplate(
     if (!date) {
       return "";
     }
-    return format(date, "dd.MM.yy");
+    return format(date, "MMM d, yyyy");
   };
 
   useEffect(() => {
@@ -190,6 +190,8 @@ export default function AgencyActivitiesLogTemplate(
         <div className="mb-6">
           <p className="text-[14px] font-semibold leading-[1.4] text-black font-['Urbanist',sans-serif]">
             Name of Individual : {submittedNote?.metadata?.individual}
+            {/* Staff see only this code and write it in their text; show it beside the name so reviewers can match them. */}
+            {ciProgram && submittedNote?.metadata?.clientRef && submittedNote.metadata.clientRef !== submittedNote.metadata.individual && ` (${submittedNote.metadata.clientRef})`}
           </p>
         </div>
 
@@ -430,16 +432,19 @@ export default function AgencyActivitiesLogTemplate(
           </label>
           <Input
             type="text"
-            value={submittedNote?.employee?.fullName || ""}
+            value={submittedNote?.employee?.fullName || submittedNote?.metadata?.employee || ""}
             placeholder=""
             disabled={true}
             className="max-w-md"
           />
           <p className="mt-2 text-[12px] font-normal leading-[normal] text-black font-['Urbanist',sans-serif]">
-            {submittedNote?.submittedAt ? new Date(submittedNote.submittedAt).toLocaleDateString("en-US", {
+            {submittedNote?.submittedAt ? new Date(submittedNote.submittedAt).toLocaleString("en-US", {
               month: "long",
               day: "numeric",
-              year: "numeric"
+              year: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+              timeZoneName: "short"
             }) : currentDate}
           </p>
         </div>

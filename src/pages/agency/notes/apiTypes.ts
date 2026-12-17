@@ -14,6 +14,11 @@ export interface SubmittedNoteSummary {
   employeeId: string;
   employeeName: string;
   activityLogId: string;
+  /** The note's client, when the agency can see them. */
+  clientId?: string | null;
+  clientName?: string | null;
+  /** Weekly-log notes only: whether any submitted row links a goal. */
+  hasLinkedGoals?: boolean;
   activityType: string;
   activityDescription: string;
   submittedAt: string | null;

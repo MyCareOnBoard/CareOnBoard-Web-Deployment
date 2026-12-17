@@ -194,6 +194,20 @@ export function zoneAbbreviation(date: Date, timeZone: string): string {
   }
 }
 
+const hhmmIn = (at: Date, timeZone: string) => at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+
+/** Stored clock text ("04:30" or "06:59:AM", Eastern) on `dateKey` as "HH:mm" on `zone`'s clock; "" when unreadable. */
+export function appClockIn(dateKey: string | null | undefined, clock: string | null | undefined, zone: string = viewerTimeZone()): string {
+  const at = clock ? shiftDateTime(dateKey, clock, APP_TIME_ZONE) : null;
+  return at ? hhmmIn(at, zone) : "";
+}
+
+/** "HH:mm" typed on `zone`'s clock on `dateKey`, as the Eastern "HH:mm" the server keeps; null when unreadable. */
+export function appClockFrom(dateKey: string | null | undefined, clock: string | null | undefined, zone: string = viewerTimeZone()): string | null {
+  const at = clock ? shiftDateTime(dateKey, clock, zone) : null;
+  return at ? hhmmIn(at, APP_TIME_ZONE) : null;
+}
+
 /** "9:00 AM" for an instant in Eastern time (or `timeZone`). */
 export function formatClockTime(date: Date, timeZone: string = APP_TIME_ZONE): string {
   return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });

@@ -5,7 +5,7 @@ vi.mock("./shifts", async (orig) => ({ ...(await orig<typeof import("./shifts")>
 
 import { isScheduledShift } from "./shifts";
 
-import { ciApi, createOutingShifts, createSupportShifts, knownOutingProgram, outingShiftProgram, type CiSession, type CiShiftTemplate } from "./ci-tracker";
+import { ciApi, createOutingShifts, createSupportShifts, formatClock, knownOutingProgram, shiftClockText, outingShiftProgram, type CiSession, type CiShiftTemplate } from "./ci-tracker";
 
 const template: CiShiftTemplate = { date: "2026-12-14", startTime: "10:00", endTime: "14:00", serviceCode: "H2015", notesType: "ci", goalsType: null, location: null };
 
@@ -140,5 +140,21 @@ describe("outing shift program", () => {
     expect(await outingShiftProgram({ ciSessionId: "o9", clientIds: ["c1", "c2"], notesType: null })).toBe("se");
     expect(getSession).toHaveBeenCalledTimes(1);
     getSession.mockRestore();
+  });
+});
+
+describe("shift clock text", () => {
+  it("writes outing staff shifts in the same 12-hour clock text as every other shift", async () => {
+    await createSupportShifts({ agencyId: "a1", sessionId: "o1", employeeIds: ["e1"], template: { ...template, startTime: "04:30", endTime: "14:00" }, clientId: "c1" });
+    expect(createShift.mock.calls[0][0]).toMatchObject({ startTime: "04:30:AM", endTime: "02:00:PM" });
+    expect(shiftClockText("00:05")).toBe("12:05:AM");
+    expect(shiftClockText("06:59:AM")).toBe("06:59:AM");
+  });
+
+  it("reads both stored formats", () => {
+    expect(formatClock("04:30")).toBe("4:30 AM");
+    expect(formatClock("06:59:AM")).toBe("6:59 AM");
+    expect(formatClock("12:00:PM")).toBe("12:00 PM");
+    expect(formatClock("oops")).toBe("oops");
   });
 });

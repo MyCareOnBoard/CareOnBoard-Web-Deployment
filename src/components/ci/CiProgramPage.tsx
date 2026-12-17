@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Building2, Clock, Download, FileClock, Loader2, LogIn, LogOut,
+  AlertTriangle, ArrowLeft, ArrowRight, Building2, Clock, Download, FileClock, FileText, Loader2, LogIn, LogOut,
   Briefcase, HandHeart, Hammer, Home, MapPin, Search, Settings, UserPlus, UserRound, Users, UserX,
 } from "lucide-react";
 import { CiOneToOneSheet } from "@/components/ci/CiOneToOneSheet";
@@ -15,12 +15,14 @@ import { useAuth } from "@/utils/auth";
 import { useToast } from "@/hooks/use-toast";
 import { useEffectiveAgencyMode } from "@/hooks/useEffectiveAgencyMode";
 import { cn } from "@/lib/utils";
-import { shiftTimeZone } from "@/lib/shift-time";
+import { appClockFrom, appClockIn, shiftTimeZone, shiftTimesIn, viewerTimeZone, zoneAbbreviation } from "@/lib/shift-time";
 import { Routes } from "@/routes/constants";
 import {
   ABSENCE_REASONS, CI_NOTE_LABEL, CI_PROGRAMS, CI_PROGRAM_KEYS, absenceReasonLabel, addDays, apiErrorMessage, ciApi, formatCivilDate, formatClock, listProgramStaff, rosterLabel, todayCivil,
   type CiAbsenceReason, type CiAttendance, type CiAttendanceMark, type CiDashboard, type CiProgram, type CiRosterEntry, type CiSession,
 } from "@/lib/api/ci-tracker";
+
+const SubmittedNoteModal = lazy(() => import("@/pages/shared/notes/SubmittedNoteModal"));
 
 const COPY: Record<CiProgram, { title: string; description: string; picker: string; icon: typeof MapPin; history: string; noun: string }> = {
   ci: { title: "Community inclusion", description: "Group outings and community activities. Record who came and for how long.", picker: "Outing", icon: MapPin, history: Routes.agency.communityInclusionHistory, noun: "outing" },
@@ -92,6 +94,7 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
   const [sessions, setSessions] = useState<CiSession[] | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(params.get("ciSessionId"));
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [openNoteId, setOpenNoteId] = useState<string | null>(null);
   const [absentFor, setAbsentFor] = useState<string | null>(null);
   const [absentReason, setAbsentReason] = useState("");
   const [absentCode, setAbsentCode] = useState<CiAbsenceReason | "">("");
@@ -286,7 +289,24 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
   };
 
   const leadName = session ? staffNames.get(session.leadEmployeeId) || "Lead staff" : "";
-  const staffCount = session ? new Set([session.leadEmployeeId, ...session.employeeIds]).size : 0;
+  const staffIds = session ? [...new Set([session.leadEmployeeId, ...session.employeeIds])].filter(Boolean) : [];
+  const staffCount = staffIds.length;
+  // Outing times are stored in Eastern time; show them on the viewer's clock, like Trips.
+  const viewerZone = viewerTimeZone();
+  const times = session ? shiftTimesIn(session, viewerZone) : null;
+  const zoneName = zoneAbbreviation(times?.start ?? new Date(), viewerZone);
+  const showClock = (clock?: string | null) => formatClock((session && appClockIn(session.date, clock, viewerZone)) || clock);
+  const isoClock = (iso: string) => formatClock(new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: viewerZone }));
+  // Each staff member's own sign-in state (display only: support staff never block Complete).
+  const staffStatus = (id: string) => {
+    const mark = session?.staffAttendance?.[id];
+    const shift = session?.staffShiftClock?.[id];
+    if (mark?.signOut) return { label: `Signed out ${showClock(mark.signOut)}`, tone: "green" };
+    if (shift?.clockedOutAt) return { label: `Signed out ${isoClock(shift.clockedOutAt)}`, tone: "green" };
+    if (mark?.signIn) return { label: `Signed in ${showClock(mark.signIn)}`, tone: "neutral" };
+    if (shift?.clockedInAt) return { label: `Signed in ${isoClock(shift.clockedInAt)}`, tone: "neutral" };
+    return completed ? { label: "Did not sign in", tone: "neutral" } : { label: "Not arrived", tone: "amber" };
+  };
 
   return (
     <div className="flex flex-col gap-5 px-4 py-2 sm:px-6">
@@ -347,7 +367,7 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
               className="h-10 min-w-[220px] rounded-[8px] border border-[#dcdfe2] bg-white px-3 text-sm text-[#10141a] dark:border-white/15 dark:bg-[#141b21] dark:text-[#f4f6f7]"
             >
               {!sessions?.length && <option value="">None on this day</option>}
-              {sessions?.map((s) => <option key={s.id} value={s.id}>{s.location?.name || copy.title} · {formatClock(s.startTime)}</option>)}
+              {sessions?.map((s) => { const t = shiftTimesIn(s, viewerZone); return <option key={s.id} value={s.id}>{s.location?.name || copy.title} · {t.startLabel} {zoneAbbreviation(t.start ?? new Date(), viewerZone)}</option>; })}
             </select>
           </label>
           <label className="relative">
@@ -363,17 +383,43 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
       {def.groupOuting && (
         <>
       {session ? (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[12px] border border-[#cfe6e6] bg-[#f2f9f9] px-4 py-3 text-sm text-[#10141a] dark:border-[#1f4d4e] dark:bg-[#0f2a2b] dark:text-[#e6eef0]">
-          <span className="flex items-center gap-1.5 font-medium"><MapPin aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />{session.location?.name || "No location"}{session.location?.address?.address ? ` · ${session.location.address.address}` : ""}</span>
-          <span className="flex items-center gap-1.5"><Clock aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />{formatClock(session.startTime)} – {formatClock(session.endTime)}</span>
-          <span className="flex items-center gap-1.5"><UserRound aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />Lead {leadName}</span>
-          <span className="flex items-center gap-1.5"><Users aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />{session.roster.length} clients{session.guests?.length ? ` · ${session.guests.length} guest${session.guests.length === 1 ? "" : "s"}` : ""} · {staffCount} staff</span>
-          <Link to={`${Routes.agency.scheduling}?date=${session.date}`} className="ml-auto font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]">Open in Shift management</Link>
-          {session.status === "completed" && <Link to={`${Routes.agency.notes}?ciSessionId=${encodeURIComponent(session.id)}`} className="font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]">Notes for this outing</Link>}
-          {session.guests?.length ? (
-            <span className="basis-full text-[13px] text-[#2a3138] dark:text-[#c9d1d4]">
-              Guests (not clients, no shift or billing): {session.guests.map((g) => `${g.name}${g.present ? (g.signIn ? ` ${formatClock(g.signIn)}${g.signOut ? `–${formatClock(g.signOut)}` : ""}` : "") : " (not here)"}`).join(", ")}
-            </span>
+        <div className="rounded-[12px] border border-[#cfe6e6] bg-[#f2f9f9] text-sm text-[#10141a] dark:border-[#1f4d4e] dark:bg-[#0f2a2b] dark:text-[#e6eef0]">
+          <div className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-start md:justify-between">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="flex items-start gap-1.5 font-medium"><MapPin aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#0b5c5d]" /><span>{session.location?.name || "No location"}{session.location?.address?.address ? <span className="font-normal text-[#5b636b] dark:text-[#9aa4a8]"> · {session.location.address.address}</span> : null}</span></span>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#2a3138] dark:text-[#c9d1d4]">
+                <span className="flex items-center gap-1.5"><Clock aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />{times?.startLabel} – {times?.endLabel} {zoneName}</span>
+                <span className="flex items-center gap-1.5"><UserRound aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />Lead {leadName}</span>
+                <span className="flex items-center gap-1.5"><Users aria-hidden="true" className="h-4 w-4 text-[#0b5c5d]" />{session.roster.length} clients{session.guests?.length ? ` · ${session.guests.length} guest${session.guests.length === 1 ? "" : "s"}` : ""} · {staffCount} staff</span>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5">
+              <Link to={`${Routes.agency.scheduling}?date=${session.date}`} className="font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]">Open in Shift management</Link>
+              {session.status === "completed" && <Link to={`${Routes.agency.notes}?ciSessionId=${encodeURIComponent(session.id)}`} className="font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]">Notes for this outing</Link>}
+            </div>
+          </div>
+          {(staffIds.length > 0 || session.guests?.length) ? (
+            <div className="flex flex-col gap-2 border-t border-[#cfe6e6] px-4 py-2.5 text-[13px] text-[#2a3138] dark:border-[#1f4d4e] dark:text-[#c9d1d4]">
+              {staffIds.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                  <span className="font-medium text-[#5b636b] dark:text-[#9aa4a8]">Staff</span>
+                  {staffIds.map((id) => {
+                    const state = staffStatus(id);
+                    return (
+                      <span key={id} className="inline-flex items-center gap-1.5">
+                        {session.staffNames?.[id] || staffNames.get(id) || "Staff member"}{id === session.leadEmployeeId ? " (lead)" : ""}
+                        <Pill label={state.label} tone={state.tone} />
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {session.guests?.length ? (
+                <div>
+                  <span className="font-medium text-[#5b636b] dark:text-[#9aa4a8]">Guests</span> (not clients, no shift or billing): {session.guests.map((g) => `${g.name}${g.present ? (g.signIn ? ` ${showClock(g.signIn)}${g.signOut ? `–${showClock(g.signOut)}` : ""}` : "") : " (not here)"}`).join(", ")}
+                </div>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : sessions && !loadError ? (
@@ -402,16 +448,16 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
           <table className="w-full min-w-[980px] text-sm">
             <thead>
               <tr className="bg-[#f7f8f9] text-left text-xs text-[#5b636b] dark:bg-white/5 dark:text-[#9aa4a8]">
-                {["Attendee", "Service", "Sign in", "Sign out", "Staff", "Status", "Activity log", "Goals", ""].map((h, i) => (
+                {["Attendee", `Attendance (${zoneName})`, "Staff", "Note", "Goals", ""].map((h, i) => (
                   <th key={i} scope="col" className="px-3 py-2.5 font-medium">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {!session ? (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-[#5b636b]">{sessions ? `Pick a day with an ${copy.noun}.` : "Loading…"}</td></tr>
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-[#5b636b]">{sessions ? `Pick a day with an ${copy.noun}.` : "Loading…"}</td></tr>
               ) : roster.length === 0 ? (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-[#5b636b]">No attendees match.</td></tr>
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-[#5b636b]">No attendees match.</td></tr>
               ) : roster.map((e) => {
                 const baseEntry = baseById.get(e.clientId);
                 const absent = e.attendance === "absent";
@@ -430,40 +476,60 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
                         <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e2f2f2] text-xs font-semibold text-[#0b5c5d]">{rosterLabel(e).split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
                         <span>
                           <span className="block font-medium text-[#10141a] dark:text-[#f4f6f7]">{rosterLabel(e)}</span>
-                          <span className="block text-xs font-normal text-[#5b636b]">DDD client</span>
+                          <span className="block text-xs font-normal text-[#5b636b]">DDD client · {e.serviceCode || def.label}</span>
+                          {e.shift?.signInMethod === "attendance" ? <span className="block text-xs font-normal text-[#5b636b]">EVV exempt: client sign-in</span> : null}
                         </span>
                       </span>
                     </th>
-                    <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{e.serviceCode || def.label}{e.shift?.signInMethod === "attendance" ? <span className="block text-xs text-[#5b636b]">EVV exempt: client sign-in</span> : null}</td>
                     <td className="px-3 py-2.5">
-                      {absent ? "—" : signedIn ? (
-                        lockIn ? <span title="Correct EVV times with a manual timesheet">{formatClock(e.signIn)}<span className="sr-only">. Correct EVV times with a manual timesheet</span></span>
-                        : completed ? formatClock(e.signIn)
-                        : <input type="time" aria-label={`Sign in time for ${rosterLabel(e)}`} value={e.signIn!} onChange={(ev) => { if (ev.target.value) edit(e.clientId, { signIn: ev.target.value, attendance: present ? e.attendance : "attended" }); }} className={TIME} />
-                      ) : completed ? "—" : (
-                        <button type="button" className={cn(SMALL, "border-[#9fd6d7] text-[#0b5c5d]")} onClick={() => signIn(e)}><LogIn aria-hidden="true" className="h-3.5 w-3.5" />Sign in</button>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      {absent || !signedIn ? "—" : signedOut ? (
-                        lockOut ? <span title="Correct EVV times with a manual timesheet">{formatClock(e.signOut)}<span className="sr-only">. Correct EVV times with a manual timesheet</span></span>
-                        : completed ? formatClock(e.signOut)
-                        : <input type="time" aria-label={`Sign out time for ${rosterLabel(e)}`} value={e.signOut!} onChange={(ev) => { if (ev.target.value) edit(e.clientId, { signOut: ev.target.value, attendance: present ? e.attendance : "attended" }); }} className={TIME} />
-                      ) : completed ? "—" : (
-                        <button type="button" className={SMALL} onClick={() => signOut(e)}><LogOut aria-hidden="true" className="h-3.5 w-3.5" />Sign out</button>
-                      )}
+                      <div className="flex flex-col items-start gap-1.5">
+                        {absent ? <span title={absenceReasonLabel(e)}><Pill label="Did not attend" tone="neutral" /></span> :
+                          signedOut ? <Pill label="Signed out" tone="green" /> :
+                          signedIn || present ? <Pill label={e.attendance === "late" ? "Arrived late" : "On site"} tone="neutral" /> :
+                          <Pill label="Not arrived" tone="amber" />}
+                        {!absent && (signedIn || !completed) && (
+                          <span className="flex flex-wrap items-center gap-1.5 text-[#2a3138] dark:text-[#c9d1d4]">
+                            {signedIn ? (
+                              lockIn ? <span title="Correct EVV times with a manual timesheet">{showClock(e.signIn)}<span className="sr-only">. Correct EVV times with a manual timesheet</span></span>
+                              : completed ? <span>{showClock(e.signIn)}</span>
+                              : <input type="time" aria-label={`Sign in time for ${rosterLabel(e)}`} value={appClockIn(session.date, e.signIn, viewerZone) || e.signIn!} onChange={(ev) => { if (ev.target.value) edit(e.clientId, { signIn: appClockFrom(session.date, ev.target.value, viewerZone) ?? ev.target.value, attendance: present ? e.attendance : "attended" }); }} className={TIME} />
+                            ) : (
+                              <button type="button" className={cn(SMALL, "border-[#9fd6d7] text-[#0b5c5d]")} onClick={() => signIn(e)}><LogIn aria-hidden="true" className="h-3.5 w-3.5" />Sign in</button>
+                            )}
+                            {signedIn && (
+                              <>
+                                <span aria-hidden="true" className="text-[#9aa4a8]">–</span>
+                                {signedOut ? (
+                                  lockOut ? <span title="Correct EVV times with a manual timesheet">{showClock(e.signOut)}<span className="sr-only">. Correct EVV times with a manual timesheet</span></span>
+                                  : completed ? <span>{showClock(e.signOut)}</span>
+                                  : <input type="time" aria-label={`Sign out time for ${rosterLabel(e)}`} value={appClockIn(session.date, e.signOut, viewerZone) || e.signOut!} onChange={(ev) => { if (ev.target.value) edit(e.clientId, { signOut: appClockFrom(session.date, ev.target.value, viewerZone) ?? ev.target.value, attendance: present ? e.attendance : "attended" }); }} className={TIME} />
+                                ) : completed ? <span>—</span> : (
+                                  <button type="button" className={SMALL} onClick={() => signOut(e)}><LogOut aria-hidden="true" className="h-3.5 w-3.5" />Sign out</button>
+                                )}
+                              </>
+                            )}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 text-[#2a3138] dark:text-[#c9d1d4]">{leadName}</td>
                     <td className="px-3 py-2.5">
-                      {absent ? <span title={absenceReasonLabel(e)}><Pill label="Did not attend" tone="neutral" /></span> :
-                        signedOut ? <Pill label="Signed out" tone="green" /> :
-                        signedIn || present ? <Pill label={e.attendance === "late" ? "Arrived late" : "On site"} tone="neutral" /> :
-                        <Pill label="Not arrived" tone="amber" />}
-                    </td>
-                    <td className="px-3 py-2.5">
                       {absent ? <span className="text-xs text-[#5b636b]">Not needed</span> :
-                        !e.shiftId && session?.shiftModel !== "perStaff" ? <Pill label="No shift" tone="red" /> :
-                        note ? <Pill label={note.label} tone={note.tone} /> : <Pill label="Not started" tone="neutral" />}
+                        !e.shiftId && session?.shiftModel !== "perStaff" ? <Pill label="No shift" tone="red" /> : (
+                        <div className="flex flex-col items-start gap-1.5">
+                          {note ? <Pill label={note.label} tone={note.tone} /> : <Pill label="Not started" tone="neutral" />}
+                          {note && e.noteSubmissionId ? (
+                            <button
+                              type="button"
+                              aria-label={`View note for ${rosterLabel(e)}`}
+                              onClick={() => setOpenNoteId(e.noteSubmissionId!)}
+                              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#0b5c5d] underline underline-offset-2 dark:text-[#7fd3d3]"
+                            >
+                              <FileText aria-hidden="true" className="h-3.5 w-3.5" />View note
+                            </button>
+                          ) : null}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2.5">
                       {e.goalsApproved === false ? (
@@ -548,6 +614,12 @@ export function CiProgramPage({ program: defaultProgram }: { program: CiProgram 
 
       <CiOneToOneSheet program={program} date={date} staffNames={staffNames} canMark={canEditSettings} onChanged={() => { void loadWeek(); }} />
       <AgencyTrips date={date} staffNames={staffNames} openId={movementId} onOpenChange={setMovement} />
+      {openNoteId && (
+        <Suspense fallback={null}>
+          {/* Read-only: approve on the Notes page, which refreshes its own list. */}
+          <SubmittedNoteModal isOpen submissionId={openNoteId} readOnly onClose={() => setOpenNoteId(null)} />
+        </Suspense>
+      )}
 
       {def.weeklyLog && (
         <>

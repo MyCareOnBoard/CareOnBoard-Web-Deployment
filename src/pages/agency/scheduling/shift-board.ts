@@ -302,8 +302,16 @@ export function groupOutings(shifts: Shift[]): BoardItem[] {
   return items;
 }
 
-/** Status for an outing row: missed wins, then in progress, then done once every shift is. */
-export function outingStatus(shifts: Shift[]): BoardStatus {
+/**
+ * Status for an outing row: a completed outing or lead shift is done (support sign-in is
+ * optional, so a pending support shift must not hold it back); a lead in progress is active;
+ * otherwise missed wins, then
+ * in progress, then done once every shift is.
+ */
+export function outingStatus(shifts: Shift[], { outingCompleted = false, lead }: { outingCompleted?: boolean; lead?: Shift } = {}): BoardStatus {
+  if (outingCompleted || (lead && boardStatus(lead) === "completed")) return "completed";
+  // Support sign-in is optional: a lead still working outranks a missed support shift.
+  if (lead && boardStatus(lead) === "active") return "active";
   const statuses = shifts.map(boardStatus);
   if (statuses.includes("missed")) return "missed";
   if (statuses.includes("active")) return "active";

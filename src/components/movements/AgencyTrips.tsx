@@ -4,6 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { PANEL_BODY, SidePanel, DetailRow } from "@/pages/userPanel/records/RecordsKit";
 import MileageMap from "@/pages/userPanel/mileage/components/MileageMap";
 import { cn } from "@/lib/utils";
+import { viewerTimeZone, zoneAbbreviation } from "@/lib/shift-time";
 import {
   movementsApi,
   formatDurationMinutes,
@@ -24,6 +25,10 @@ const STATUS: Record<string, [string, string]> = {
 
 const clock = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "—");
 const tripMinutes = (m: Movement) => (m.endedAt ? Math.max(0, Math.round((new Date(m.endedAt).getTime() - new Date(m.startedAt).getTime()) / 60000)) : minutesSince(m.startedAt));
+// Name maps are keyed by login uid; a trip's employeeId can be an older staff code.
+const staffName = (staffNames: Map<string, string>, m: Movement) => (m.employeeUid && staffNames.get(m.employeeUid)) || staffNames.get(m.employeeId) || "Staff";
+// The zone as it was on the given time (EST vs EDT), not today.
+const zoneLabel = (iso?: string | null) => zoneAbbreviation(iso ? new Date(iso) : new Date(), viewerTimeZone());
 const clientNames = (m: Movement) => m.clients.map((c) => c.clientName || c.clientRef).join(", ");
 
 /**
@@ -63,15 +68,15 @@ export function AgencyTrips({ date, staffNames, openId, onOpenChange }: { date: 
           <table className="w-full min-w-[820px] text-sm">
             <thead>
               <tr className="bg-[#f7f8f9] text-left text-xs text-[#5b636b] dark:bg-white/5 dark:text-[#9aa4a8]">
-                {["Clients", "Staff", "Purpose", "Started", "Time", "Distance", "Status", ""].map((h, i) => <th key={i} scope="col" className="px-3 py-2.5 font-medium">{h}</th>)}
+                {["Clients", "Staff", "Purpose", `Started (${zoneLabel()})`, "Time", "Distance", "Status", ""].map((h, i) => <th key={i} scope="col" className="px-3 py-2.5 font-medium">{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {trips.map((m) => (
                 <tr key={m.id} className="border-t border-[#f0f1f3] dark:border-white/5">
                   <th scope="row" className="px-3 py-2.5 text-left font-medium text-[#10141a] dark:text-[#f4f6f7]">{clientNames(m)}</th>
-                  <td className="px-3 py-2.5">{staffNames.get(m.employeeId) || "Staff"}</td>
-                  <td className="px-3 py-2.5">{m.purposeLabel}{m.destination?.name ? <span className="block text-xs text-[#5b636b]">to {m.destination.name}</span> : null}</td>
+                  <td className="px-3 py-2.5">{staffName(staffNames, m)}</td>
+                  <td className="px-3 py-2.5">{m.purposeLabel}{m.destination?.name ? <>{" "}<span className="block text-xs text-[#5b636b]">to {m.destination.name}</span></> : null}</td>
                   <td className="px-3 py-2.5">{clock(m.startedAt)}</td>
                   <td className="px-3 py-2.5">{formatDurationMinutes(tripMinutes(m))}</td>
                   <td className="px-3 py-2.5">{formatMiles(m.distanceMeters)}</td>
@@ -151,12 +156,12 @@ function TripDrawer({ id, staffNames, onClose, onSaved }: { id: string | null; s
         {error && <p role="alert" className="text-sm text-[#b42318]">{error}</p>}
         {trip && (
           <>
-            <MileageMap position={trip.status === "ended" ? null : trip.lastPoint} path={path} live={false} className="h-[240px] overflow-hidden rounded-[12px]" />
+            <MileageMap position={trip.status === "ended" ? null : trip.lastPoint} path={path} live={false} emptyNote={trip.status === "ended" && path.length < 2 ? "No route was recorded for this trip." : null} className="h-[240px] overflow-hidden rounded-[12px]" />
             <dl>
               <DetailRow label="Clients">{clientNames(trip)}</DetailRow>
-              <DetailRow label="Staff">{staffNames.get(trip.employeeId) || "Staff"}</DetailRow>
+              <DetailRow label="Staff">{staffName(staffNames, trip)}</DetailRow>
               <DetailRow label="Destination">{trip.destination?.name || "Not given"}</DetailRow>
-              <DetailRow label="Time">{clock(trip.startedAt)} – {trip.endedAt ? clock(trip.endedAt) : "now"} ({formatDurationMinutes(tripMinutes(trip))}, {formatMiles(trip.distanceMeters)})</DetailRow>
+              <DetailRow label="Time">{clock(trip.startedAt)} – {trip.endedAt ? clock(trip.endedAt) : "now"} {zoneLabel(trip.startedAt)} ({formatDurationMinutes(tripMinutes(trip))}, {formatMiles(trip.distanceMeters)})</DetailRow>
               {trip.expectedReturnAt && <DetailRow label="Expected back">{clock(trip.expectedReturnAt)}</DetailRow>}
               {trip.report && <DetailRow label="Services provided">{trip.report.servicesDone.map(serviceLabel).join(", ") || "None picked"}</DetailRow>}
             </dl>
@@ -165,7 +170,7 @@ function TripDrawer({ id, staffNames, onClose, onSaved }: { id: string | null; s
                 <textarea className="h-28 rounded-[8px] border border-[#e3e8ea] px-3 py-2 text-[14px] dark:border-white/10 dark:bg-[#141b21]" value={notes} maxLength={2000} disabled={busy} onChange={(e) => setNotes(e.target.value)} />
               </label>
             )}
-            <fieldset className="flex flex-col gap-2">
+            {trip.status !== "ended" && <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 text-[13px] font-medium text-[#10141a] dark:text-[#f4f6f7]">Family live location</legend>
               {trip.clients.map((c) => (
                 <label key={c.clientId} className="flex cursor-pointer items-center justify-between gap-3 rounded-[10px] border border-[#e8edef] px-3 py-2 text-[14px] dark:border-white/10">
@@ -173,7 +178,7 @@ function TripDrawer({ id, staffNames, onClose, onSaved }: { id: string | null; s
                   <input type="checkbox" className="h-4 w-4 accent-[#003839]" checked={sharing[c.clientId] ?? true} disabled={busy} onChange={(e) => void toggleSharing(c.clientId, e.target.checked)} />
                 </label>
               ))}
-            </fieldset>
+            </fieldset>}
           </>
         )}
       </div>

@@ -43,21 +43,40 @@ interface Props {
     live?: boolean;
     /** Why we can't show the caregiver's location, if we can't. */
     locationNote?: string | null;
+    /** Shown instead of a map when there is nothing to draw (e.g. an ended trip with no route). */
+    emptyNote?: string | null;
     className?: string;
 }
 
-function Placeholder({className}: {className?: string}) {
+function Placeholder({className, note}: {className?: string; note?: string | null}) {
     return <div className={className}>
-        <div className="grid h-full w-full place-items-center bg-[#eef1f1] dark:bg-[#16292b]" aria-hidden="true">
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-[#007679]/15 text-[#007679] dark:text-[#7fe0e2]">
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#eef1f1] px-4 text-center dark:bg-[#16292b]">
+            <span aria-hidden="true" className="grid h-12 w-12 place-items-center rounded-full bg-[#007679]/15 text-[#007679] dark:text-[#7fe0e2]">
                 <MapPin className="h-6 w-6"/>
             </span>
+            {note && <p role="status" className="text-[13px] text-[#3d4a50] dark:text-[#c9d3d6]">{note}</p>}
         </div>
     </div>;
 }
 
+// Google calls this global when it rejects the key (API not enabled, referrer not allowed);
+// it then leaves a blank or error box instead of firing loadError.
+const authFailed = {current: false, listeners: new Set<() => void>()};
+if (typeof window !== 'undefined') {
+    (window as unknown as {gm_authFailure?: () => void}).gm_authFailure = () => {
+        authFailed.current = true;
+        authFailed.listeners.forEach(listener => listener());
+    };
+}
+
 function LoadedMap({position, path, live = false, locationNote, className}: Props) {
     const {isLoaded, loadError} = useJsApiLoader({id: GOOGLE_MAPS_LOADER_ID, googleMapsApiKey: apiKey, libraries});
+    const [rejected, setRejected] = useState(authFailed.current);
+    useEffect(() => {
+        const listener = () => setRejected(true);
+        authFailed.listeners.add(listener);
+        return () => { authFailed.listeners.delete(listener); };
+    }, []);
     const [map, setMap] = useState<google.maps.Map | null>(null);
     // The drawn route: the saved legs, then (while moving) on to where the caregiver is now.
     const route = useMemo(() => (live && path.length && position ? [...path, position] : path), [live, path, position]);
@@ -86,7 +105,8 @@ function LoadedMap({position, path, live = false, locationNote, className}: Prop
 
     const [initialCenter] = useState(() => position ?? path[0] ?? FALLBACK_CENTER);
     const [initialZoom] = useState(position ? 15 : 11);
-    if (!isLoaded || loadError) return <Placeholder className={className}/>;
+    if (loadError || rejected) return <Placeholder className={className} note="The map couldn't load."/>;
+    if (!isLoaded) return <Placeholder className={className}/>;
     return <div className={cn('relative', className)}>
         <GoogleMap mapContainerClassName="h-full w-full" center={initialCenter} zoom={initialZoom}
             options={MAP_OPTIONS} onLoad={setMap} onUnmount={() => setMap(null)}>
@@ -114,6 +134,7 @@ function LoadedMap({position, path, live = false, locationNote, className}: Prop
 
 /** The mileage map: where you are and, during a ride, the way you've come. */
 export default function MileageMap(props: Props) {
+    if (props.emptyNote) return <Placeholder className={props.className} note={props.emptyNote}/>;
     if (!apiKey) return <Placeholder className={props.className}/>;
     return <LoadedMap {...props}/>;
 }

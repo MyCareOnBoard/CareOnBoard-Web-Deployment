@@ -40,6 +40,7 @@ import { DeleteConfirmationModal } from "@/components/modals/DeleteConfirmationM
 import { getInitialsFromShiftPersonName } from "@/lib/shift-row-status";
 import { shiftDeleteConfirmMessage } from "@/lib/shift-delete-confirm";
 import { AgencyPageHeader, AgencyStatCard } from "@/components/agency/AgencyShell";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CI_PROGRAMS, ciApi, type CiAttendance, type CiRosterEntry, type CiSession } from "@/lib/api/ci-tracker";
 import { Routes } from "@/routes/constants";
 import { cn } from "@/lib/utils";
@@ -68,6 +69,10 @@ import {
   type BoardStatus,
   type OutingAvatarEntry,
 } from "./shift-board";
+import { appClockIn, zoneAbbreviation, viewerTimeZone } from "@/lib/shift-time";
+
+/** Stored Eastern clock text on `date` as "HH:mm" on the viewer's clock. */
+const viewerClock = (date: string | null | undefined, clock?: string | null) => appClockIn(date, clock, viewerTimeZone()) || clock24(clock);
 
 const PERSON_TYPEAHEAD_LIMIT = 10;
 const PERSON_RESULTS_MERGED_MAX = 15;
@@ -96,6 +101,7 @@ const ATTENDANCE_PILL: Record<CiAttendance, { label: string; className: string }
   absent: { label: "Absent", className: STATUS_PILL.missed.className },
 };
 
+const statSkeleton = <Skeleton className="h-8 w-12" />;
 const OUTLINE_BUTTON =
   "inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-[#dcdfe2] bg-white px-3.5 text-sm font-medium text-[#10141a] transition-colors hover:bg-[#f4f5f6] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:bg-transparent dark:text-[#f4f6f7] dark:hover:bg-white/5";
 const MENU_ITEM =
@@ -183,7 +189,7 @@ function TimeCell({ shift }: { shift: Shift }) {
   const minutes = scheduledMinutes(shift);
   return (
     <div className="text-sm">
-      <p className="whitespace-nowrap text-[#10141a] dark:text-[#f4f6f7]">{clock24(shift.startTime)} – {shift.endTime ? clock24(shift.endTime) : "?"}</p>
+      <p className="whitespace-nowrap text-[#10141a] dark:text-[#f4f6f7]">{viewerClock(shift.date, shift.startTime)} – {shift.endTime ? viewerClock(shift.date, shift.endTime) : "?"}</p>
       {minutes != null && <p className="text-xs text-[#5b636b] dark:text-[#9aa4a8]">{formatDuration(minutes)}</p>}
     </div>
   );
@@ -230,6 +236,7 @@ export default function SchedulingPage() {
   const labels = staffLabels([...effectiveTypes]);
   const { toast } = useToast();
   const [selectedDate, setSelectedDate] = useState<Date>(() => dateFromSearch(location.search));
+  const zoneName = zoneAbbreviation(selectedDate, viewerTimeZone());
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -778,7 +785,7 @@ export default function SchedulingPage() {
       : program ? CI_PROGRAMS[program].label : "Group outing";
     const expanded = expandedOutings.has(item.sessionId);
     const clockedIn = item.shifts.filter((s) => clockSummary(s).clockIn).length;
-    const status = outingStatus(item.shifts);
+    const status = outingStatus(item.shifts, { outingCompleted: session?.status === "completed", lead });
     const attendanceRoute = Routes.agency.communityInclusions;
     const attendanceProgram: Record<string, string> = program && program !== "ci" ? { program } : {};
     const attendanceHref = `${attendanceRoute}?${new URLSearchParams({ ...attendanceProgram, date: lead.date, ciSessionId: item.sessionId }).toString()}`;
@@ -849,7 +856,7 @@ export default function SchedulingPage() {
           <td className="px-3 py-3 text-sm">
             {entry.signIn || entry.signOut ? (
               <p className="whitespace-nowrap text-[#10141a] dark:text-[#f4f6f7]">
-                {clock24(entry.signIn) || "–"} / {clock24(entry.signOut) || "–"}
+                {viewerClock(session?.date || lead.date, entry.signIn) || "–"} / {viewerClock(session?.date || lead.date, entry.signOut) || "–"}
               </p>
             ) : (
               <p className="text-[#8a979d]">–</p>
@@ -962,7 +969,7 @@ export default function SchedulingPage() {
               />
               <div className="min-w-0">
                 <p className="truncate text-sm text-[#10141a] dark:text-[#f4f6f7]" title={staffName}>{staffName}</p>
-                <p className="truncate text-xs text-[#5b636b] dark:text-[#9aa4a8]">Lead{extraStaff ? ` · +${extraStaff} staff` : ""}</p>
+                <p className="truncate text-xs text-[#5b636b] dark:text-[#9aa4a8]">Lead{extraStaff ? ` · +${extraStaff} staff` : ""}{item.shifts.length > 1 ? ` · ${item.shifts.length} shifts` : ""}</p>
               </div>
             </div>
           </td>
@@ -1054,13 +1061,13 @@ export default function SchedulingPage() {
           <AgencyStatCard
             icon={UserRoundCheck}
             label={dayIsToday ? "Active now" : `Active · ${dayLabel}`}
-            value={loading ? "–" : dayStats.active}
+            value={loading ? statSkeleton : dayStats.active}
             footnote="Clocked in and on shift."
           />
           <AgencyStatCard
             icon={CheckCircle2}
             label={dayIsToday ? "Completed today" : `Completed · ${dayLabel}`}
-            value={loading ? "–" : dayStats.completed}
+            value={loading ? statSkeleton : dayStats.completed}
             extra={!loading && dayStats.total > 0 ? (
               <span className="ml-auto h-1.5 w-20 overflow-hidden rounded-full bg-[#dfe3e6] dark:bg-white/10" role="img" aria-label={`${completedShare}% of the day's shifts completed`}>
                 <span className="block h-full rounded-full bg-[#0b8a8c]" style={{ width: `${completedShare}%` }} />
@@ -1071,7 +1078,7 @@ export default function SchedulingPage() {
           <AgencyStatCard
             icon={AlertTriangle}
             label={dayIsToday ? "Missed today" : `Missed · ${dayLabel}`}
-            value={loading ? "–" : dayStats.missed}
+            value={loading ? statSkeleton : dayStats.missed}
             extra={!loading && dayStats.missed > 0 ? (
               <button
                 type="button"
@@ -1086,8 +1093,8 @@ export default function SchedulingPage() {
           <AgencyStatCard
             icon={ClipboardList}
             label={dayIsToday ? "Total today" : `Total · ${dayLabel}`}
-            value={loading ? "–" : dayStats.total}
-            footnote={`Across ${dayStats.clients} client${dayStats.clients === 1 ? "" : "s"}.`}
+            value={loading ? statSkeleton : dayStats.total}
+            footnote={loading ? <Skeleton className="h-3 w-24" /> : `Across ${dayStats.clients} client${dayStats.clients === 1 ? "" : "s"}.`}
           />
         </div>
 
@@ -1385,8 +1392,8 @@ export default function SchedulingPage() {
                     <th scope="col" className="py-2.5 pl-4 pr-3 font-medium">Client</th>
                     <th scope="col" className="px-3 py-2.5 font-medium">{labels.noun}</th>
                     <th scope="col" className="px-3 py-2.5 font-medium">Service</th>
-                    <th scope="col" className="px-3 py-2.5 font-medium">Time</th>
-                    <th scope="col" className="px-3 py-2.5 font-medium">Clock in / out</th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">Time ({zoneName})</th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">Clock in / out ({zoneName})</th>
                     <th scope="col" className="px-3 py-2.5 font-medium">Status</th>
                     <th scope="col" className="py-2.5 pl-3 pr-4 text-right font-medium"><span className="sr-only">Actions</span></th>
                   </tr>

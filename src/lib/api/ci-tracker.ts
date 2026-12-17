@@ -6,6 +6,7 @@
  */
 import axiosClient from "../axios";
 import { createShift, ShiftStatus, ShiftType, SubmissionStatus, type Shift } from "./shifts";
+import { clockMinutes } from "@/lib/shift-time";
 import { listEmployees, type Employee } from "./employees";
 import { assignmentDecisionError, type AssignmentAcknowledgment, type AssignmentDecision } from "./assignment-decision";
 import { createGoalDocument, getDocumentsByClient, DocumentType, SubmissionStatus as GoalStatus, type GoalDocument } from "./goals-and-documents";
@@ -151,6 +152,8 @@ export interface CiRosterEntry {
   noteState: string | null;
   /** The shift that owns this client's note (the billing line once a per-staff outing is completed). */
   noteShiftId?: string | null;
+  /** The submitted or approved note to open in place; null until one is submitted. */
+  noteSubmissionId?: string | null;
   goalsApproved: boolean | null;
 }
 
@@ -180,6 +183,8 @@ export interface CiSession {
   employeeIds: string[];
   /** Staff sign-in/out by employee id; missing means not signed in. */
   staffAttendance?: Record<string, CiStaffMark>;
+  /** Clock-in/out of each staff member's own outing shift, by employee id. */
+  staffShiftClock?: Record<string, { clockedInAt: string | null; clockedOutAt: string | null }>;
   /** Names of the staff on the outing, by employee id. */
   staffNames?: Record<string, string>;
   status: "scheduled" | "in_progress" | "completed" | "cancelled";
@@ -505,12 +510,21 @@ export function weekDates(weekStart: string): string[] {
 }
 
 /** "HH:mm" → "9:05 AM". */
+/** "04:30" → "04:30:AM": the clock format every other shift is stored in. */
+export function shiftClockText(value: string): string {
+  const minutes = clockMinutes(value);
+  if (minutes === null) return value;
+  const hours = Math.floor(minutes / 60);
+  return `${String(hours % 12 || 12).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:${hours >= 12 ? "PM" : "AM"}`;
+}
+
 export function formatClock(value?: string | null): string {
   if (!value) return "";
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
-  if (!match) return value;
-  const hours = Number(match[1]);
-  return `${hours % 12 || 12}:${match[2]} ${hours >= 12 ? "PM" : "AM"}`;
+  // Shifts store "HH:mm" or "06:59:AM"; read both.
+  const minutes = clockMinutes(value);
+  if (minutes === null) return value;
+  const hours = Math.floor(minutes / 60);
+  return `${hours % 12 || 12}:${String(minutes % 60).padStart(2, "0")} ${hours >= 12 ? "PM" : "AM"}`;
 }
 
 export function formatCivilDate(date: string, options: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", year: "numeric" }): string {
@@ -628,8 +642,8 @@ export async function createOutingShifts(args: {
       clientId,
       ciSessionId: args.sessionId,
       date: args.template.date,
-      startTime: args.template.startTime,
-      endTime: args.template.endTime,
+      startTime: shiftClockText(args.template.startTime),
+      endTime: shiftClockText(args.template.endTime),
       location: args.template.location || "Community",
       serviceCode: args.serviceCodes?.[clientId] || args.template.serviceCode,
       notesType: args.template.notesType ?? undefined,
@@ -674,8 +688,8 @@ export async function createSupportShifts(args: {
       ciSessionId: args.sessionId,
       ciRole: args.ciRole || "support",
       date: args.template.date,
-      startTime: args.template.startTime,
-      endTime: args.template.endTime,
+      startTime: shiftClockText(args.template.startTime),
+      endTime: shiftClockText(args.template.endTime),
       location: args.template.location || "Community",
       serviceCode: anchor?.serviceCode || args.serviceCode || args.template.serviceCode,
       ...(anchor?.serviceAuthorizationId ? { serviceAuthorizationId: anchor.serviceAuthorizationId } : {}),
