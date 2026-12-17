@@ -13,7 +13,8 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
     const inputId = props.id || id;
 
     return (
-      <label htmlFor={inputId} className="inline-flex cursor-pointer items-center gap-1">
+      // relative: keeps the sr-only input's containing block on the label, so focusing it can't scroll an overflow-hidden ancestor (e.g. a drawer) to the input's unscrolled static position.
+      <label htmlFor={inputId} className="relative inline-flex cursor-pointer items-center gap-1">
         <input
           type="checkbox"
           id={inputId}

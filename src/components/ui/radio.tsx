@@ -12,7 +12,8 @@ const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
     const inputId = props.id || id;
 
     return (
-      <label htmlFor={inputId} className="inline-flex cursor-pointer items-center gap-1">
+      // relative: keeps the sr-only input on its label so focusing it can't scroll an overflow-hidden drawer (same fix as checkbox.tsx).
+      <label htmlFor={inputId} className="relative inline-flex cursor-pointer items-center gap-1">
         <input
           type="radio"
           id={inputId}

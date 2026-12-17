@@ -76,3 +76,10 @@ it('offers medication verification on a saved client\'s medication finding and r
   rerender(<AssignmentDecision decision={{...blocked, contextKey: JSON.stringify(['agency', 'new', 'staff-a', 'ddd'])}} refresh={refresh} onChange={vi.fn()} />);
   expect(screen.queryByRole('button', {name: 'Verify medication training'})).toBeNull();
 });
+it('keeps the sr-only warnings checkbox positioned on its label so ticking it cannot scroll the outing drawer blank', () => {
+  // jsdom has no layout; the real failure was the drawer (overflow-hidden) scrolling to the input's unscrolled static position.
+  render(<AssignmentDecision decision={warning} refresh={vi.fn()} onChange={vi.fn()} />);
+  const box = screen.getByLabelText('I reviewed these warnings');
+  expect(box).toHaveClass('sr-only');
+  expect(box.closest('label')).toHaveClass('relative');
+});
