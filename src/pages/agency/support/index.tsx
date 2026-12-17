@@ -87,7 +87,7 @@ export default function AgencySupportPage() {
           />
         </div>
       ) : view === "videos" ? (
-        <HelpVideosPanel />
+        <HelpVideosPanel askHref={`${BASE}?view=careonboard`} />
       ) : (
         <SupportDesk desk="agency" variant="agency" />
       )}
