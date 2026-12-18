@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api/support", () => ({}));
 
 import type { HelpVideo } from "@/lib/helpVideos";
-import { isYouTubeId, youTubeEmbedUrl } from "@/lib/helpVideos";
+import { HELP_VIDEOS, isYouTubeId, youTubeEmbedUrl } from "@/lib/helpVideos";
 import { HELP_VIDEOS_PAGE_SIZE, HelpVideosPanel } from "./HelpVideosPanel";
 
 const videos: HelpVideo[] = [
@@ -125,6 +125,13 @@ describe("HelpVideosPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Care, 11 videos" }));
     expect(items()).toHaveLength(HELP_VIDEOS_PAGE_SIZE);
     expect(screen.getByRole("button", { name: /Load more videos \(1 more\)/ })).toBeInTheDocument();
+  });
+
+  it("gives every topic its own address and a usable video id, or none", () => {
+    const ids = HELP_VIDEOS.map((video) => video.youtubeId).filter(Boolean);
+    expect(ids.every(isYouTubeId)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(HELP_VIDEOS.map((video) => video.slug)).size).toBe(HELP_VIDEOS.length);
   });
 
   it("accepts only well-formed YouTube ids", () => {
