@@ -18,6 +18,7 @@ const NotificationsTab = lazy(() => import("./components/NotificationTab"));
 const AgencyPayrollSetupTab = lazy(() => import("./components/AgencyPayrollSetupTab"));
 const MyPayrollTab = lazy(() => import("@/features/payroll/components/MyPayrollTab"));
 const EvvSettingsTab = lazy(() => import("./components/EvvSettingsTab"));
+const AssignmentPolicySection = lazy(() => import("./components/AssignmentPolicySection"));
 
 
 
@@ -47,6 +48,8 @@ export default function AgencySettingsPage() {
       { id: "agencyInfo", label: "Agency information" },
 
       { id: "notification", label: "Notifications" },
+
+      { id: "assignmentChecks", label: "Assignment checks" },
 
     ];
 
@@ -91,7 +94,7 @@ export default function AgencySettingsPage() {
       <AgencyPageHeader
         icon={Settings}
         title="Settings"
-        description="Your account, agency details, notifications and payroll setup."
+        description="Your account, agency details, notifications, assignment checks and payroll setup."
       />
 
       <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
@@ -161,6 +164,14 @@ export default function AgencySettingsPage() {
 
           </TabPanel>
 
+        )}
+
+        {visitedTabs.has("assignmentChecks") && user?.agencyId && (
+          <TabPanel tabId="assignmentChecks" activeTab={activeTab}>
+            <Suspense fallback={<SettingsTabSkeleton variant="form" cardCount={1} />}>
+              <AssignmentPolicySection agencyId={user.agencyId} />
+            </Suspense>
+          </TabPanel>
         )}
 
         {canViewEvv && visitedTabs.has("evv") && (

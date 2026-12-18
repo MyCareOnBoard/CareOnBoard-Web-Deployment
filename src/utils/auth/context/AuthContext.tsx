@@ -37,7 +37,6 @@ interface AuthContextType {
   ) => Promise<void>
   logout: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
-  createUser: (fullName: string) => Promise<void>
   getToken: (forceRefresh?: boolean) => Promise<string | null>
   refreshProfile: () => Promise<User | null>
   acceptFamilyProfile: (nextUser: User) => void
@@ -194,19 +193,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   /**
-   * Create user in backend
-   */
-  const createUser = async (fullName: string) => {
-    try {
-      const { createUser: createBackendUser } = await import("../api/client")
-      await createBackendUser(fullName)
-    } catch (error: any) {
-      console.error('[createUser] Failed to create user in backend:', error)
-      throw error
-    }
-  }
-
-  /**
    * Logout current user
    */
   const logout = async () => {
@@ -275,7 +261,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     logout,
     resetPassword,
     getToken,
-    createUser,
     refreshProfile,
     acceptFamilyProfile,
   }

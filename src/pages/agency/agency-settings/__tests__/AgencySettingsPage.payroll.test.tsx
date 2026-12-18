@@ -15,6 +15,7 @@ vi.mock("../components/AccountTab", () => ({ default: () => <div>account</div> }
 vi.mock("../components/AgencyPayrollSetupTab", () => ({ default: ({ scope, active }: any) => { payrollActiveStates.push(active); return <div data-testid="payroll-scope" data-active={String(active)}>{scope.actorUid}:{scope.agencyId}</div>; } }));
 vi.mock("@/features/payroll/components/MyPayrollTab", () => ({ default: ({ scope, active }: any) => <div data-testid="my-payroll-scope">{active ? `${scope.audience}:${scope.actorUid}:${scope.agencyId}:${scope.employmentId || "unavailable"}` : "inactive"}</div> }));
 vi.mock("../components/AgencyInfoTab", () => ({ default: () => null })); vi.mock("../components/NotificationTab", () => ({ default: () => null }));
+vi.mock("../components/AssignmentPolicySection", () => ({ default: () => null }));
 const LocationProbe = () => <output data-testid="location">{useLocation().search}</output>;
 const PathProbe = () => <output data-testid="path">{useLocation().pathname}</output>;
 const expectLocation = async (search: string) => {
@@ -49,7 +50,7 @@ describe("Agency Settings payroll tab", () => {
     const interaction = userEvent.setup();
     render(<MemoryRouter initialEntries={["/settings?from=notice"]}><AgencySettingsPage /><LocationProbe /></MemoryRouter>);
 
-    for (const [label, tab] of [["Account", "account"], ["Agency information", "agencyInfo"], ["Notifications", "notification"], ["Payroll setup", "myPayroll"], ["Agency payroll setup", "payrollSetup"]] as const) {
+    for (const [label, tab] of [["Account", "account"], ["Agency information", "agencyInfo"], ["Notifications", "notification"], ["Assignment checks", "assignmentChecks"], ["Payroll setup", "myPayroll"], ["Agency payroll setup", "payrollSetup"]] as const) {
       await interaction.click(screen.getByRole("tab", { name: label }));
       await expectLocation(`?from=notice&tab=${tab}`);
     }

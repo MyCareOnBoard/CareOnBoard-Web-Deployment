@@ -45,7 +45,7 @@ export function AssignmentDecision({decision, loading, error, refresh, draft, on
   const inactiveTitle = inactiveReason === 'before_cutoff' ? `Blocked · ${context === 'shift' ? 'shift is' : 'service ends'} before assignment checks start`
     : inactiveReason === 'no_applicable_checks' ? 'Blocked · no enabled check applies to this assignment'
     : inactiveReason === 'checks_disabled' ? 'Blocked · assignment checks are turned off' : 'Blocked · no applicable assignment checks enabled';
-  const settingsLink = <a href="/agency/agency-settings?tab=agencyInfo" className="text-primary underline underline-offset-2 hover:no-underline">Settings → Agency Information → Assignment checks</a>;
+  const settingsLink = <a href="/agency/agency-settings?tab=assignmentChecks" className="text-primary underline underline-offset-2 hover:no-underline">Settings → Assignment checks</a>;
   const title = loading ? 'Checking requirements…' : unavailable ? 'Checks unavailable' : decision?.state === 'inactive' ? inactiveTitle : status === 'CLEARED' ? 'Cleared · configured requirements passed' : staffRejected ? 'Staff not selected · requirements not met' : status === 'BLOCKED' ? 'Blocked · requirements need attention' : 'Warning · requirements need review';
   const color = loading || unavailable ? 'bg-slate-50 text-foreground' : status === 'CLEARED' ? 'bg-emerald-50 text-emerald-800' : status === 'BLOCKED' && !staffRejected ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-900';
   return <section ref={panel} tabIndex={-1} className="my-4 overflow-hidden rounded-2xl border border-[#dce6e8] bg-white text-sm" aria-label="Assignment checks" aria-live="polite">

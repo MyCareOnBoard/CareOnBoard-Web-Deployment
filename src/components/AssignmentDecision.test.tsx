@@ -40,7 +40,7 @@ it('shows a blocked inactive policy with settings and recheck actions', () => {
   render(<AssignmentDecision decision={{state: 'inactive', contextKey: 'pair', policyRevision: 0, evaluatedAt: warning.evaluatedAt, findings: [], hasRestrictedFindings: false, canAcknowledge: false}} refresh={vi.fn()} onChange={vi.fn()} />);
   expect(screen.getByText('Blocked · no applicable assignment checks enabled')).toBeInTheDocument();
   expect(screen.queryByText(/Cleared/)).not.toBeInTheDocument();
-  expect(screen.getByRole('link', {name: 'Settings → Agency Information → Assignment checks'})).toHaveAttribute('href', '/agency/agency-settings?tab=agencyInfo');
+  expect(screen.getByRole('link', {name: 'Settings → Assignment checks'})).toHaveAttribute('href', '/agency/agency-settings?tab=assignmentChecks');
   expect(screen.getByRole('button', {name: 'Recheck requirements'})).toBeEnabled();
 });
 
