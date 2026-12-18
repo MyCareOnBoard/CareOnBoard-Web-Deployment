@@ -18,21 +18,21 @@ export type HelpVideo = {
 
 export const HELP_VIDEO_CATEGORIES: HelpVideoCategory[] = ["People", "Money", "Care", "Admin"];
 
-const topic = (title: string, category: HelpVideoCategory, slug: string): HelpVideo => ({ slug, title, category, youtubeId: "" });
+const topic = (title: string, category: HelpVideoCategory, slug: string, youtubeId = ""): HelpVideo => ({ slug, title, category, youtubeId });
 
 export const HELP_VIDEOS: HelpVideo[] = [
-  topic("Agency care", "Admin", "agency-care"),
-  topic("AI Automation", "Admin", "ai-automation"),
-  topic("Announcement", "Admin", "announcement"),
-  topic("Applicant", "People", "applicant"),
-  topic("Claims", "Money", "claims"),
-  topic("Client Management", "Care", "client-management"),
-  topic("Community inclusion", "Care", "community-inclusion"),
-  topic("Day Program", "Care", "day-program"),
+  topic("Agency care", "Admin", "agency-care", "ftm0XvHP08s"),
+  topic("AI Automation", "Admin", "ai-automation", "Gkx3t--IVgs"),
+  topic("Announcement", "Admin", "announcement", "y2kWp1J45cE"),
+  topic("Applicant", "People", "applicant", "BTkas5N4Vzs"),
+  topic("Claims", "Money", "claims", "y2IhCuZXWPs"),
+  topic("Client Management", "Care", "client-management", "hTWBRzi91GQ"),
+  topic("Community inclusion", "Care", "community-inclusion", "wIGJxsmL_No"),
+  topic("Day Program", "Care", "day-program", "xuP4H24JMMg"),
   topic("DSP Expense", "Money", "dsp-expense"),
   topic("DSP Management", "People", "dsp-management"),
-  topic("Expense", "Money", "expense"),
-  topic("Financial Overview", "Money", "financial-overview"),
+  topic("Expense", "Money", "expense", "GgZ6qOU8Rsc"),
+  topic("Financial Overview", "Money", "financial-overview", "S5XfXk4byak"),
   topic("Growth", "Admin", "growth"),
   topic("HHAeXchange", "Admin", "hhaexchange"),
   topic("Incidents", "Care", "incidents"),
