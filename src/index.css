@@ -250,6 +250,42 @@ body {
     }
 }
 
+/* Help videos: player text fades on switch; cards rise in after "Load more" (delay set per card). */
+@keyframes help-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes help-rise-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.animate-help-fade-in {
+    animation: help-fade-in 0.25s ease-out;
+}
+
+.animate-help-rise-in {
+    animation: help-rise-in 0.3s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-help-fade-in,
+    .animate-help-rise-in {
+        animation: none;
+    }
+}
+
 * {
     font-family: "Urbanist", system-ui, sans-serif;
 }
