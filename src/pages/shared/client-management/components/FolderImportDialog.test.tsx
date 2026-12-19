@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes as RouterRoutes, useNavigate, useSearchParams } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import FolderImportDialog from "./FolderImportDialog";
-import { folderImportSession } from "../utils/folderImport";
+import { folderImportSession, resetClassifyOff } from "../utils/folderImport";
 
 function fileAt(path: string, type = "application/pdf") {
   const file = new File(["%PDF"], path.split("/").pop()!, { type });
@@ -19,6 +19,8 @@ vi.mock("../utils/folderAutoCreate", async (original) => ({ ...(await original<t
 const notifyClientImportReview = vi.fn().mockResolvedValue({ notified: true, count: 1 });
 vi.mock("@/lib/api/client-import-review", () => ({ notifyClientImportReview: (...args: unknown[]) => notifyClientImportReview(...args) }));
 vi.mock("@/lib/api/services", () => ({ listServices: vi.fn().mockResolvedValue([]) }));
+const classify = vi.fn();
+vi.mock("@/lib/api/gemini", async (original) => ({ ...(await original<typeof import("@/lib/api/gemini")>()), classifyClientDocumentViaApi: (...args: unknown[]) => classify(...args) }));
 
 // setupTests mocks useNavigate; search params come from the real router.
 const navigate = vi.fn();
@@ -35,7 +37,7 @@ function renderDialog(initial = "/agency/clients", props: Partial<React.Componen
   </MemoryRouter>);
 }
 
-afterEach(() => folderImportSession.clear());
+afterEach(() => { folderImportSession.clear(); resetClassifyOff(); classify.mockReset(); });
 
 test("lists one client per subfolder and leaves a likely duplicate out of Create", () => {
   renderDialog();
@@ -93,6 +95,38 @@ test("lets the user pick DDD or HHA when no program view is selected", () => {
   fireEvent.change(screen.getByLabelText("Choose folder"), { target: { files: [fileAt("Intake/Ann/plan of care.pdf")] } });
   expect(folderImportSession.get("owner")?.mode).toBe("hha");
   expect(screen.getByText("Read for details · Plan of Care (POC)")).toBeInTheDocument();
+});
+
+test("blocks per-client create while file contents are checked; Skip keeps answers already in and moves focus", async () => {
+  classify.mockImplementation((file: File, { signal }: { signal: AbortSignal }) => file.name === "scan1.pdf"
+    ? Promise.resolve({ docKey: "isp", confidence: 0.95, aiUsed: true })
+    : new Promise((_, reject) => signal.addEventListener("abort", () => reject(Object.assign(new Error("canceled"), { name: "CanceledError" })))));
+  renderDialog();
+  fireEvent.click(screen.getByRole("button", { name: "Import from folder" }));
+  fireEvent.change(screen.getByLabelText("Choose folder"), { target: { files: [fileAt("Intake/Jane Doe/scan1.pdf"), fileAt("Intake/Jane Doe/scan2.pdf"), fileAt("Intake/Sam Lee/ISP.pdf")] } });
+  await waitFor(() => expect(screen.getByText(/1 of 2 checked/)).toBeInTheDocument());
+  expect(screen.getByRole("status")).toHaveTextContent("Checking 2 files whose names don't say what they are.");
+  // Creating now would race the merge of the check's results.
+  expect(screen.getByRole("button", { name: "Create Jane Doe" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create 1 client" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Skip checking file contents" }));
+  await waitFor(() => expect(folderImportSession.get("owner")?.clients[0].files[0]).toMatchObject({ docKey: "isp", source: "model" }));
+  expect(folderImportSession.get("owner")?.clients[0].files[1].docKey).toBeNull();
+  expect(screen.getByRole("button", { name: "Create Jane Doe" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Create 1 client" })).toHaveFocus();
+  expect(screen.getByRole("status")).toHaveTextContent("Skipped checking file contents.");
+});
+
+test("says so when checking file contents stops early on a rate limit", async () => {
+  classify.mockRejectedValue(Object.assign(new Error("Too many requests"), { response: { status: 429 } }));
+  renderDialog();
+  fireEvent.click(screen.getByRole("button", { name: "Import from folder" }));
+  fireEvent.change(screen.getByLabelText("Choose folder"), { target: { files: [fileAt("Intake/Sam Lee/scan1.pdf"), fileAt("Intake/Sam Lee/scan2.pdf"), fileAt("Intake/Sam Lee/scan3.pdf"), fileAt("Intake/Sam Lee/scan4.pdf")] } });
+  await waitFor(() => expect(screen.getByText("Stopped checking file contents — the rest keep their name-based guess.", { selector: "p:not([role=status])" })).toBeVisible());
+  expect(screen.queryByText(/checked$/)).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Stopped checking file contents");
+  expect(classify).toHaveBeenCalledTimes(3);
+  expect(screen.getByRole("button", { name: "Create 1 client" })).toBeEnabled();
 });
 
 test("explains when the folder has no supported files", () => {

@@ -57,6 +57,24 @@ export async function translateToEnglishViaApi(
   return response.data.translatedText;
 }
 
+export type ClientDocumentClassification = { docKey: string | null; confidence: number; aiUsed: boolean; reason?: "disabled" | "unavailable" };
+
+/** Which document slot a file belongs in, read from its content. Off (`reason: "disabled"`) until the server enables it. */
+export async function classifyClientDocumentViaApi(
+  file: File,
+  options: { type: "ddd" | "hha"; signal?: AbortSignal },
+): Promise<ClientDocumentClassification> {
+  const formData = new FormData();
+  formData.append("type", options.type);
+  formData.append("file", file);
+  const response = await axiosClient.post<ClientDocumentClassification>("/gemini/classify-client-document", formData, {
+    timeout: 30_000,
+    signal: options.signal,
+    transformRequest: [(data, headers) => { if (data instanceof FormData) delete headers["Content-Type"]; return data; }],
+  });
+  return response.data;
+}
+
 /** Match backend gemini Cloud Function timeoutSeconds (300). */
 export const EXTRACT_DOCUMENT_TIMEOUT_MS = 300_000;
 
