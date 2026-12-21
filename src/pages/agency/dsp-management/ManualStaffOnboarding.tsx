@@ -432,6 +432,9 @@ export default function ManualStaffOnboarding() {
         const field = DOCUMENT_FIELDS.find((f) => f.id === docId);
         return `Please upload: ${field?.label ?? docId}`;
       }
+      if (docId === "photo-id" && !entry.expiryDate) {
+        return "Please select an expiry date for the photo ID";
+      }
     }
     for (let i = 0; i < 2; i++) {
       const ref = references[i];

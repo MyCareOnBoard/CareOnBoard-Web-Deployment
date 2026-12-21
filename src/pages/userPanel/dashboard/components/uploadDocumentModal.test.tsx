@@ -19,7 +19,7 @@ describe('document upload modal', () => {
   const setIsOpen = vi.fn();
   render(<UserPanelDocumentUpload isOpen setIsOpen={setIsOpen} onComplete={vi.fn()} onError={vi.fn()} documentTypes={types} initialDocumentType="photo-id"/>);
   expect(screen.queryByText('Your agency asked you to upload this document.')).not.toBeInTheDocument();
-  expect(screen.getByText(/Add the expiry date printed on this document/)).toBeInTheDocument();
+  expect(screen.getByText(/Add the expiry date printed on your photo ID/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', {name: 'Cancel'}));
   expect(setIsOpen).toHaveBeenCalledWith(false);
  });
