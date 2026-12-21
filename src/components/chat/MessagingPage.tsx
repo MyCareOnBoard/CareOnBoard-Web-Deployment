@@ -315,7 +315,7 @@ function MessagingPageContent({
                 </div>
             </div> : panel ? <div className="flex h-[calc(100dvh-160px)] min-h-[480px] flex-col rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(16,40,44,0.06)] sm:p-6 dark:bg-[#1b232b]">
                 <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4">
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
                         <h1 className="text-lg font-semibold text-[#10141a] dark:text-[#f4f6f7]">{pageTitle}</h1>
                         {headerSlot}
                     </div>
@@ -334,7 +334,7 @@ function MessagingPageContent({
             </div> : <div className="flex flex-col h-[calc(100vh-160px)] min-h-0">
                 {/* Top Header with New Message Button */}
                 <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-[#e5e7eb] flex-shrink-0">
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
                         <h1 className="text-[20px] sm:text-[24px] md:text-[28px] font-bold text-[#10141a]">{pageTitle}</h1>
                         {headerSlot}
                     </div>
