@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAuth } from "@/utils/auth";
 import { useStaffLabels } from "@/hooks/useStaffLabels";
+import { roleLabel } from "@/lib/roleLabel";
 import type { EmploymentType, StaffBillingType, StaffFormValues } from "@/lib/api/agency-staff";
 import {
   STAFF_ROLE_OPTIONS,
@@ -34,7 +35,7 @@ import {
 interface AddNewUserModalProps {
   open: boolean;
   onClose: () => void;
-  reviewApplicant?: { name: string; email: string };
+  reviewApplicant?: { name: string; email: string; applicantType?: string; role?: string };
   onCreateEmployee?: () => Promise<void>;
   mode?: "create" | "edit";
   initialData?: {
@@ -102,6 +103,9 @@ export default function AddNewUserModal({
 }: AddNewUserModalProps) {
   const { user } = useAuth();
   const { labels } = useStaffLabels();
+  const applicantRoleLabel = reviewApplicant
+    ? roleLabel({ applicantType: reviewApplicant.applicantType, role: reviewApplicant.role })
+    : "";
   const accessLabel = (key: string) =>
     key === "DSP Management" ? `${labels.title} Management` : key;
   const agencyModeOptions: ("ddd" | "hha" | "sc")[] = user?.agency?.supportedClientTypes ?? [];
@@ -348,7 +352,7 @@ export default function AddNewUserModal({
               <p className="text-[14px] text-[#525253]">Choose an account for {reviewApplicant.name}. Their existing login{reviewApplicant.email ? ` (${reviewApplicant.email})` : ""} will be used.</p>
               <fieldset className="space-y-2">
                 <legend className="text-[12px] font-medium text-[#10141a]">Account type</legend>
-                {([ ["employee", "Employee"], ["agency_staff", "Agency administrator (configurable access)"] ] as const).map(([value, label]) => (
+                {([ ["employee", applicantRoleLabel], ["agency_staff", "Agency administrator (configurable access)"] ] as const).map(([value, label]) => (
                   <label key={value} className="flex cursor-pointer items-center gap-2 rounded-[12px] border border-[#cccccd] px-4 py-3 text-[14px] text-[#10141a]">
                     <input type="radio" name="review-account-type" value={value} checked={reviewAccountType === value} onChange={() => setReviewAccountType(value)} disabled={isSaving} />
                     {label}
@@ -826,11 +830,11 @@ export default function AddNewUserModal({
         </div>
 
         {/* Footer Buttons */}
-        <DialogFooter className="flex flex-row gap-[12px] items-center justify-center border-t border-[#eceef0] pt-4 pb-0 w-full shrink-0 mt-auto dark:border-white/10">
+        <DialogFooter className="flex flex-row gap-[12px] items-stretch justify-center border-t border-[#eceef0] pt-4 pb-0 w-full shrink-0 mt-auto dark:border-white/10">
           <button
             onClick={handleClose}
             disabled={isSaving}
-            className="flex-1 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#dcdfe2] bg-white px-4 transition-colors hover:bg-[#f4f6f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-transparent dark:hover:bg-white/5"
+            className="flex-1 inline-flex min-h-10 py-2 text-center cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#dcdfe2] bg-white px-4 transition-colors hover:bg-[#f4f6f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-transparent dark:hover:bg-white/5"
           >
             <span className="text-[14px] font-semibold leading-[1.4] text-[#10141a] dark:text-[#f4f6f7]">
               Cancel
@@ -839,13 +843,13 @@ export default function AddNewUserModal({
           <button
             onClick={handleSave}
             disabled={isSaving || (reviewApplicant && !reviewAccountType) || (reviewAccountType !== "employee" && ((showModePicker && agencyModes.length === 0) || !canSave))}
-            className="flex-1 inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#003839] px-4 transition-colors hover:bg-[#0b4c4d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#0f7e7d] dark:hover:bg-[#13908f]"
+            className="flex-1 inline-flex min-h-10 py-2 text-center cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#003839] px-4 transition-colors hover:bg-[#0b4c4d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#0f7e7d] dark:hover:bg-[#13908f]"
           >
             {isSaving && (
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-solid border-white border-r-transparent"></div>
             )}
             <span className="text-[14px] font-semibold leading-[1.4] text-white">
-              {reviewApplicant ? isSaving ? "Creating..." : reviewAccountType === "agency_staff" ? "Create agency staff account" : reviewAccountType === "employee" ? "Create employee account" : "Select account type" : isSaving
+              {reviewApplicant ? isSaving ? "Creating..." : reviewAccountType === "agency_staff" ? "Create agency staff account" : reviewAccountType === "employee" ? `Create ${applicantRoleLabel} account` : "Select account type" : isSaving
                 ? mode === "create"
                   ? "Adding..."
                   : "Saving..."

@@ -330,8 +330,8 @@ function ApplicantProfilePageContent() {
         uid: data.uid || prev.uid,
         name: data.fullName || prev.name,
         userType: data.userType || '',
-        applicantType: (data as { applicantType?: string }).applicantType || prev.applicantType,
-        role: (data as { role?: string }).role || prev.role,
+        applicantType: data.applicantType,
+        role: data.role,
         avatar: data.profilePictureUrl || prev.avatar,
         address: data.address?.address || prev.address,
         dob: data.dateOfBirth || prev.dob,
@@ -368,7 +368,7 @@ function ApplicantProfilePageContent() {
         // Build the doc map from the shared config (single source of truth),
         // keyed by the applicant's resolved type (default "dsp").
         const fetchedApplicantType: ApplicantType =
-          (data as { applicantType?: string }).applicantType === "support_coordinator" ? "support_coordinator" : (data as { applicantType?: string }).applicantType === "hha" ? "hha" : "dsp";
+          data.applicantType === "support_coordinator" ? "support_coordinator" : data.applicantType === "hha" ? "hha" : "dsp";
         const eligibilityRecord = eligibility as unknown as Record<string, DocumentFile | undefined>;
         const docMap: Record<string, { url?: DocumentFile; label: string }> = {};
         getApplicantDocs(fetchedApplicantType).forEach((def) => {
@@ -1007,13 +1007,20 @@ function ApplicantProfilePageContent() {
               onConfirm={handleConfirmReviewStep}
               onReject={handleOpenRejectReviewStepDialog}
               actionLoading={actionLoading}
+              applicantType={applicant.applicantType}
+              role={applicant.role}
             />
           )}
 
           <AddNewUserModal
             open={showCreateAccountDialog}
             onClose={() => setShowCreateAccountDialog(false)}
-            reviewApplicant={{ name: applicant.name, email: applicant.email || "" }}
+            reviewApplicant={{
+              name: applicant.name,
+              email: applicant.email || "",
+              applicantType: applicant.applicantType,
+              role: applicant.role,
+            }}
             onCreateEmployee={() => handleConfirmReviewStep("systemProfile", "employee")}
             onSave={(staff) => handleConfirmReviewStep("systemProfile", "agency_staff", staff)}
           />

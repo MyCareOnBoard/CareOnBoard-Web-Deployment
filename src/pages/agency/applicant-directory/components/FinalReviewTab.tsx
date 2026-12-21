@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { programLabel } from "@/lib/roleLabel";
 import { CheckCircle2, Circle } from "lucide-react";
 
 export interface ReviewConfirmation {
@@ -22,24 +23,51 @@ interface FinalReviewTabProps {
   onConfirm: (stepKey: keyof ReviewStepsState) => void;
   onReject: (stepKey: keyof ReviewStepsState) => void;
   actionLoading: string | null;
+  applicantType?: string;
+  role?: string;
 }
 
-const reviewStepDefinitions: { key: keyof ReviewStepsState; title: string }[] = [
-  { key: "documentsValid", title: "All documents complete & valid" },
-  { key: "backgroundCheck", title: "Background Check Cleared" },
-  { key: "drugTest", title: "Drug test received and Cleared" },
-  { key: "fingerprint", title: "Fingerprint results received & compliant" },
-  { key: "trainings", title: "Mandatory trainings completed" },
-  { key: "systemProfile", title: "Create applicant profile in DDDS provider system (PCS/SAMS)" },
-  { key: "orientation", title: "Schedule Orientation Date" },
-];
+export function getSystemProfileStepTitle(input: {
+  applicantType?: string;
+  role?: string;
+}): string {
+  switch (programLabel(input)) {
+    case "HHA":
+      return "Create applicant profile in HHA provider system (HHAeXchange)";
+    case "SC":
+      return "Create applicant profile in DDD Support Coordination system (iRecord)";
+    case "DDD":
+    default:
+      return "Create applicant profile in DDD's provider system (PCS/SAMS)";
+  }
+}
+
+function getReviewStepDefinitions(
+  systemProfileTitle: string
+): { key: keyof ReviewStepsState; title: string }[] {
+  return [
+    { key: "documentsValid", title: "All documents complete & valid" },
+    { key: "backgroundCheck", title: "Background Check Cleared" },
+    { key: "drugTest", title: "Drug test received and Cleared" },
+    { key: "fingerprint", title: "Fingerprint results received & compliant" },
+    { key: "trainings", title: "Mandatory trainings completed" },
+    { key: "systemProfile", title: systemProfileTitle },
+    { key: "orientation", title: "Schedule Orientation Date" },
+  ];
+}
 
 export function FinalReviewTab({
   reviewSteps,
   onConfirm,
   onReject,
   actionLoading,
+  applicantType,
+  role,
 }: FinalReviewTabProps) {
+  const reviewStepDefinitions = getReviewStepDefinitions(
+    getSystemProfileStepTitle({ applicantType, role })
+  );
+
   return (
     <div className="rounded-[16px] border border-[#e4e7ea] bg-white p-4 md:p-5 dark:border-white/10 dark:bg-[#1b232b] space-y-4">
       <div>

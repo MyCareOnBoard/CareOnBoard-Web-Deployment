@@ -24,10 +24,37 @@ describe("AddNewUserModal payroll prerequisites", () => {
     expect(screen.getByText("Employment Type")).toBeInTheDocument();
     expect(screen.getByText("Access List")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create agency staff account" })).toBeDisabled();
-    await user.click(screen.getByRole("radio", { name: "Employee" }));
-    const createEmployee = screen.getByRole("button", { name: "Create employee account" });
+    await user.click(screen.getByRole("radio", { name: "DSP" }));
+    const createEmployee = screen.getByRole("button", { name: "Create DSP account" });
     expect(createEmployee).toBeEnabled();
     await user.click(createEmployee);
+    await waitFor(() => expect(onCreateEmployee).toHaveBeenCalledOnce());
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { applicantType: "hha", radioLabel: "Caregiver", submitLabel: "Create Caregiver account" },
+    { applicantType: "support_coordinator", radioLabel: "Support Coordinator", submitLabel: "Create Support Coordinator account" },
+  ])("uses the $radioLabel role label for $applicantType applicants", async ({ applicantType, radioLabel, submitLabel }) => {
+    const user = userEvent.setup();
+    const onCreateEmployee = vi.fn().mockResolvedValue(undefined);
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <AddNewUserModal
+        open
+        onClose={vi.fn()}
+        reviewApplicant={{ name: "Pat Applicant", email: "pat@example.com", applicantType }}
+        onCreateEmployee={onCreateEmployee}
+        onSave={onSave}
+      />,
+    );
+
+    const roleRadio = screen.getByRole("radio", { name: radioLabel });
+    expect(roleRadio).toHaveAttribute("value", "employee");
+    await user.click(roleRadio);
+    const submit = screen.getByRole("button", { name: submitLabel });
+    expect(submit).toBeEnabled();
+    await user.click(submit);
     await waitFor(() => expect(onCreateEmployee).toHaveBeenCalledOnce());
     expect(onSave).not.toHaveBeenCalled();
   });

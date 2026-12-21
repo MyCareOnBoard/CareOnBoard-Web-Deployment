@@ -212,6 +212,8 @@ export interface ApplicantDetailResponse {
   fullName?: string;
   emailVerified?: boolean;
   userType?: string;
+  applicantType?: string;
+  role?: string;
   agencyId?: string;
   createdAt?: FirebaseTimestamp;
   onboardingCompleted?: boolean;
