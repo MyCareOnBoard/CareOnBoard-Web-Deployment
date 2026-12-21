@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 
 export default function CustomDatePicker(
-    { date, setDate, className, inputClassName, iconClassName, iconVariant = "default", placeholder, startMonth, endMonth, align = "start", ariaLabel, disabled = false }: {
+    { date, setDate, className, inputClassName, iconClassName, iconVariant = "default", placeholder, startMonth, endMonth, minDate, align = "start", ariaLabel, disabled = false }: {
         date: Date | null,
         setDate: (date: Date | null) => void;
         className?: string;
@@ -19,6 +19,7 @@ export default function CustomDatePicker(
         placeholder?: string;
         startMonth?: Date;
         endMonth?: Date;
+        minDate?: Date;
         align?: "center" | "start" | "end";
         ariaLabel?: string;
         disabled?: boolean;
@@ -66,7 +67,8 @@ export default function CustomDatePicker(
                     startMonth={startMonth ?? new Date(1924, 0)}
                     endMonth={endMonth ?? new Date()}
                     selected={date ?? undefined}
-                    defaultMonth={date ?? new Date()}
+                    defaultMonth={date ?? (startMonth && startMonth > new Date() ? startMonth : new Date())}
+                    disabled={minDate ? { before: minDate } : undefined}
                     onSelect={(selectedDate) => {
                         if (selectedDate && !disabled) {
                             setDate(selectedDate);

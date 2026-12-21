@@ -5,9 +5,123 @@ import {Toggle} from "@/components/ui/toggle";
 import {Input} from "@/components/ui/input";
 import {cn} from "@/lib/utils"
 import CustomDatePicker from "@/components/ui/datePicker";
+import {format} from "date-fns";
 
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const UTC_MIDNIGHT_ISO_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T00:00:00(?:\.000)?Z$/;
+const PLAN_START_FUTURE_YEARS = 5;
+const PLAN_END_FUTURE_YEARS = 10;
 
-export default function Step10Subscription({formData, onChange, fieldsWithErrors}: any) {
+function formatPlanDateForStorage(date: Date): string {
+    return `${format(date, "yyyy-MM-dd")}T12:00:00.000Z`;
+}
+
+function createValidatedLocalDate(year: number, month: number, day: number): Date | null {
+    const localDate = new Date(year, month - 1, day);
+    return localDate.getFullYear() === year &&
+        localDate.getMonth() === month - 1 &&
+        localDate.getDate() === day
+        ? localDate
+        : null;
+}
+
+function normalizeTimestampDate(date: Date): Date | null {
+    if (Number.isNaN(date.getTime())) return null;
+    if (
+        date.getUTCHours() === 0 &&
+        date.getUTCMinutes() === 0 &&
+        date.getUTCSeconds() === 0 &&
+        date.getUTCMilliseconds() === 0
+    ) {
+        return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    }
+    return date;
+}
+
+function parsePlanDate(value: unknown): Date | null {
+    if (!value) return null;
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? null : value;
+    }
+    if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (!trimmed) return null;
+        const calendarMatch = DATE_ONLY_PATTERN.exec(trimmed) ?? UTC_MIDNIGHT_ISO_PATTERN.exec(trimmed);
+        if (calendarMatch) {
+            return createValidatedLocalDate(
+                Number(calendarMatch[1]),
+                Number(calendarMatch[2]),
+                Number(calendarMatch[3])
+            );
+        }
+        const parsed = new Date(trimmed);
+        return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+    if (typeof value === "object") {
+        const timestamp = value as {
+            toDate?: () => Date;
+            _seconds?: number;
+            seconds?: number;
+            _nanoseconds?: number;
+            nanoseconds?: number;
+        };
+        if (typeof timestamp.toDate === "function") {
+            const converted = timestamp.toDate();
+            return converted instanceof Date ? normalizeTimestampDate(converted) : null;
+        }
+        const seconds = timestamp._seconds ?? timestamp.seconds;
+        if (typeof seconds === "number" && Number.isFinite(seconds)) {
+            const rawNanoseconds = timestamp._nanoseconds ?? timestamp.nanoseconds;
+            const millisOffset =
+                typeof rawNanoseconds === "number" && Number.isFinite(rawNanoseconds)
+                    ? Math.trunc(rawNanoseconds / 1_000_000)
+                    : 0;
+            return normalizeTimestampDate(new Date(seconds * 1000 + millisOffset));
+        }
+    }
+    return null;
+}
+
+export default function Step10Subscription({formData, onChange, fieldsWithErrors = []}: any) {
+    const currentYear = new Date().getFullYear();
+    const parsedPlanStartDate = parsePlanDate(formData.planStartDate);
+    const parsedPlanEndDate = parsePlanDate(formData.planEndDate);
+    const planStartMaxYear = Math.max(
+        currentYear + PLAN_START_FUTURE_YEARS,
+        parsedPlanStartDate ? parsedPlanStartDate.getFullYear() : currentYear
+    );
+    const planEndBaseYear = Math.max(
+        currentYear,
+        parsedPlanStartDate ? parsedPlanStartDate.getFullYear() : currentYear
+    );
+    const planEndMaxYear = Math.max(
+        planEndBaseYear + PLAN_END_FUTURE_YEARS,
+        parsedPlanEndDate ? parsedPlanEndDate.getFullYear() : currentYear
+    );
+    const planStartEndMonth = new Date(planStartMaxYear, 11, 1);
+    const planEndEndMonth = new Date(planEndMaxYear, 11, 1);
+    const planEndMinDate = parsedPlanStartDate
+        ? new Date(
+            parsedPlanStartDate.getFullYear(),
+            parsedPlanStartDate.getMonth(),
+            parsedPlanStartDate.getDate()
+        )
+        : undefined;
+    const planEndStartMonth = (() => {
+        if (!parsedPlanStartDate) return undefined;
+        const startAnchor = new Date(
+            parsedPlanStartDate.getFullYear(),
+            parsedPlanStartDate.getMonth(),
+            1
+        );
+        if (!parsedPlanEndDate) return startAnchor;
+        const endAnchor = new Date(
+            parsedPlanEndDate.getFullYear(),
+            parsedPlanEndDate.getMonth(),
+            1
+        );
+        return endAnchor < startAnchor ? endAnchor : startAnchor;
+    })();
     const tiers = [
         {id: "basic", label: "Basic (50DSPs)"},
         {id: "professional", label: "Professional (90DSPs)"},
@@ -46,7 +160,12 @@ export default function Step10Subscription({formData, onChange, fieldsWithErrors
                             <button
                                 key={tier.id}
                                 type="button"
-                                onClick={() => onChange("subscriptionTier", tier.id)}
+                                onClick={() => {
+                                    onChange("subscriptionTier", tier.id);
+                                    if (tier.id === "basic" && formData.planEndDate) {
+                                        onChange("planEndDate", null);
+                                    }
+                                }}
                                 className={`px-6 py-2 rounded text-[14px] font-medium transition-colors ${
                                     formData.subscriptionTier === tier.id
                                         ? "bg-[#003839] dark:bg-[#0f7e7d] text-white"
@@ -64,8 +183,19 @@ export default function Step10Subscription({formData, onChange, fieldsWithErrors
                             Plan start date
                         </Label>
                         <CustomDatePicker
-                            date={formData.planStartDate}
-                            setDate={(e) => onChange("planStartDate", e)}
+                            ariaLabel="Plan start date"
+                            date={parsedPlanStartDate}
+                            setDate={(e) => {
+                                onChange("planStartDate", e ? formatPlanDateForStorage(e) : "");
+                                if (
+                                    e &&
+                                    parsedPlanEndDate &&
+                                    format(parsedPlanEndDate, "yyyy-MM-dd") < format(e, "yyyy-MM-dd")
+                                ) {
+                                    onChange("planEndDate", null);
+                                }
+                            }}
+                            endMonth={planStartEndMonth}
                             className={cn(
                                 "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
                                 fieldsWithErrors.includes("planStartDate") && "border-[#e5484d]"
@@ -82,8 +212,12 @@ export default function Step10Subscription({formData, onChange, fieldsWithErrors
                             Plan End Date
                         </Label>
                         <CustomDatePicker
-                            date={formData.planEndDate}
-                            setDate={(e) => onChange("planEndDate", e?.toISOString()?.slice(0,10))}
+                            ariaLabel="Plan End Date"
+                            date={parsedPlanEndDate}
+                            setDate={(e) => onChange("planEndDate", e ? formatPlanDateForStorage(e) : null)}
+                            startMonth={planEndStartMonth}
+                            endMonth={planEndEndMonth}
+                            minDate={planEndMinDate}
                             className={cn(
                                 "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
                                 fieldsWithErrors.includes("planEndDate") && "border-[#e5484d]"
