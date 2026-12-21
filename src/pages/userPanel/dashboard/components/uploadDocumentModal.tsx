@@ -46,9 +46,6 @@ const UserPanelDocumentUpload = (
   const [saveDocument, {isLoading: isSavingDocument}] = useSaveDocumentMutation();
   const selectedType = documentTypes.find(doc => doc.value === formData.type);
   const expiryExpected = selectedType?.requiresExpiry ?? false;
-  // Photo ID can't be saved without its expiry date; other expiring types only warn.
-  const expiryRequired = formData.type === 'photo-id';
-  const expiryMissing = expiryRequired && !formData.expiryDate;
   const request = formData.type ? requestedDocuments[formData.type] : undefined;
   const busy = isUploading || isSavingDocument;
 
@@ -65,7 +62,7 @@ const UserPanelDocumentUpload = (
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!formData.file || !formData.type || expiryMissing) return;
+    if (!formData.file || !formData.type) return;
     const formDataInstance = new FormData();
     formDataInstance.append("file", formData.file);
     try {
@@ -223,9 +220,7 @@ const UserPanelDocumentUpload = (
             </div>
             <div className="flex items-start gap-2 rounded-[8px] bg-[#fff6e5] px-3 py-2.5 text-[12px] leading-relaxed text-[#8a5200] dark:bg-[#a76000]/15 dark:text-[#f0c27a]">
               <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true"/>
-              <p>{expiryMissing
-                ? "Add the expiry date printed on your photo ID to upload it."
-                : expiryExpected && !formData.expiryDate
+              <p>{expiryExpected && !formData.expiryDate
                 ? "Add the expiry date printed on this document. Without it, your agency can't assign you shifts until they record one."
                 : "Your agency's HR team reviews every document you upload."}</p>
             </div>
@@ -243,7 +238,7 @@ const UserPanelDocumentUpload = (
             </Button>
             <Button
               type="submit"
-              disabled={busy || !formData.type || !formData.file || expiryMissing}
+              disabled={busy || !formData.type || !formData.file}
               className="h-10 rounded-[8px] bg-[#003839] px-4 text-sm font-semibold text-white hover:bg-[#00494a] dark:bg-[#00a3a7] dark:text-[#06292a] dark:hover:bg-[#33b5b8]"
             >
               {buttonText()}
