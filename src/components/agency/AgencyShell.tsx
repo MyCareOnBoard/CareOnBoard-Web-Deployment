@@ -97,7 +97,7 @@ export function AgencyPageHeader({ icon: Icon, title, description, actions, clas
                     {description && <p className="mt-0.5 text-sm text-[#5b636b] dark:text-[#9aa4a8]">{description}</p>}
                 </div>
             </div>
-            {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+            {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">{actions}</div>}
         </div>
     );
 }
