@@ -236,20 +236,20 @@ The application requires the following environment variables:
 | Variable                    | Description                                              | Example                                                |
 | --------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
 | `VITE_API_BASE_URL`         | Backend API base URL                                     | `https://us-central1-care-on-board.cloudfunctions.net` |
-| `VITE_API_ENVIRONMENT`      | Environment name for API requests (`x-environment`)    | `staging` or `production`                              |
+| `VITE_API_ENVIRONMENT`      | Firestore database the browser reads directly | `staging` or `production`                              |
 | `VITE_FIREBASE_DATABASE_ID` | Optional Firestore DB override (auto-derived if unset) | `staging` or omit for default                         |
 
 ### Configuration
 
-1. **Staging**: Use `VITE_API_ENVIRONMENT=staging`. The frontend auto-connects to the Firestore **staging** database (same DB the backend uses when `x-environment: staging`).
-2. **Production**: Use `VITE_API_ENVIRONMENT=production`. Both API and Firestore use the **(default)** database.
-3. **Development**: `VITE_API_ENVIRONMENT=development` sends API requests to the **(default)** database (backend treats `development` like `production`). Only the literal value `staging` selects the staging DB.
+1. **Staging**: Use `VITE_API_ENVIRONMENT=staging`. The frontend auto-connects to the Firestore **staging** database (it must match the backend's `DATABASE_ID`).
+2. **Production**: Use `VITE_API_ENVIRONMENT=production`. The browser reads the **(default)** database.
+3. **Development**: `VITE_API_ENVIRONMENT=development` reads the **(default)** database. Only the literal value `staging` selects the staging DB.
 
 **Important:** Messaging and notifications use Firestore `onSnapshot` on the client and REST writes on the server. If `VITE_API_ENVIRONMENT` and the Firestore database do not match, conversations and notifications will appear to succeed via API but stay empty in the UI.
 
 ### How It Works
 
-- The axios client automatically includes the `x-environment` header in all API requests (defaults to `staging` if unset).
+- The API chooses its database from its own `DATABASE_ID`; the frontend sends no environment header.
 - [`src/lib/firebase.ts`](src/lib/firebase.ts) selects the Firestore database from `VITE_FIREBASE_DATABASE_ID` or derives it from `VITE_API_ENVIRONMENT`.
 - Authentication tokens are automatically added via the `Authorization: Bearer` header.
 - In dev mode, the browser console logs the resolved API env and Firestore database.
@@ -278,7 +278,6 @@ The application uses a global axios client configured with automatic authenticat
 ### API Client Features
 
 - ✅ Automatic Bearer token authentication
-- ✅ Environment header injection (`x-environment`)
 - ✅ Request/response interceptors
 - ✅ Global error handling
 - ✅ TypeScript type definitions
