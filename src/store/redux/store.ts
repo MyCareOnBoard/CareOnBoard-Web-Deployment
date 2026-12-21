@@ -154,7 +154,8 @@ export const store = configureStore({
             .concat(networkBillingApi.middleware)
             .concat(staffDirectoryApi.middleware)
             .concat(checkPayrollApi.middleware),
-    devTools: process.env.VITE_ENVIRONMENT !== 'production',
+    // Pentest #20: never in a built bundle, whatever VITE_ENVIRONMENT says.
+    devTools: import.meta.env.DEV,
 });
 
 setupListeners(store.dispatch);
