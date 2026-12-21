@@ -6,6 +6,7 @@ import {
   sanitizeWeeklyPartsFromUnknown,
 } from "./sdrWeeklyDistribution";
 import { applySdrAuthorizationOverride } from "./normalizeExtractedServiceAuthorization";
+import { parseIsoOrUsDate, toCivilDate } from "./extractionDateUtils";
 
 /** Best display name for wizard `Service.name` from an extracted SDR/ISP row. */
 export function resolveExtractedServiceDisplayName(
@@ -165,19 +166,6 @@ function priorAuthMetadataOnly(
   return Object.keys(out).length ? out : undefined;
 }
 
-function parseIsoOrUsDate(raw: string | undefined): Date | undefined {
-  const str = String(raw ?? "").trim();
-  if (!str) return undefined;
-  const iso = Date.parse(str);
-  if (!Number.isNaN(iso)) return new Date(iso);
-  const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) {
-    const d = new Date(Number(m[3]), Number(m[1]) - 1, Number(m[2]));
-    if (!Number.isNaN(d.getTime())) return d;
-  }
-  return undefined;
-}
-
 /** Apply SDR enrichment from an extraction service row onto a wizard service (fresh import). */
 export function applySdrEnrichmentFromExtractionRow(
   base: Service,
@@ -190,11 +178,15 @@ export function applySdrEnrichmentFromExtractionRow(
   }
 
   const pa = sanitizePriorAuth(row.priorAuthorization);
+  const parsedStart = parseIsoOrUsDate(pa?.startDate) ?? parseIsoOrUsDate(row.sdrStartDate);
+  const parsedEnd = parseIsoOrUsDate(pa?.endDate) ?? parseIsoOrUsDate(row.sdrEndDate);
+  const parsedStartYmd = toCivilDate(parsedStart);
+  const parsedEndYmd = toCivilDate(parsedEnd);
+  const datesChronologicallyValid =
+    !parsedStartYmd || !parsedEndYmd || parsedEndYmd >= parsedStartYmd;
+  if (parsedStart) next.startAuthDate = parsedStart;
+  if (parsedEnd && datesChronologicallyValid) next.endAuthDate = parsedEnd;
   if (pa) {
-    const parsedStart = parseIsoOrUsDate(pa.startDate);
-    if (parsedStart) next.startAuthDate = parsedStart;
-    const parsedEnd = parseIsoOrUsDate(pa.endDate);
-    if (parsedEnd) next.endAuthDate = parsedEnd;
     const paMeta = priorAuthMetadataOnly(pa);
     if (paMeta) next.sdrPriorAuthorization = paMeta;
   }

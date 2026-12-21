@@ -721,3 +721,185 @@ describe("mergeExtractionDraft ISP procedure flags", () => {
     expect(hha.formData.stage1.tier).toBeUndefined();
   });
 });
+
+describe("mergeExtractionDraft Stage 3 document dates", () => {
+  it("populates ISP issuedOnDate and expiryDate from service auth dates when ISP file is attached, and skips when unattached", () => {
+    const file = new File(["%PDF"], "ISP.pdf", { type: "application/pdf" });
+    const ext = makeExtraction({
+      detectedDocumentType: "isp",
+      draft: {
+        stage2: {
+          outcomes: [
+            {
+              statement: "Goal",
+              services: [
+                { code: "H2021HI", name: "CBS", startAuthDate: "10/01/2026", endAuthDate: "09/30/2027" },
+                { code: "T2021", name: "Day Hab", startAuthDate: "11/01/2026", endAuthDate: "10/31/2027" },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const withFile = mergeExtractionDraft(createInitialAddClientFormData(), ext, { overwrite: true, importFile: file }).formData;
+    const ispDoc = withFile.stage3.docs.find((d) => d.key === "isp");
+    expect(ispDoc?.issuedOnDate?.getFullYear()).toBe(2026);
+    expect(ispDoc?.issuedOnDate?.getMonth()).toBe(9);
+    expect(ispDoc?.issuedOnDate?.getDate()).toBe(1);
+    expect(ispDoc?.expiryDate?.getFullYear()).toBe(2027);
+    expect(ispDoc?.expiryDate?.getMonth()).toBe(9);
+    expect(ispDoc?.expiryDate?.getDate()).toBe(31);
+
+    const withoutFile = mergeExtractionDraft(createInitialAddClientFormData(), ext, { overwrite: true }).formData;
+    const unattachedIsp = withoutFile.stage3.docs.find((d) => d.key === "isp");
+    expect(unattachedIsp?.issuedOnDate).toBeUndefined();
+    expect(unattachedIsp?.expiryDate).toBeUndefined();
+  });
+
+  it("populates HHA POC issuedOnDate and expiryDate from hhaAuthorizations even when catalog drops unmatched rows", () => {
+    const base = createInitialAddClientFormData();
+    base.type = "hha";
+    const pocFile = new File(["%PDF"], "POC.pdf", { type: "application/pdf" });
+    base.stage3.docs = base.stage3.docs.map((d) =>
+      d.key === "poc" ? { ...d, file: pocFile, fileName: pocFile.name } : d,
+    );
+    const ext = makeExtraction({
+      detectedDocumentType: "poc",
+      draft: {
+        type: "hha",
+        stage2: {
+          hhaAuthorizations: [
+            { serviceCode: "T1019", serviceName: "Personal Care", startDate: "12/01/2026", endDate: "05/31/2027" },
+          ],
+        },
+      },
+    });
+
+    const merged = mergeExtractionDraft(base, ext, {
+      overwrite: true,
+      hhaServices: [{ id: "svc-other", code: "S5102", name: "Other", type: "hha", program: "hha" }],
+    }).formData;
+    const pocDoc = merged.stage3.docs.find((d) => d.key === "poc");
+    expect(pocDoc?.issuedOnDate?.getFullYear()).toBe(2026);
+    expect(pocDoc?.issuedOnDate?.getMonth()).toBe(11);
+    expect(pocDoc?.issuedOnDate?.getDate()).toBe(1);
+    expect(pocDoc?.expiryDate?.getFullYear()).toBe(2027);
+    expect(pocDoc?.expiryDate?.getMonth()).toBe(4);
+    expect(pocDoc?.expiryDate?.getDate()).toBe(31);
+  });
+
+  it.each(["pcpt", "bsp", "medicalDocs", "consents"] as const)(
+    "does not overwrite or populate ISP document dates when importing %s",
+    (docType) => {
+      const ispFile = new File(["%PDF"], "ISP.pdf", { type: "application/pdf" });
+      const otherFile = new File(["%PDF"], `${docType}.pdf`, { type: "application/pdf" });
+      const base = createInitialAddClientFormData();
+      base.stage3.docs = base.stage3.docs.map((d) =>
+        d.key === "isp"
+          ? {
+              ...d,
+              file: ispFile,
+              fileName: ispFile.name,
+              issuedOnDate: new Date(2025, 0, 1),
+              expiryDate: new Date(2025, 11, 31),
+            }
+          : d,
+      );
+      const ext = makeExtraction({
+        detectedDocumentType: docType,
+        draft: {
+          stage2: {
+            outcomes: [
+              {
+                statement: "Community",
+                services: [
+                  { code: "H2021", name: "CBS", startAuthDate: "2026-10-01", endAuthDate: "2027-09-30" },
+                ],
+              },
+            ],
+          },
+        },
+      });
+
+      const merged = mergeExtractionDraft(base, ext, { overwrite: true, importFile: otherFile }).formData;
+      const ispDoc = merged.stage3.docs.find((d) => d.key === "isp");
+      expect(ispDoc?.issuedOnDate?.getFullYear()).toBe(2025);
+      expect(ispDoc?.expiryDate?.getFullYear()).toBe(2025);
+    },
+  );
+
+  it("targets the sdr slot (not isp) when detectedDocumentType is sdr", () => {
+    const ispFile = new File(["%PDF"], "ISP.pdf", { type: "application/pdf" });
+    const sdrFile = new File(["%PDF"], "SDR.pdf", { type: "application/pdf" });
+    const base = createInitialAddClientFormData();
+    base.stage3.docs = base.stage3.docs.map((d) =>
+      d.key === "isp" ? { ...d, file: ispFile, fileName: ispFile.name } : d,
+    );
+    const ext = makeExtraction({
+      detectedDocumentType: "sdr",
+      draft: {
+        stage2: {
+          outcomes: [
+            {
+              statement: "Community",
+              services: [
+                { code: "H2021", name: "CBS", sdrStartDate: "2026-10-01", sdrEndDate: "2027-09-30" },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const merged = mergeExtractionDraft(base, ext, { overwrite: true, importFile: sdrFile }).formData;
+    const ispDoc = merged.stage3.docs.find((d) => d.key === "isp");
+    const sdrDoc = merged.stage3.docs.find((d) => d.key === "sdr");
+    expect(ispDoc?.issuedOnDate).toBeUndefined();
+    expect(ispDoc?.expiryDate).toBeUndefined();
+    expect(sdrDoc?.issuedOnDate?.getFullYear()).toBe(2026);
+    expect(sdrDoc?.issuedOnDate?.getMonth()).toBe(9);
+    expect(sdrDoc?.expiryDate?.getFullYear()).toBe(2027);
+    expect(sdrDoc?.expiryDate?.getMonth()).toBe(8);
+  });
+
+  it("preserves existing Stage 3 doc dates when overwrite is false", () => {
+    const ispFile = new File(["%PDF"], "ISP.pdf", { type: "application/pdf" });
+    const base = createInitialAddClientFormData();
+    base.stage3.docs = base.stage3.docs.map((d) =>
+      d.key === "isp"
+        ? {
+            ...d,
+            file: ispFile,
+            fileName: ispFile.name,
+            issuedOnDate: new Date(2025, 0, 15),
+            expiryDate: new Date(2025, 11, 15),
+          }
+        : d,
+    );
+    const ext = makeExtraction({
+      detectedDocumentType: "isp",
+      draft: {
+        stage2: {
+          outcomes: [
+            {
+              statement: "Community",
+              services: [
+                { code: "H2021", name: "CBS", startAuthDate: "2026-10-01", endAuthDate: "2027-09-30" },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const merged = mergeExtractionDraft(base, ext, { overwrite: false, importFile: ispFile }).formData;
+    const ispDoc = merged.stage3.docs.find((d) => d.key === "isp");
+    expect(ispDoc?.issuedOnDate?.getFullYear()).toBe(2025);
+    expect(ispDoc?.issuedOnDate?.getMonth()).toBe(0);
+    expect(ispDoc?.issuedOnDate?.getDate()).toBe(15);
+    expect(ispDoc?.expiryDate?.getFullYear()).toBe(2025);
+    expect(ispDoc?.expiryDate?.getMonth()).toBe(11);
+    expect(ispDoc?.expiryDate?.getDate()).toBe(15);
+  });
+});

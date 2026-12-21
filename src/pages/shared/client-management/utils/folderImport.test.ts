@@ -232,4 +232,27 @@ describe("classifyUnmatchedFiles", () => {
     const [hha] = groupFolderFiles([fileAt("C/Jane/scan1.pdf"), fileAt("C/Jane/scan2.pdf")], "hha");
     expect(setFolderFileDocKey(hha, "Jane/scan1.pdf", null, "hha").autofillFiles.poc.name).toBe("scan2.pdf");
   });
+
+  test("DDD folders pick both ISP and SDR in autofillFiles, and SDR-only folders do not assign SDR to the ISP slot", () => {
+    const [both] = groupFolderFiles([
+      fileAt("Clients/Marcus/ISP - Marcus.pdf"),
+      fileAt("Clients/Marcus/SDR - Marcus.pdf"),
+      fileAt("Clients/Marcus/Consent.pdf"),
+    ], "ddd");
+    expect(both.autofillFiles.file?.name).toBe("ISP - Marcus.pdf");
+    expect(both.autofillFiles.sdr?.name).toBe("SDR - Marcus.pdf");
+    const bothForm = buildFolderImportFormData(both, "ddd").formData;
+    expect(bothForm.stage3.docs.find(d => d.key === "isp")?.file?.name).toBe("ISP - Marcus.pdf");
+    expect(bothForm.stage3.docs.find(d => d.key === "sdr")?.file?.name).toBe("SDR - Marcus.pdf");
+
+    const [sdrOnly] = groupFolderFiles([
+      fileAt("Clients/Alyssa/SDR - Alyssa.pdf"),
+      fileAt("Clients/Alyssa/Consent.pdf"),
+    ], "ddd");
+    expect(sdrOnly.autofillFiles.file).toBeUndefined();
+    expect(sdrOnly.autofillFiles.sdr?.name).toBe("SDR - Alyssa.pdf");
+    const sdrOnlyForm = buildFolderImportFormData(sdrOnly, "ddd").formData;
+    expect(sdrOnlyForm.stage3.docs.find(d => d.key === "isp")?.file).toBeUndefined();
+    expect(sdrOnlyForm.stage3.docs.find(d => d.key === "sdr")?.file?.name).toBe("SDR - Alyssa.pdf");
+  });
 });

@@ -67,6 +67,10 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   formData: AddClientFormData;
   setFormData: React.Dispatch<React.SetStateAction<AddClientFormData>>;
+  /** Folder import: open the dialog and read this SDR file once. */
+  autoStartFile?: File;
+  /** Called when `autoStartFile` begins reading so parents can clear one-shot pending state. */
+  onAutoStart?: () => void;
 };
 
 function formatFileSize(bytes: number): string {
@@ -86,7 +90,14 @@ function validateImportFile(file: File): string | null {
   return null;
 }
 
-export function Stage2SdrImportPanel({ open, onOpenChange, formData, setFormData }: Props) {
+export function Stage2SdrImportPanel({
+  open,
+  onOpenChange,
+  formData,
+  setFormData,
+  autoStartFile,
+  onAutoStart,
+}: Props) {
   const [modalStep, setModalStep] = useState<ModalStep>("pick");
   const [file, setFile] = useState<File | null>(null);
   const [overwrite, setOverwrite] = useState(true);
@@ -98,6 +109,7 @@ export function Stage2SdrImportPanel({ open, onOpenChange, formData, setFormData
   const { toast } = useToast();
 
   const abortRef = useRef<AbortController | null>(null);
+  const autoStartedFileRef = useRef<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const backToPickRef = useRef<HTMLButtonElement>(null);
 
@@ -143,9 +155,10 @@ export function Stage2SdrImportPanel({ open, onOpenChange, formData, setFormData
     if (fileInputRef.current) fileInputRef.current.value = "";
   }, []);
 
+  useEffect(() => () => { abortRef.current?.abort(); }, []);
+
   useEffect(() => {
     if (!open) resetPickState();
-    else setModalStep("pick");
   }, [open, resetPickState]);
 
   useEffect(() => {
@@ -173,16 +186,36 @@ export function Stage2SdrImportPanel({ open, onOpenChange, formData, setFormData
         ...(availableServicesJson ? { availableServicesJson } : {}),
         ...(expectedClientIdentityJson ? { expectedClientIdentityJson } : {}),
       });
+      if (ac.signal.aborted || abortRef.current !== ac) return;
       setExtraction(res);
       setModalStep("review");
     } catch (e: unknown) {
+      if (ac.signal.aborted || abortRef.current !== ac) return;
       const msg = formatGeminiExtractError(e);
       if (msg) setError(msg);
       else setError(null);
     } finally {
-      setLoading(false);
+      if (abortRef.current === ac) {
+        abortRef.current = null;
+        setLoading(false);
+      }
     }
   }
+
+  const handleExtractRef = useRef(handleExtract);
+  handleExtractRef.current = handleExtract;
+
+  useEffect(() => {
+    if (!autoStartFile || autoStartedFileRef.current === autoStartFile) return;
+    // Deferred so StrictMode's mount/unmount/mount check starts the read only once.
+    const timer = window.setTimeout(() => {
+      autoStartedFileRef.current = autoStartFile;
+      onAutoStart?.();
+      onOpenChange(true);
+      void handleExtractRef.current(autoStartFile);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [autoStartFile, onAutoStart, onOpenChange]);
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault();

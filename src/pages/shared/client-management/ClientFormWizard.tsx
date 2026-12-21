@@ -104,9 +104,13 @@ export function ClientFormWizard({
   const [pocGuardOpen, setPocGuardOpen] = useState(false);
   const [generatePocOpen, setGeneratePocOpen] = useState(false);
   const [typeSelected, setTypeSelected] = useState(isEditMode || Boolean(folderImport));
-  // Read the folder's documents once, on first arrival at step 1.
+  // Read the folder's documents once, on first arrival at step 1 (and step 2 for DDD SDR).
   const [folderAutofillPending, setFolderAutofillPending] = useState(Boolean(folderImport));
   useEffect(() => { if (stage !== 1) setFolderAutofillPending(false); }, [stage]);
+  const [folderSdrAutofillPending, setFolderSdrAutofillPending] = useState(
+    Boolean(!isEditMode && folderImport?.autofillFiles.sdr),
+  );
+  const handleFolderSdrAutoStart = useCallback(() => setFolderSdrAutofillPending(false), []);
   const savedClientIdRef = useRef<string | undefined>(clientId);
   const reviewCaptureRef = useRef("");
   const savedAssignmentFormRef = useRef(initialFormData);
@@ -395,6 +399,10 @@ export function ClientFormWizard({
           formData={formData}
           setFormData={setFormData}
           pageTitle={pageTitle}
+          sdrAutoStartFile={
+            !isEditMode && folderSdrAutofillPending ? folderImport?.autofillFiles.sdr : undefined
+          }
+          onSdrAutoStart={handleFolderSdrAutoStart}
         />
         </AssignmentReviewRosterProvider>
       );
@@ -472,6 +480,8 @@ export function ClientFormWizard({
     savedReview,
     assignmentsUnsaved,
     folderAutofillPending,
+    folderSdrAutofillPending,
+    handleFolderSdrAutoStart,
     folderImport,
   ]);
 
@@ -490,7 +500,19 @@ export function ClientFormWizard({
       {folderImport && stage === 1 && (
         <div role="status" className="mb-5 rounded-xl border border-[#cce9ea] bg-[#f2fbfb] px-4 py-3 text-[13px] leading-5 text-[#10141a]">
           <p className="font-semibold [overflow-wrap:anywhere]">Importing from folder: {folderImport.name}</p>
-          <p className="text-[#5c6368]">Documents from the folder are attached in step 3. Review the values read from them before saving.</p>
+          <p className="text-[#5c6368]">
+            {formData.type === "hha"
+              ? folderImport.autofillFiles.poc || folderImport.autofillFiles.clinicalAssessment
+                ? "Documents from the folder are attached in step 3. Review the values read from them before saving."
+                : "Documents from the folder are attached in step 3. No document was read automatically — fill in the fields before saving."
+              : folderImport.autofillFiles.file
+                ? folderImport.autofillFiles.sdr
+                  ? "Documents from the folder are attached in step 3. Review the values read from them before saving; your SDR will be read automatically in step 2."
+                  : "Documents from the folder are attached in step 3. Review the values read from them before saving."
+                : folderImport.autofillFiles.sdr
+                  ? "Documents from the folder are attached in step 3. Complete client details here — your SDR will be read automatically in step 2."
+                  : "Documents from the folder are attached in step 3. No document was read automatically — fill in the fields before saving."}
+          </p>
           {folderImport.unattached.length > 0 && (
             <p className="mt-1 text-[#8a5a00] [overflow-wrap:anywhere]">
               Not matched to a document slot, attach in step 3 if needed: {folderImport.unattached.join(", ")}

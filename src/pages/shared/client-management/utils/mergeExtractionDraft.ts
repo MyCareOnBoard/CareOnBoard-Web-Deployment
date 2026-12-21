@@ -38,6 +38,11 @@ import { applyExtractedAuthorizationFields } from "./normalizeExtractedServiceAu
 import { applyHhaCatalogIdentity } from "./applyHhaCatalogService";
 import type { Service as CatalogService } from "@/lib/api/services";
 import { seedTopLevelFrequencyIntoSdrDetails } from "./mapExtractionSdrFields";
+import {
+  applyDerivedDocDatesToSlot,
+  isExtractedNoDataToken,
+  parseIsoOrUsDate,
+} from "./extractionDateUtils";
 import { EMERGENCY_CONTACT_RELATIONSHIP_VALUES, GUARDIAN_RELATIONSHIP_VALUES } from "../types/formData";
 
 export type MergeExtractionOptions = {
@@ -63,17 +68,6 @@ function normalizeExtractedOptionalEmail(raw: string | undefined): string {
   const s = raw?.trim() ?? "";
   if (!s) return "";
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s : "";
-}
-
-/** Gemini / OCR often emits these when no value exists; treat as absent (leave field empty). */
-function isExtractedNoDataToken(v: unknown): boolean {
-  if (v === undefined || v === null) return false;
-  const t = String(v).trim();
-  if (!t) return false;
-  const compact = t.replace(/\s+/g, "").toLowerCase();
-  if (compact === "n/a" || compact === "n.a." || compact === "n.a") return true;
-  if (/^not\s+applicable$/i.test(t)) return true;
-  return false;
 }
 
 function mergeString(
@@ -209,20 +203,6 @@ const TIER_LETTERS = new Set(["A", "B", "C", "D", "E"]);
 export function normalizeExtractedTier(raw: string | undefined): string {
   const text = String(raw ?? "").trim().toUpperCase().replace(/^TIER\s*[-:]?\s*/, "");
   return TIER_LETTERS.has(text) ? text : "";
-}
-
-function parseIsoOrUsDate(s: string | undefined): Date | undefined {
-  if (!s || !String(s).trim()) return undefined;
-  if (isExtractedNoDataToken(s)) return undefined;
-  const str = String(s).trim();
-  const iso = Date.parse(str);
-  if (!Number.isNaN(iso)) return new Date(iso);
-  const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) {
-    const d = new Date(Number(m[3]), Number(m[1]) - 1, Number(m[2]));
-    if (!Number.isNaN(d.getTime())) return d;
-  }
-  return undefined;
 }
 
 function toYesNo(v: unknown): YesNo {
@@ -1691,6 +1671,64 @@ export function mergeExtractionDraft(
   } else if (file && slot === "unknown") {
     localWarnings.push(
       "We couldn't tell what kind of document this was. Open Healthcare and Documents and attach the file under the right slot.",
+    );
+  }
+
+  // Populate Stage 3 document issuedOnDate / expiryDate from extracted period dates
+  // on attached ISP / POC slots (guarded so unattached slots and inverted dates are skipped).
+  const isHhaExtraction =
+    next.type === "hha" ||
+    draft.type === "hha" ||
+    Boolean(draft.stage2?.hhaAuthorizations?.length);
+
+  if (isHhaExtraction) {
+    const hhaStarts: Date[] = [];
+    const hhaEnds: Date[] = [];
+    const authRows =
+      next.stage2.hhaAuthorizations && next.stage2.hhaAuthorizations.length > 0
+        ? next.stage2.hhaAuthorizations
+        : (draft.stage2?.hhaAuthorizations ?? []).map((row) => ({
+            startDate: parseIsoOrUsDate(row.startDate),
+            endDate: parseIsoOrUsDate(row.endDate),
+          }));
+    for (const row of authRows) {
+      if (row.startDate) hhaStarts.push(row.startDate);
+      if (row.endDate) hhaEnds.push(row.endDate);
+    }
+    if (!hhaStarts.length) {
+      const soc =
+        next.stage2.hhaServiceRequest?.startDate ??
+        parseIsoOrUsDate(draft.stage2?.hhaServiceRequest?.startDate);
+      if (soc) hhaStarts.push(soc);
+    }
+    next.stage3.docs = applyDerivedDocDatesToSlot(
+      next.stage3.docs,
+      "poc",
+      hhaStarts,
+      hhaEnds,
+      overwrite,
+    );
+  } else if (slot === "isp" || slot === "poc" || slot === "sdr" || slot === "unknown") {
+    const dddStarts: Date[] = [];
+    const dddEnds: Date[] = [];
+    for (const outcome of next.stage2.outcomes ?? []) {
+      for (const svc of outcome.services ?? []) {
+        const s =
+          slot === "sdr"
+            ? (svc.startAuthDate ?? svc.sdrStartDate ?? svc.ispEffectiveDate)
+            : (svc.startAuthDate ?? svc.ispEffectiveDate);
+        const e = slot === "sdr" ? (svc.endAuthDate ?? svc.sdrEndDate) : svc.endAuthDate;
+        if (s) dddStarts.push(s);
+        if (e) dddEnds.push(e);
+      }
+    }
+    const targetDocKey: DocKey = slot === "poc" ? "poc" : slot === "sdr" ? "sdr" : "isp";
+    next.stage3.docs = applyDerivedDocDatesToSlot(
+      next.stage3.docs,
+      targetDocKey,
+      dddStarts,
+      dddEnds,
+      overwrite,
     );
   }
 

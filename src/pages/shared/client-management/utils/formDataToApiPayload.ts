@@ -9,9 +9,9 @@ import {
   wizardOutcomesToApiOutcomes,
 } from "./outcomeServices";
 import { hasForm485Document } from "./form485GenerationEligibility";
+import { toCivilDate } from "./extractionDateUtils";
 
 const toIso = (d?: Date) => (d ? d.toISOString() : undefined);
-const toCivilDate = (d?: Date) => (d ? d.toISOString().slice(0, 10) : undefined);
 
 function isRealIsoDate(value: string | undefined): value is string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

@@ -94,8 +94,15 @@ function pickAutofillFiles(files: FolderImportFile[], mode: FolderImportMode): R
     const ordered = [...files].sort((a, b) => Number(/isp|service.?plan/i.test(b.file.name)) - Number(/isp|service.?plan/i.test(a.file.name)));
     return Object.fromEntries(ordered.slice(0, SC_AUTOFILL_MAX_FILES).map((f, index) => [`file-${index}`, f.file]));
   }
-  const isp = files.find(f => f.docKey === "isp") ?? files.find(f => f.docKey === "poc") ?? fallback.find(f => /pdf/.test(f.file.type)) ?? fallback[0];
-  return isp ? { file: isp.file } : {};
+  const out: Record<string, File> = {};
+  const sdr = files.find(f => f.docKey === "sdr");
+  const isp =
+    files.find(f => f.docKey === "isp") ??
+    files.find(f => f.docKey === "poc") ??
+    (!sdr ? fallback.find(f => /pdf/.test(f.file.type)) ?? fallback[0] : undefined);
+  if (isp) out.file = isp.file;
+  if (sdr && sdr.file !== isp?.file) out.sdr = sdr.file;
+  return out;
 }
 
 /**
@@ -269,7 +276,7 @@ export function buildFolderImportFormData(client: FolderImportClient, mode: "ddd
   const docs = createInitialDocs(mode);
   const slots = new Map<DocKey, File[]>();
   const unattached: string[] = [];
-  const fallbackKey: Record<string, DocKey> = { file: "isp", poc: "poc", clinicalAssessment: "clinicalAssessment" };
+  const fallbackKey: Record<string, DocKey> = { file: "isp", sdr: "sdr", poc: "poc", clinicalAssessment: "clinicalAssessment" };
   const autofillKeys = new Map<File, DocKey>(Object.entries(client.autofillFiles).map(([slot, file]) => [file, fallbackKey[slot]]));
   for (const { file, path, docKey } of client.files) {
     const key = docKey ?? autofillKeys.get(file);

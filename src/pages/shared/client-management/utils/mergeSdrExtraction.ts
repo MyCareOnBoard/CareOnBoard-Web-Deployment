@@ -24,6 +24,13 @@ import {
   WEEKLY_DIST_DISPLAY_CAP,
 } from "./sdrWeeklyDistribution";
 import { applySdrAuthorizationOverride } from "./normalizeExtractedServiceAuthorization";
+import {
+  applyDerivedDocDatesToSlot,
+  parseIsoOrUsDate,
+  toCivilDate,
+} from "./extractionDateUtils";
+
+export { parseIsoOrUsDate };
 
 function normalizeOutcomeKey(s: string | undefined): string {
   return String(s ?? "")
@@ -37,6 +44,14 @@ function normalizeNameToken(s: string | undefined): string {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, " ");
+}
+
+/** Normalize procedure/service code for matching: ignore case and internal whitespace while preserving modifiers. */
+function normalizeServiceCodeToken(code: string | undefined): string {
+  return String(code ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "");
 }
 
 /** Derive a one-line display summary from structured SDR fields (nothing stored redundantly). */
@@ -227,7 +242,7 @@ function buildBootstrapSdrImportPreview(
       }
     }
 
-    const codeNorm = (row.code ?? "").trim().toLowerCase();
+    const codeNorm = normalizeServiceCodeToken(row.code);
     const nameNorm = normalizeNameToken(row.name);
     const svc = mapExtractionRowToWizardService(row);
     const hasPayload =
@@ -320,17 +335,36 @@ function buildSdrEnrichmentPatch(row: ExtractionServiceRow, wizardSvc: Service, 
     return !d || !Number.isFinite(d.getTime());
   }
 
+  const existingStart = !wizardAuthDateMissing(wizardSvc.startAuthDate)
+    ? wizardSvc.startAuthDate
+    : undefined;
+  const existingEnd = !wizardAuthDateMissing(wizardSvc.endAuthDate)
+    ? wizardSvc.endAuthDate
+    : undefined;
   const pa = sanitizePriorAuth(row.priorAuthorization);
-  if (pa) {
-    const parsedStart = parseIsoOrUsDate(pa.startDate);
-    if (parsedStart && (overwrite || wizardAuthDateMissing(wizardSvc.startAuthDate))) {
+  const parsedStart = parseIsoOrUsDate(pa?.startDate) ?? parseIsoOrUsDate(row.sdrStartDate);
+  const parsedEnd = parseIsoOrUsDate(pa?.endDate) ?? parseIsoOrUsDate(row.sdrEndDate);
+  const willApplyStart = Boolean(parsedStart && (overwrite || !existingStart));
+  const willApplyEnd = Boolean(parsedEnd && (overwrite || !existingEnd));
+  const candidateStart = willApplyStart ? parsedStart : existingStart;
+  const candidateEnd = willApplyEnd ? parsedEnd : existingEnd;
+  const candidateStartYmd = toCivilDate(candidateStart);
+  const candidateEndYmd = toCivilDate(candidateEnd);
+  const postMergeValid =
+    !candidateStartYmd || !candidateEndYmd || candidateStartYmd <= candidateEndYmd;
+
+  if (postMergeValid) {
+    if (willApplyStart && parsedStart) patch.startAuthDate = parsedStart;
+    if (willApplyEnd && parsedEnd) patch.endAuthDate = parsedEnd;
+  } else if (willApplyStart && willApplyEnd && parsedStart) {
+    // Incoming pair itself is inverted: only keep parsedStart if it won't invert a kept existingEnd.
+    const existingEndYmd = toCivilDate(existingEnd);
+    const parsedStartYmd = toCivilDate(parsedStart);
+    if (!existingEndYmd || (parsedStartYmd && parsedStartYmd <= existingEndYmd)) {
       patch.startAuthDate = parsedStart;
     }
-    const parsedEnd = parseIsoOrUsDate(pa.endDate);
-    if (parsedEnd && (overwrite || wizardAuthDateMissing(wizardSvc.endAuthDate))) {
-      patch.endAuthDate = parsedEnd;
-    }
-
+  }
+  if (pa) {
     const paMeta = priorAuthMetadataOnly(pa);
     if (paMeta && (overwrite || !wizardHasSparsePrior(wizardSvc.sdrPriorAuthorization))) {
       patch.sdrPriorAuthorization = paMeta;
@@ -354,18 +388,6 @@ function buildSdrEnrichmentPatch(row: ExtractionServiceRow, wizardSvc: Service, 
   Object.assign(patch, applySdrAuthorizationOverride(row, { weeklyDerivedTotalHours }));
 
   return patch;
-}
-
-export function parseIsoOrUsDate(raw: string | undefined): Date | undefined {
-  const str = String(raw).trim();
-  const iso = Date.parse(str);
-  if (!Number.isNaN(iso)) return new Date(iso);
-  const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) {
-    const d = new Date(Number(m[3]), Number(m[1]) - 1, Number(m[2]));
-    if (!Number.isNaN(d.getTime())) return d;
-  }
-  return undefined;
 }
 
 type WizardSvcRef = {
@@ -465,7 +487,7 @@ function indexWizard(outcomes: Outcome[]): WizardSvcRef[] {
         outcomeId: o.id,
         serviceId: s.id,
         outcomeKey: normalizeOutcomeKey(o.statement),
-        codeNorm: (s.code ?? "").trim().toLowerCase(),
+        codeNorm: normalizeServiceCodeToken(s.code),
         nameNorm: normalizeNameToken(s.name),
         service: s,
       });
@@ -551,7 +573,7 @@ export function buildSdrImportPreview(
       }
     }
 
-    const codeNorm = (row.code ?? "").trim().toLowerCase();
+    const codeNorm = normalizeServiceCodeToken(row.code);
     const nameNorm = normalizeNameToken(row.name);
     const extProv = row.provider?.trim();
     const resolvedFrequency = resolveExtractedSdrFrequency(row);
@@ -799,6 +821,40 @@ export function buildSdrImportPreview(
   return { matched, needsReview, skipped, keptExisting, warnings };
 }
 
+function collectSdrDateBounds(
+  extraction: ClientExtractionResponse | null | undefined,
+  matchedLines: SdrMatchedPreviewLine[],
+): { starts: Date[]; ends: Date[] } {
+  const starts: Date[] = [];
+  const ends: Date[] = [];
+  const rawRows = flattenExtractionOutcomeServices(extraction);
+  if (rawRows.length > 0) {
+    for (const { row } of rawRows) {
+      const pa = sanitizePriorAuth(row.priorAuthorization);
+      const s = parseIsoOrUsDate(pa?.startDate) ?? parseIsoOrUsDate(row.sdrStartDate);
+      const e = parseIsoOrUsDate(pa?.endDate) ?? parseIsoOrUsDate(row.sdrEndDate);
+      const sYmd = toCivilDate(s);
+      const eYmd = toCivilDate(e);
+      if (s) starts.push(s);
+      if (e && (!sYmd || (eYmd && eYmd >= sYmd))) {
+        ends.push(e);
+      }
+    }
+    return { starts, ends };
+  }
+  for (const line of matchedLines) {
+    const s = line.patchDraft.startAuthDate ?? line.patchDraft.sdrStartDate;
+    const e = line.patchDraft.endAuthDate ?? line.patchDraft.sdrEndDate;
+    const sYmd = toCivilDate(s);
+    const eYmd = toCivilDate(e);
+    if (s) starts.push(s);
+    if (e && (!sYmd || (eYmd && eYmd >= sYmd))) {
+      ends.push(e);
+    }
+  }
+  return { starts, ends };
+}
+
 /**
  * Applies matched SDR previews to cloned outcomes.
  * When overwrite is false and the target service already has substantive SDR breakdown,
@@ -832,6 +888,17 @@ export function applySdrImportToWizard(
   if (options.file) {
     stage3Docs = attachSdrFileToWizardDocs(stage3Docs, options.file);
   }
+  const sdrDateBounds = collectSdrDateBounds(options.extraction, [
+    ...preview.matched,
+    ...(preview.keptExisting ?? []),
+  ]);
+  stage3Docs = applyDerivedDocDatesToSlot(
+    stage3Docs,
+    "sdr",
+    sdrDateBounds.starts,
+    sdrDateBounds.ends,
+    options.overwrite,
+  );
 
   if (!wizardHasAnchorServices(formData.stage2.outcomes)) {
     const importedIso = new Date().toISOString();

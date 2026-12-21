@@ -1255,3 +1255,236 @@ describe("applySdrImportToWizard client identity guard", () => {
     expect(next.stage2.outcomes[0].services[0].code).toBe("C1");
   });
 });
+
+describe("mergeSdrExtraction code normalization, date fallbacks, and Stage 3 SDR doc dates", () => {
+  it("matches codes across whitespace differences while preserving modifiers", () => {
+    const outcomes: Outcome[] = [
+      {
+        id: "o1",
+        statement: "Community",
+        services: [
+          { ...createEmptyServiceAuthorization(), id: "s1", code: "H2021HI", name: "CBS" },
+          { ...createEmptyServiceAuthorization(), id: "s2", code: "H2021", name: "Other" },
+        ],
+      },
+    ];
+    const ext = extractionFrom([
+      {
+        statement: "Community",
+        rows: [
+          {
+            code: "H2021 HI",
+            name: "CBS",
+            priorAuthorization: { paNumber: "PA43180126", startDate: "10/01/2026", endDate: "09/30/2027" },
+          },
+        ],
+      },
+    ]);
+    const prev = buildSdrImportPreview(ext, outcomes, { overwrite: true });
+    expect(prev.matched).toHaveLength(1);
+    expect(prev.matched[0].wizardServiceId).toBe("s1");
+    expect(prev.matched[0].patchDraft.sdrPriorAuthorization?.paNumber).toBe("PA43180126");
+  });
+
+  it("falls back to sdrStartDate and sdrEndDate for startAuthDate/endAuthDate when priorAuthorization is absent", () => {
+    const outcomes: Outcome[] = [
+      {
+        id: "o1",
+        statement: "Community",
+        services: [{ ...createEmptyServiceAuthorization(), id: "s1", code: "T2021", name: "Day Hab" }],
+      },
+    ];
+    const ext = extractionFrom([
+      {
+        statement: "Community",
+        rows: [{ code: "T2021", sdrStartDate: "2026-10-01", sdrEndDate: "2027-09-30" }],
+      },
+    ]);
+    const prev = buildSdrImportPreview(ext, outcomes, { overwrite: true });
+    expect(prev.matched[0].patchDraft.startAuthDate?.getFullYear()).toBe(2026);
+    expect(prev.matched[0].patchDraft.startAuthDate?.getMonth()).toBe(9);
+    expect(prev.matched[0].patchDraft.startAuthDate?.getDate()).toBe(1);
+    expect(prev.matched[0].patchDraft.endAuthDate?.getFullYear()).toBe(2027);
+    expect(prev.matched[0].patchDraft.endAuthDate?.getMonth()).toBe(8);
+    expect(prev.matched[0].patchDraft.endAuthDate?.getDate()).toBe(30);
+  });
+
+  it("populates Stage 3 SDR issuedOnDate and expiryDate when an SDR file is attached, and skips when unattached", () => {
+    const outcomes: Outcome[] = [
+      {
+        id: "o1",
+        statement: "Community",
+        services: [{ ...createEmptyServiceAuthorization(), id: "s1", code: "H2021HI", name: "CBS" }],
+      },
+    ];
+    const ext = extractionFrom([
+      {
+        statement: "Community",
+        rows: [{ code: "H2021 HI", priorAuthorization: { startDate: "10/01/2026", endDate: "09/30/2027", paNumber: "PA1" } }],
+      },
+    ]);
+    const prev = buildSdrImportPreview(ext, outcomes, { overwrite: true });
+    const file = new File(["%PDF"], "SDR.pdf", { type: "application/pdf" });
+
+    const withFile = applySdrImportToWizard(baseForm(outcomes), prev, { overwrite: true, file, extraction: ext }).formData;
+    const sdrDoc = withFile.stage3.docs.find((d) => d.key === "sdr");
+    expect(sdrDoc?.issuedOnDate?.getFullYear()).toBe(2026);
+    expect(sdrDoc?.issuedOnDate?.getMonth()).toBe(9);
+    expect(sdrDoc?.issuedOnDate?.getDate()).toBe(1);
+    expect(sdrDoc?.expiryDate?.getFullYear()).toBe(2027);
+    expect(sdrDoc?.expiryDate?.getMonth()).toBe(8);
+    expect(sdrDoc?.expiryDate?.getDate()).toBe(30);
+
+    const withoutFile = applySdrImportToWizard(baseForm(outcomes), prev, { overwrite: true, extraction: ext }).formData;
+    const unattachedSdr = withoutFile.stage3.docs.find((d) => d.key === "sdr");
+    expect(unattachedSdr?.issuedOnDate).toBeUndefined();
+    expect(unattachedSdr?.expiryDate).toBeUndefined();
+  });
+
+  it("prevents post-merge auth date inversion under overwrite: true and overwrite: false", () => {
+    const existingPairOutcomes: Outcome[] = [
+      {
+        id: "o1",
+        statement: "Community",
+        services: [
+          {
+            ...createEmptyServiceAuthorization(),
+            id: "s1",
+            code: "H2021HI",
+            name: "CBS",
+            startAuthDate: new Date(2025, 9, 1),
+            endAuthDate: new Date(2026, 8, 30),
+          },
+        ],
+      },
+    ];
+
+    // overwrite: true, incoming start only that exceeds kept endAuthDate -> omit startAuthDate
+    const startOnlyExt = extractionFrom([
+      {
+        statement: "Community",
+        rows: [{ code: "H2021 HI", priorAuthorization: { startDate: "10/01/2026" } }],
+      },
+    ]);
+    const startOnlyPrev = buildSdrImportPreview(startOnlyExt, existingPairOutcomes, { overwrite: true });
+    expect(startOnlyPrev.matched[0].patchDraft.startAuthDate).toBeUndefined();
+    expect(startOnlyPrev.matched[0].patchDraft.endAuthDate).toBeUndefined();
+
+    // overwrite: true, inverted incoming pair whose start exceeds kept endAuthDate -> omit both
+    const invertedPairExt = extractionFrom([
+      {
+        statement: "Community",
+        rows: [{ code: "H2021 HI", priorAuthorization: { startDate: "10/01/2026", endDate: "01/01/2026" } }],
+      },
+    ]);
+    const invertedPairPrev = buildSdrImportPreview(invertedPairExt, existingPairOutcomes, { overwrite: true });
+    expect(invertedPairPrev.matched[0].patchDraft.startAuthDate).toBeUndefined();
+    expect(invertedPairPrev.matched[0].patchDraft.endAuthDate).toBeUndefined();
+
+    // overwrite: true, valid newer pair replaces both
+    const validNewerExt = extractionFrom([
+      {
+        statement: "Community",
+        rows: [{ code: "H2021 HI", priorAuthorization: { startDate: "10/01/2026", endDate: "09/30/2027" } }],
+      },
+    ]);
+    const validNewerPrev = buildSdrImportPreview(validNewerExt, existingPairOutcomes, { overwrite: true });
+    expect(validNewerPrev.matched[0].patchDraft.startAuthDate?.getFullYear()).toBe(2026);
+    expect(validNewerPrev.matched[0].patchDraft.endAuthDate?.getFullYear()).toBe(2027);
+
+    // overwrite: false, existing startAuthDate with empty endAuthDate + older SDR -> omit endAuthDate
+    const existingStartOnly: Outcome[] = [
+      {
+        id: "o1",
+        statement: "Community",
+        services: [
+          {
+            ...createEmptyServiceAuthorization(),
+            id: "s1",
+            code: "H2021HI",
+            name: "CBS",
+            startAuthDate: new Date(2026, 9, 1),
+          },
+        ],
+      },
+    ];
+    const olderSdrExt = extractionFrom([
+      {
+        statement: "Community",
+        rows: [{ code: "H2021 HI", priorAuthorization: { startDate: "10/01/2025", endDate: "09/30/2026" } }],
+      },
+    ]);
+    const olderPrev = buildSdrImportPreview(olderSdrExt, existingStartOnly, { overwrite: false });
+    expect(olderPrev.matched[0].patchDraft.startAuthDate).toBeUndefined();
+    expect(olderPrev.matched[0].patchDraft.endAuthDate).toBeUndefined();
+
+    // overwrite: false, existing endAuthDate with empty startAuthDate + newer SDR -> omit startAuthDate
+    const existingEndOnly: Outcome[] = [
+      {
+        id: "o1",
+        statement: "Community",
+        services: [
+          {
+            ...createEmptyServiceAuthorization(),
+            id: "s1",
+            code: "H2021HI",
+            name: "CBS",
+            endAuthDate: new Date(2026, 8, 30),
+          },
+        ],
+      },
+    ];
+    const newerPrev = buildSdrImportPreview(validNewerExt, existingEndOnly, { overwrite: false });
+    expect(newerPrev.matched[0].patchDraft.startAuthDate).toBeUndefined();
+    expect(newerPrev.matched[0].patchDraft.endAuthDate).toBeUndefined();
+  });
+
+  it("skips inverted raw PA end dates when deriving Stage 3 SDR doc dates and preserves existing dates when overwrite is false", () => {
+    const outcomes: Outcome[] = [
+      {
+        id: "o1",
+        statement: "Community",
+        services: [{ ...createEmptyServiceAuthorization(), id: "s1", code: "H2021HI", name: "CBS" }],
+      },
+    ];
+    const invertedExt = extractionFrom([
+      {
+        statement: "Community",
+        rows: [{ code: "H2021 HI", priorAuthorization: { startDate: "10/01/2026", endDate: "01/01/2026" } }],
+      },
+    ]);
+    const prev = buildSdrImportPreview(invertedExt, outcomes, { overwrite: true });
+    const file = new File(["%PDF"], "SDR.pdf", { type: "application/pdf" });
+    const applied = applySdrImportToWizard(baseForm(outcomes), prev, {
+      overwrite: true,
+      file,
+      extraction: invertedExt,
+    }).formData;
+    const sdrDoc = applied.stage3.docs.find((d) => d.key === "sdr");
+    expect(sdrDoc?.issuedOnDate?.getFullYear()).toBe(2026);
+    expect(sdrDoc?.issuedOnDate?.getMonth()).toBe(9);
+    expect(sdrDoc?.expiryDate).toBeUndefined();
+
+    const fdWithDates = baseForm(outcomes);
+    fdWithDates.stage3.docs = fdWithDates.stage3.docs.map((d) =>
+      d.key === "sdr"
+        ? { ...d, file, fileName: file.name, issuedOnDate: new Date(2025, 0, 1), expiryDate: new Date(2025, 11, 31) }
+        : d,
+    );
+    const validExt = extractionFrom([
+      {
+        statement: "Community",
+        rows: [{ code: "H2021 HI", priorAuthorization: { startDate: "10/01/2026", endDate: "09/30/2027" } }],
+      },
+    ]);
+    const validPrev = buildSdrImportPreview(validExt, outcomes, { overwrite: false });
+    const preserved = applySdrImportToWizard(fdWithDates, validPrev, {
+      overwrite: false,
+      file,
+      extraction: validExt,
+    }).formData;
+    const preservedSdr = preserved.stage3.docs.find((d) => d.key === "sdr");
+    expect(preservedSdr?.issuedOnDate?.getFullYear()).toBe(2025);
+    expect(preservedSdr?.expiryDate?.getFullYear()).toBe(2025);
+  });
+});

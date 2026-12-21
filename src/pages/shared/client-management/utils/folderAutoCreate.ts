@@ -1,5 +1,5 @@
 import { createClientWithReview, updateClient, uploadClientDocument, type ClientDocument, type CreateClientRequest } from "@/lib/api/clients";
-import { extractClientHhaPocClinicalViaApi, extractClientIspViaApi } from "@/lib/api/gemini";
+import { extractClientHhaPocClinicalViaApi, extractClientIspViaApi, extractSdrDocumentViaApi } from "@/lib/api/gemini";
 import { extractScClientOnboardingViaApi } from "@/lib/api/sc-client-extraction";
 import { fetchFirstPlaceDetailsForQuery } from "@/hooks/useGooglePlacesAutocomplete";
 import type { ClientExtractionResponse } from "../types/clientExtraction";
@@ -8,6 +8,10 @@ import type { ScClientExtractionBatch } from "../types/scClientExtraction";
 import { withoutGuessedSlot } from "../components/ClientImportFromFilePanel";
 import { buildFolderImportFormData, type FolderImportClient, type FolderImportMode } from "./folderImport";
 import { mergeExtractionDraft, type MergeExtractionOptions } from "./mergeExtractionDraft";
+import { applySdrImportToWizard, buildSdrImportPreview } from "./mergeSdrExtraction";
+import { isExtractedNoDataToken } from "./extractionDateUtils";
+import { buildExpectedClientIdentityJson } from "./sdrExpectedClientIdentity";
+import { buildSdrExtractionContext } from "./sdrImportAvailableServices";
 import { formDataToApiPayload, hhaAuthorizationRowMissingPayFields, isMeaningfulHhaAuthorizationRow } from "./formDataToApiPayload";
 import { handleDocumentUploads } from "./documentUploadHandler";
 import { hasClientDocumentEdits, preflightClientDocumentEdits } from "./clientDocumentEdits";
@@ -95,6 +99,74 @@ function ensureAttached(formData: AddClientFormData, key: DocKey, file: File): A
   };
 }
 
+/** Detach a rejected file (e.g. client-mismatch SDR) and clear any derived slot dates. */
+function detachDocumentFile(formData: AddClientFormData, key: DocKey, file: File): AddClientFormData {
+  return {
+    ...formData,
+    stage3: {
+      ...formData.stage3,
+      docs: formData.stage3.docs.map(doc => {
+        const hasFile = doc.file === file || Boolean(doc.files?.includes(file));
+        if (doc.key !== key && !hasFile) return doc;
+        const remaining = (doc.files ?? (doc.file ? [doc.file] : [])).filter(f => f !== file);
+        if (!remaining.length) {
+          return {
+            ...doc,
+            file: undefined,
+            files: undefined,
+            fileName: undefined,
+            issuedOnDate: undefined,
+            expiryDate: undefined,
+          };
+        }
+        return {
+          ...doc,
+          file: remaining[0],
+          files: remaining.length > 1 ? remaining : undefined,
+          fileName: remaining.map(f => f.name).join(", "),
+          issuedOnDate: undefined,
+          expiryDate: undefined,
+        };
+      }),
+    },
+  };
+}
+
+/** Backfill blank Stage 1 client identity fields from a non-mismatched SDR extraction. */
+function backfillStage1FromSdrIdentity(
+  formData: AddClientFormData,
+  identity: ClientExtractionResponse["clientIdentity"],
+): AddClientFormData {
+  if (!identity) return formData;
+  const pick = (current: string, incoming: string | undefined): string => {
+    if (current.trim()) return current;
+    const trimmed = incoming?.trim() ?? "";
+    return trimmed && !isExtractedNoDataToken(trimmed) ? trimmed : current;
+  };
+  const firstName = pick(formData.stage1.firstName, identity.firstName);
+  const lastName = pick(formData.stage1.lastName, identity.lastName);
+  const medicaidId = pick(formData.stage1.medicaidId, identity.medicaidId);
+  const dddId = pick(formData.stage1.dddId, identity.dddId);
+  if (
+    firstName === formData.stage1.firstName &&
+    lastName === formData.stage1.lastName &&
+    medicaidId === formData.stage1.medicaidId &&
+    dddId === formData.stage1.dddId
+  ) {
+    return formData;
+  }
+  return {
+    ...formData,
+    stage1: {
+      ...formData.stage1,
+      firstName,
+      lastName,
+      medicaidId,
+      dddId,
+    },
+  };
+}
+
 /** Same lookup the add-client form runs for an imported address, without the form. */
 async function geocodeImportedAddress(formData: AddClientFormData, signal?: AbortSignal): Promise<AddClientFormData> {
   if (!formData._pendingImportedPrimaryGeocode) return formData;
@@ -160,20 +232,56 @@ async function createDddOrHhaClient(client: FolderImportClient, mode: "ddd" | "h
   const { signal } = options;
   let { formData, unattached } = buildFolderImportFormData(client, mode);
   let notes: string[] = [];
-  const { file, poc, clinicalAssessment } = client.autofillFiles;
+  const { file, sdr, poc, clinicalAssessment } = client.autofillFiles;
   if (mode === "ddd") {
-    if (!file) throw new FolderCreateError("No document to read was found in this folder.");
-    options.onProgress?.(`Reading ${file.name}`);
-    let extraction: ClientExtractionResponse;
-    try {
-      extraction = await extractClientIspViaApi(file, { type: "ddd", signal });
-    } catch (error) {
-      throw readError([file.name], error);
+    if (!file && !sdr) throw new FolderCreateError("No document to read was found in this folder.");
+    if (file) {
+      options.onProgress?.(`Reading ${file.name}`);
+      let extraction: ClientExtractionResponse;
+      try {
+        extraction = await extractClientIspViaApi(file, { type: "ddd", signal });
+      } catch (error) {
+        throw readError([file.name], error);
+      }
+      abortIfNeeded(signal);
+      const merged = mergeExtractionDraft(withoutGuessedSlot(formData, file, extraction.detectedDocumentType), extraction, { overwrite: true, importFile: file });
+      formData = merged.formData;
+      notes.push(...warningsOf(extraction), ...merged.localWarnings);
     }
-    abortIfNeeded(signal);
-    const merged = mergeExtractionDraft(withoutGuessedSlot(formData, file, extraction.detectedDocumentType), extraction, { overwrite: true, importFile: file });
-    formData = merged.formData;
-    notes.push(...warningsOf(extraction), ...merged.localWarnings);
+    if (sdr) {
+      options.onProgress?.(`Reading ${sdr.name}`);
+      const availableServicesJson = buildSdrExtractionContext(formData.stage2.outcomes) || undefined;
+      const expectedClientIdentityJson = buildExpectedClientIdentityJson(formData.stage1);
+      let sdrExtraction: ClientExtractionResponse | null = null;
+      try {
+        sdrExtraction = await extractSdrDocumentViaApi(sdr, { availableServicesJson, expectedClientIdentityJson, signal });
+      } catch (error) {
+        if (isAbortError(error) || signal?.aborted) throw error;
+        if (!file) throw readError([sdr.name], error);
+        const reason = formatGeminiExtractError(error) || "The document could not be read.";
+        notes.push(`Could not read ${sdr.name}: ${reason}`);
+        formData = ensureAttached(formData, "sdr", sdr);
+      }
+      if (sdrExtraction) {
+        abortIfNeeded(signal);
+        const sdrIdentityMismatch =
+          sdrExtraction.clientIdentityCheck?.status === "mismatch" ||
+          Boolean(sdrExtraction.warnings?.some(w => w.code === "SDR_CLIENT_IDENTITY_MISMATCH"));
+        if (sdrIdentityMismatch) {
+          formData = detachDocumentFile(formData, "sdr", sdr);
+          notes.push(
+            ...warningsOf(sdrExtraction),
+            `${sdr.name} was not attached due to a client mismatch.`,
+          );
+        } else {
+          formData = backfillStage1FromSdrIdentity(formData, sdrExtraction.clientIdentity);
+          const preview = buildSdrImportPreview(sdrExtraction, formData.stage2.outcomes, { overwrite: true });
+          const applied = applySdrImportToWizard(formData, preview, { overwrite: true, file: sdr, extraction: sdrExtraction });
+          formData = applied.formData;
+          notes.push(...warningsOf(sdrExtraction), ...applied.localWarnings);
+        }
+      }
+    }
   } else {
     if (!poc && !clinicalAssessment) throw new FolderCreateError("No Plan of Care or Clinical Assessment was found in this folder.");
     const names = [poc, clinicalAssessment].filter((f): f is File => Boolean(f)).map(f => f.name);
@@ -185,10 +293,10 @@ async function createDddOrHhaClient(client: FolderImportClient, mode: "ddd" | "h
       throw readError(names, error);
     }
     abortIfNeeded(signal);
-    const merged = mergeExtractionDraft(formData, extraction, { overwrite: true, hhaServices: options.hhaServices ?? [] });
-    formData = merged.formData;
     if (poc) formData = ensureAttached(formData, "poc", poc);
     if (clinicalAssessment) formData = ensureAttached(formData, "clinicalAssessment", clinicalAssessment);
+    const merged = mergeExtractionDraft(formData, extraction, { overwrite: true, hhaServices: options.hhaServices ?? [] });
+    formData = merged.formData;
     notes.push(...warningsOf(extraction), ...merged.localWarnings);
   }
   // The client is created as HHA/DDD even if the reader guessed the other program.

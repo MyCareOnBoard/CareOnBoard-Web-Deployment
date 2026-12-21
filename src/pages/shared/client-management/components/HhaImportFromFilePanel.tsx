@@ -43,13 +43,14 @@ export default function HhaImportFromFilePanel({
       extraction: ClientExtractionResponse,
       { overwrite, files }: { overwrite: boolean; files: Record<string, File> },
     ) => {
-      let merged = mergeExtractionDraft(formData, extraction, { overwrite, hhaServices }).formData;
-      // Attach each uploaded file to its own Stage 3 slot (these keys are not part of
-      // the merge's single-detectedDocumentType auto-attach).
-      if (files.poc) merged = attachImportFileToDoc(merged, "poc", files.poc);
+      // Attach each uploaded file to its own Stage 3 slot before merging so derived
+      // POC period dates populate onto the attached Plan of Care document slot.
+      let base = formData;
+      if (files.poc) base = attachImportFileToDoc(base, "poc", files.poc);
       if (files.clinicalAssessment) {
-        merged = attachImportFileToDoc(merged, "clinicalAssessment", files.clinicalAssessment);
+        base = attachImportFileToDoc(base, "clinicalAssessment", files.clinicalAssessment);
       }
+      const merged = mergeExtractionDraft(base, extraction, { overwrite, hhaServices }).formData;
       setFormData(merged);
     },
     [formData, setFormData, hhaServices],

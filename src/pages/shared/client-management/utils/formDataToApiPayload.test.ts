@@ -155,6 +155,44 @@ describe("formDataToApiPayload HHA", () => {
     expect(payload.insuranceInfo).toBeUndefined();
     expect(payload.hhaAuthorizations).toBeUndefined();
   });
+
+  it("serializes local-midnight HHA authorization and admission dates without shifting a day early in UTC+ timezones", () => {
+    const data = createInitialAddClientFormData();
+    data.type = "hha";
+    data.stage1.firstName = "Jane";
+    data.stage1.lastName = "Client";
+    data.stage1.address = "10 Main St";
+    data.stage1.location = { lat: "40.7", lon: "-74.0" };
+
+    // Simulate UTC+2 browser local midnight (2026-12-01 00:00+02:00 === 2026-11-30T22:00:00.000Z).
+    const makeUtcPlus2LocalMidnight = (utcIso: string, year: number, monthIndex: number, day: number) => {
+      const d = new Date(utcIso);
+      d.getFullYear = () => year;
+      d.getMonth = () => monthIndex;
+      d.getDate = () => day;
+      return d;
+    };
+
+    data.stage1.admissionDate = makeUtcPlus2LocalMidnight("2026-11-30T22:00:00.000Z", 2026, 11, 1);
+    data.stage2.hhaAuthorizations = [
+      {
+        id: "auth-1",
+        serviceId: "T1019",
+        serviceCode: "T1019",
+        serviceName: "Personal Care Assistant",
+        startDate: makeUtcPlus2LocalMidnight("2026-11-30T22:00:00.000Z", 2026, 11, 1),
+        endDate: makeUtcPlus2LocalMidnight("2027-05-30T22:00:00.000Z", 2027, 4, 31),
+        staffRate: "12.50",
+        payType: "hourly",
+        assignedDsps: [],
+      },
+    ];
+
+    const payload = formDataToApiPayload(data, false, true, false);
+    expect(payload.admissionDate).toBe("2026-12-01");
+    expect(payload.hhaAuthorizations?.[0]?.startDate).toBe("2026-12-01");
+    expect(payload.hhaAuthorizations?.[0]?.endDate).toBe("2027-05-31");
+  });
 });
 
 it("preserves raw document metadata and serializes new calendar dates consistently", () => {

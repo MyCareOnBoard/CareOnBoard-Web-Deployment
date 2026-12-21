@@ -543,11 +543,15 @@ export function Stage2GuardianAndFunding({
   formData,
   setFormData,
   pageTitle = "Add client",
+  sdrAutoStartFile,
+  onSdrAutoStart,
 }: {
   footer: React.ReactNode;
   formData: AddClientFormData;
   setFormData: React.Dispatch<React.SetStateAction<AddClientFormData>>;
   pageTitle?: string;
+  sdrAutoStartFile?: File;
+  onSdrAutoStart?: () => void;
 }) {
   const stage2 = formData.stage2;
   const isHhaClient = formData.type === "hha";
@@ -1478,6 +1482,8 @@ export function Stage2GuardianAndFunding({
           onOpenChange={setSdrImportOpen}
           formData={formData}
           setFormData={setFormData}
+          autoStartFile={sdrAutoStartFile}
+          onAutoStart={onSdrAutoStart}
         />
 
         <div className="mt-6 space-y-10">
