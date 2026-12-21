@@ -61,6 +61,7 @@ export interface MovementReport {
   clientRef: string;
   purpose: string;
   destination: string | null;
+  destinationAddress?: string | null;
   startedAt: string;
   endedAt: string;
   minutes: number;

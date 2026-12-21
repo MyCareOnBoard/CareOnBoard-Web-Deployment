@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Link, useLocation} from 'react-router';
 import {format} from 'date-fns';
-import {Car, ChevronRight, MapPin, Plus, Target, Users} from 'lucide-react';
+import {Car, ChevronRight, MapPin, Plus, Target, Users, X} from 'lucide-react';
 import {toast} from 'sonner';
 import {Routes} from '@/routes/constants';
 import {cn} from '@/lib/utils';
@@ -20,6 +20,8 @@ import {SectionRequests, sectionRequests} from '@/pages/userPanel/notes/componen
 import {useNoteVisit} from '@/pages/userPanel/notes/useNoteVisit';
 import type {SaveState, SubmitResult} from '@/pages/userPanel/notes/useSingleRowNote';
 import {ciApi, CI_PROGRESS, type CiGoal, type CiLocation, type CiProgram} from '@/lib/api/ci-tracker';
+import {movementsApi, type MovementReport} from '@/lib/api/movements';
+import {matchSavedLocationId, mergePlaceOptions, normalizePlaceKey, shiftAndTripPlaces, type SuggestedPlace} from '@/lib/notes/activityLogPlaces';
 
 /*
  * Community inclusion, day habilitation and prevocational training logs: one row
@@ -28,6 +30,8 @@ import {ciApi, CI_PROGRESS, type CiGoal, type CiLocation, type CiProgram} from '
  */
 
 type ActivityRow = {
+    /** Stable client-side row identity so removing an unsaved row never shifts pending saves or keys. */
+    rowKey: string;
     id: string;
     date: Date | undefined;
     units: string;
@@ -41,14 +45,19 @@ type ActivityRow = {
     /** Approved goals this row worked on, and progress per goal. */
     goalIds: string[];
     progress: Record<string, string>;
+    /** True while the row only holds untouched shift/trip pre-fill and has not been directly edited or saved. */
+    prefilled?: boolean;
 };
 
 /** Note types whose rows link to the client's approved goals. */
 const GOAL_PROGRAMS: Record<string, CiProgram> = {'community-inclusion': 'ci', 'day-habilitation': 'day', 'prevocational-training': 'prevoc'};
 
+let nextRowKey = 0;
+const makeRowKey = () => `row-${++nextRowKey}`;
+
 const SUPPORT = ['Independent', 'Verbal prompts', 'Hands-on help'];
 const CONNECTIONS = ['Club or group members', 'Staff where we went', 'Members of the public', 'Shop or cafe staff', 'Friends', 'Family', 'Other'];
-const blank = (date: Date | undefined): ActivityRow => ({id: '', date, units: '', strategies: '', activities: '', location: '', notes: '', connections: [], locationId: '', goalIds: [], progress: {}});
+const blank = (date: Date | undefined): ActivityRow => ({rowKey: makeRowKey(), id: '', date, units: '', strategies: '', activities: '', location: '', notes: '', connections: [], locationId: '', goalIds: [], progress: {}, prefilled: false});
 const filled = (row: ActivityRow) => Boolean(row.units || row.strategies || row.activities.trim() || row.location.trim() || row.notes.trim());
 const complete = (row: ActivityRow) => Boolean(row.date && Number(row.units) > 0 && row.strategies.trim() && row.activities.trim() && row.location.trim() && row.notes.trim());
 const INPUT = 'h-10 w-full rounded-[8px] border border-[#e3e8ea] bg-white px-3 text-[14px] text-[#10141a] outline-none focus-visible:border-[#007679] focus-visible:ring-2 focus-visible:ring-[#007679]/20 disabled:opacity-70 dark:border-white/10 dark:bg-[#141b21] dark:text-[#f4f6f7]';
@@ -81,7 +90,14 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
     const [flushing, setFlushing] = useState(false);
     const [fieldErrors, setFieldErrors] = useState<NoteFieldError[]>([]);
     const hydrated = useRef(false);
+    const userEditedRef = useRef(false);
     const failedSaves = useRef(new Set<string>());
+    const pendingSavesRef = useRef(new Map<string, number>());
+    const [pendingSaveKeys, setPendingSaveKeys] = useState<ReadonlySet<string>>(() => new Set());
+    const locationInputRefs = useRef(new Map<string, HTMLInputElement>());
+    const unitsInputRefs = useRef(new Map<string, HTMLInputElement>());
+    const focusSeqRef = useRef(0);
+    const [pendingFocus, setPendingFocus] = useState<{rowKey: string; field: 'location' | 'units'; seq: number} | null>(null);
     const saveChain = useRef<Promise<void>>(Promise.resolve());
     const [submittedIds, setSubmittedIds] = useState<string[]>([]);
     const [mutateNote] = useCreateOrUpdateActivityLogMutation();
@@ -96,53 +112,157 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
     const clientId = typeof activityLog?.metadata?.clientId === 'string' ? activityLog.metadata.clientId : null;
     const [goals, setGoals] = useState<CiGoal[] | null>(null);
     const [places, setPlaces] = useState<CiLocation[]>([]);
+    const [movementReports, setMovementReports] = useState<MovementReport[]>([]);
+
+    const lockedIds = new Set([...submittedIds, ...(activityLog?.submittedNotes ?? []).map(note => note.id), ...(activityLog?.approvedNotes ?? []).map(note => note.id)]);
+    const editableRows = activities.filter(row => !lockedIds.has(row.id));
+    const hasExistingNotes = Boolean(
+        (activityLog?.notes?.length ?? 0) > 0
+        || (activityLog?.submittedNotes?.length ?? 0) > 0
+        || (activityLog?.approvedNotes?.length ?? 0) > 0,
+    );
+    const locked = Boolean(activityLog) && (activityLog!.status !== 'active' || (!activityLog!.notes.length && lockedIds.size > 0)
+        || (submittedIds.length > 0 && editableRows.every(row => !row.id)));
+    const busy = operation.pending || flushing;
+    const disabled = locked || busy;
+
+    const shiftId = activityLog?.shiftId ?? null;
+    const canLoadPlaces = Boolean(goalProgram && activityLog && !locked && (clientId || shiftId || activityLog.activityType));
+    const fetchMovementReports = Boolean(goalProgram && activityLog && !locked && shiftId);
+
+    const queueRowFocus = (rowKey: string, field: 'location' | 'units') => {
+        setPendingFocus({rowKey, field, seq: ++focusSeqRef.current});
+    };
+
+    useEffect(() => {
+        if (!pendingFocus) return;
+        const target = pendingFocus.field === 'location'
+            ? locationInputRefs.current.get(pendingFocus.rowKey)
+            : unitsInputRefs.current.get(pendingFocus.rowKey);
+        if (target && !target.disabled) target.focus();
+        setPendingFocus(null);
+    }, [pendingFocus]);
+
     useEffect(() => {
         if (!goalProgram || !clientId) return;
         const controller = new AbortController();
         ciApi.clientGoals(clientId, goalProgram, controller.signal).then(res => setGoals(res.approved?.goals ?? [])).catch(() => { if (!controller.signal.aborted) setGoals([]); });
-        ciApi.listLocations().then(setPlaces).catch(() => undefined);
         return () => controller.abort();
     }, [goalProgram, clientId]);
 
-    const lockedIds = new Set([...submittedIds, ...(activityLog?.submittedNotes ?? []).map(note => note.id), ...(activityLog?.approvedNotes ?? []).map(note => note.id)]);
-    const busy = operation.pending || flushing;
+    useEffect(() => {
+        if (!canLoadPlaces) return;
+        let cancelled = false;
+        ciApi.listLocations().then(list => { if (!cancelled) setPlaces(Array.isArray(list) ? list : []); }).catch(() => undefined);
+        return () => { cancelled = true; };
+    }, [canLoadPlaces]);
 
-    /** Saves one row once it has a date. Saves run one after another so rows are never duplicated. */
-    const updateActivity = (_id: string, index: number, field: keyof ActivityRow, value: ActivityRow[keyof ActivityRow]) => patchActivity(index, {[field]: value});
-    const patchActivity = (index: number, patch: Partial<ActivityRow>) => {
-        if (busy || submitting.current || lockedIds.has(activitiesRef.current[index].id)) return;
-        activitiesRef.current = activitiesRef.current.map((row, i) => i === index ? {...row, ...patch} : row);
-        setActivities(activitiesRef.current);
-        const saveKey = `activity:${index}`;
+    useEffect(() => {
+        if (!fetchMovementReports || !shiftId) {
+            setMovementReports([]);
+            return;
+        }
+        const controller = new AbortController();
+        movementsApi.shiftReports(shiftId, controller.signal)
+            .then(list => { if (!controller.signal.aborted) setMovementReports(Array.isArray(list) ? list : []); })
+            .catch(() => { if (!controller.signal.aborted) setMovementReports([]); });
+        return () => controller.abort();
+    }, [fetchMovementReports, shiftId]);
+
+    const suggestedPlaces = useMemo(
+        () => goalProgram ? shiftAndTripPlaces({shiftLocation: activityLog?.shiftLocation, movementReports, savedLocations: places}) : [],
+        [goalProgram, activityLog?.shiftLocation, movementReports, places],
+    );
+    const placeOptions = useMemo(
+        () => goalProgram ? mergePlaceOptions(suggestedPlaces, places) : [],
+        [goalProgram, suggestedPlaces, places],
+    );
+
+    const markPendingSave = (rowKey: string) => {
+        const nextCount = (pendingSavesRef.current.get(rowKey) ?? 0) + 1;
+        pendingSavesRef.current.set(rowKey, nextCount);
+        if (nextCount === 1) {
+            setPendingSaveKeys(prev => {
+                const next = new Set(prev);
+                next.add(rowKey);
+                return next;
+            });
+        }
+    };
+
+    const clearPendingSave = (rowKey: string) => {
+        const nextCount = (pendingSavesRef.current.get(rowKey) ?? 0) - 1;
+        if (nextCount > 0) {
+            pendingSavesRef.current.set(rowKey, nextCount);
+            return;
+        }
+        pendingSavesRef.current.delete(rowKey);
+        setPendingSaveKeys(prev => {
+            if (!prev.has(rowKey)) return prev;
+            const next = new Set(prev);
+            next.delete(rowKey);
+            return next;
+        });
+    };
+
+    const queueRowSave = (rowKey: string) => {
+        markPendingSave(rowKey);
         saveChain.current = saveChain.current.catch(() => {}).then(async () => {
-            failedSaves.current.add(saveKey);
-            const current = activitiesRef.current[index];
-            // A blank new row (say, one that only got the outing's connections) waits until it has content.
-            if (!current.id && !filled(current)) { failedSaves.current.delete(saveKey); return; }
-            if (!current.date) return;
-            setSaveState('saving');
             try {
-                const {data} = await mutateNote({activityLog: activityLogId, data: {
-                    id: current.id,
-                    startDate: format(current.date, 'yyyy-MM-dd'),
-                    endDate: format(current.date, 'yyyy-MM-dd'),
-                    metadata: {units: current.units, strategies: current.strategies, activities: current.activities, location: current.location, notes: current.notes,
-                        ...(current.connections.length ? {connections: current.connections} : {}),
-                        ...(goalProgram ? {locationId: current.locationId || null, goalIds: current.goalIds, progress: current.progress} : {})},
-                }}).unwrap();
-                failedSaves.current.delete(saveKey);
-                setSaveState('saved');
-                setSavedAt(new Date());
-                if (!current.id && data?.id) {
-                    activitiesRef.current = activitiesRef.current.map((row, i) => i === index ? {...row, id: data.id} : row);
-                    setActivities(activitiesRef.current);
+                failedSaves.current.add(rowKey);
+                const current = activitiesRef.current.find(row => row.rowKey === rowKey);
+                if (!current) { failedSaves.current.delete(rowKey); return; }
+                // A blank new row (say, one that only got the outing's connections) waits until it has content.
+                if (!current.id && !filled(current)) { failedSaves.current.delete(rowKey); return; }
+                if (!current.date) return;
+                setSaveState('saving');
+                try {
+                    const {data} = await mutateNote({activityLog: activityLogId, data: {
+                        id: current.id,
+                        startDate: format(current.date, 'yyyy-MM-dd'),
+                        endDate: format(current.date, 'yyyy-MM-dd'),
+                        metadata: {units: current.units, strategies: current.strategies, activities: current.activities, location: current.location, notes: current.notes,
+                            ...(current.connections.length ? {connections: current.connections} : {}),
+                            ...(goalProgram ? {locationId: current.locationId || null, goalIds: current.goalIds, progress: current.progress} : {})},
+                    }}).unwrap();
+                    failedSaves.current.delete(rowKey);
+                    setSaveState(failedSaves.current.size ? 'error' : 'saved');
+                    setSavedAt(new Date());
+                    if (!current.id && data?.id) {
+                        if (activitiesRef.current.some(row => row.rowKey === rowKey)) {
+                            activitiesRef.current = activitiesRef.current.map(row => row.rowKey === rowKey ? {...row, id: data.id, prefilled: false} : row);
+                            setActivities(activitiesRef.current);
+                        }
+                    }
+                } catch (error) {
+                    setSaveState('error');
+                    throw error;
                 }
-            } catch (error) {
-                setSaveState('error');
-                throw error;
+            } finally {
+                clearPendingSave(rowKey);
             }
         });
         void saveChain.current.catch(() => toast.error('Your changes could not be saved. Try again before submitting.'));
+    };
+
+    /** Saves one row once it has a date. Saves run one after another so rows are never duplicated. */
+    const updateActivity = (rowKey: string, field: keyof ActivityRow, value: ActivityRow[keyof ActivityRow]) => patchActivity(rowKey, {[field]: value});
+    const patchActivity = (rowKey: string, patch: Partial<ActivityRow>) => {
+        if (busy || submitting.current) return;
+        const target = activitiesRef.current.find(row => row.rowKey === rowKey);
+        if (!target || lockedIds.has(target.id)) return;
+        userEditedRef.current = true;
+        const updated: ActivityRow = {...target, ...patch, prefilled: false};
+        activitiesRef.current = activitiesRef.current.map(row => row.rowKey === rowKey ? updated : row);
+        setActivities(activitiesRef.current);
+        if (!updated.id && !filled(updated) && !pendingSavesRef.current.has(rowKey)) {
+            const wasFailed = failedSaves.current.delete(rowKey);
+            if (wasFailed && failedSaves.current.size === 0) {
+                setSaveState(prev => (prev === 'error' ? (activitiesRef.current.some(row => row.id) ? 'saved' : 'idle') : prev));
+            }
+            return;
+        }
+        queueRowSave(rowKey);
     };
 
     useEffect(() => {
@@ -150,6 +270,7 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
         hydrated.current = true;
         const notes = [...activityLog.notes, ...(activityLog.submittedNotes ?? []), ...(activityLog.approvedNotes ?? [])];
         const rows = notes.map(note => ({
+            rowKey: note.id || makeRowKey(),
             id: note.id,
             date: noteServiceDate(note.startDate),
             units: note.metadata?.units != null ? String(note.metadata.units) : '',
@@ -161,24 +282,90 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
             locationId: typeof note.metadata?.locationId === 'string' ? note.metadata.locationId : '',
             goalIds: Array.isArray(note.metadata?.goalIds) ? note.metadata.goalIds.filter((value: unknown) => typeof value === 'string') : [],
             progress: note.metadata?.progress && typeof note.metadata.progress === 'object' ? note.metadata.progress : {},
+            prefilled: false,
         }));
         activitiesRef.current = rows.length ? rows : [blank(noteServiceDate(activityLog.serviceDate ?? undefined))];
         setActivities(activitiesRef.current);
         setOutcome(typeof activityLog.metadata?.ISPOutcome === 'string' ? activityLog.metadata.ISPOutcome : '');
     }, [activityLog]);
 
-    const editableRows = activities.filter(row => !lockedIds.has(row.id));
-    const locked = Boolean(activityLog) && (activityLog!.status !== 'active' || (!activityLog!.notes.length && lockedIds.size > 0)
-        || (submittedIds.length > 0 && editableRows.every(row => !row.id)));
-    const disabled = locked || busy;
+    /** Pre-fill a blank, unlocked log from shift/outing location and ended trip destinations without auto-saving. */
+    useEffect(() => {
+        if (!goalProgram || !activityLog || !hydrated.current) return;
+        if (locked || hasExistingNotes || userEditedRef.current) return;
+        if (!suggestedPlaces.length) return;
+        const current = activitiesRef.current;
+        const alreadyMatches = current.length === suggestedPlaces.length && current.every((entry, idx) =>
+            !entry.id
+            && entry.location === suggestedPlaces[idx].name
+            && entry.locationId === suggestedPlaces[idx].locationId,
+        );
+        if (alreadyMatches) return;
+        const defaultDate = noteServiceDate(activityLog.serviceDate ?? undefined);
+        const prefilled = suggestedPlaces.map((place, idx) => ({
+            ...blank(defaultDate),
+            rowKey: current[idx] && !current[idx].id ? current[idx].rowKey : makeRowKey(),
+            location: place.name,
+            locationId: place.locationId,
+            connections: current[idx]?.connections ?? [],
+            prefilled: true,
+        }));
+        activitiesRef.current = prefilled;
+        setActivities(prefilled);
+    }, [goalProgram, activityLog, locked, hasExistingNotes, suggestedPlaces]);
+
+    /** Backfill matched saved locationId when saved places finish loading: locally for untouched unsaved rows, persisted for saved/in-flight rows. */
+    useEffect(() => {
+        if (!goalProgram || !places.length || locked) return;
+        let localChanged = false;
+        const toPersist: Array<{rowKey: string; locationId: string}> = [];
+        const next = activitiesRef.current.map(entry => {
+            if (entry.locationId || !entry.location.trim() || lockedIds.has(entry.id)) return entry;
+            const matchedId = matchSavedLocationId(entry.location, places);
+            if (!matchedId) return entry;
+            if (entry.id || pendingSavesRef.current.has(entry.rowKey)) {
+                toPersist.push({rowKey: entry.rowKey, locationId: matchedId});
+                return entry;
+            }
+            localChanged = true;
+            return {...entry, locationId: matchedId};
+        });
+        if (localChanged) {
+            activitiesRef.current = next;
+            setActivities(next);
+        }
+        if (!disabled && !submitting.current) {
+            toPersist.forEach(({rowKey, locationId}) => patchActivity(rowKey, {locationId}));
+        }
+    }, [goalProgram, places, locked]);
+
     const used = useMemo(() => activities.filter(filled), [activities]);
     const totalUnits = used.reduce((sum, row) => sum + (Number(row.units) > 0 ? Number(row.units) : 0), 0);
     const connections = [...new Set(activities.flatMap(row => row.connections))];
+    const unusedSuggestedPlaces = useMemo(() => {
+        if (!suggestedPlaces.length) return [];
+        const entered = new Set(activities.map(entry => normalizePlaceKey(entry.location)).filter(Boolean));
+        return suggestedPlaces.filter(place => !entered.has(normalizePlaceKey(place.name)));
+    }, [suggestedPlaces, activities]);
 
-    /** The outing's connections are kept on each of its rows. */
+    /** The outing's connections are kept on each of its rows. Untouched pre-filled rows stay local until edited or explicitly saved. */
     const toggleConnection = (value: string) => {
+        if (disabled || submitting.current) return;
+        userEditedRef.current = true;
         const next = connections.includes(value) ? connections.filter(item => item !== value) : [...connections, value];
-        activitiesRef.current.forEach((row, index) => { if (!lockedIds.has(row.id)) updateActivity(row.id, index, 'connections', next); });
+        let localChanged = false;
+        const rowsToSave: string[] = [];
+        activitiesRef.current = activitiesRef.current.map(row => {
+            if (lockedIds.has(row.id)) return row;
+            if (row.prefilled && !row.id) {
+                localChanged = true;
+                return {...row, connections: next};
+            }
+            rowsToSave.push(row.rowKey);
+            return row;
+        });
+        if (localChanged) setActivities(activitiesRef.current);
+        rowsToSave.forEach(rowKey => updateActivity(rowKey, 'connections', next));
     };
 
     const saveOutcome = (value: string) => {
@@ -188,12 +375,18 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
         void outcomeSave.current.catch(() => toast.error("Couldn't save the outcome. Try again."));
     };
 
-    /** Re-sends rows whose last save failed, then waits for every save. */
+    /** Re-sends rows whose last save failed (and any unsaved filled rows), then waits for every save. */
     const flush = async () => {
         await saveChain.current.catch(() => {});
-        for (const key of [...failedSaves.current]) {
-            const index = Number(key.split(':')[1]);
-            if (activitiesRef.current[index]) updateActivity('', index, 'date', activitiesRef.current[index].date);
+        const pendingKeys = new Set<string>([...failedSaves.current]);
+        activitiesRef.current.forEach(entry => {
+            if (!entry.id && !lockedIds.has(entry.id) && filled(entry) && entry.date) {
+                pendingKeys.add(entry.rowKey);
+            }
+        });
+        for (const rowKey of pendingKeys) {
+            const current = activitiesRef.current.find(row => row.rowKey === rowKey);
+            if (current) updateActivity(rowKey, 'date', current.date);
         }
         await saveChain.current;
         await outcomeSave.current;
@@ -252,36 +445,98 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
 
     const addRow = () => {
         if (disabled) return;
+        userEditedRef.current = true;
         activitiesRef.current = [...activitiesRef.current, blank(noteServiceDate(activityLog?.serviceDate ?? undefined))];
         setActivities(activitiesRef.current);
+    };
+    const pickFocusRow = (rows: ActivityRow[], removedIndex: number) => {
+        const preferredIndex = Math.max(0, removedIndex - 1);
+        for (let i = preferredIndex; i >= 0; i--) {
+            if (!lockedIds.has(rows[i].id)) return rows[i];
+        }
+        for (let i = preferredIndex + 1; i < rows.length; i++) {
+            if (!lockedIds.has(rows[i].id)) return rows[i];
+        }
+        return rows[preferredIndex];
+    };
+    const removeRow = (rowKey: string) => {
+        if (disabled || submitting.current || activitiesRef.current.length <= 1) return;
+        if (pendingSavesRef.current.has(rowKey)) return;
+        const index = activitiesRef.current.findIndex(row => row.rowKey === rowKey);
+        if (index === -1) return;
+        const target = activitiesRef.current[index];
+        if (target.id || lockedIds.has(target.id)) return;
+        userEditedRef.current = true;
+        const wasFailed = failedSaves.current.delete(rowKey);
+        const next = activitiesRef.current.filter(row => row.rowKey !== rowKey);
+        activitiesRef.current = next;
+        setActivities(next);
+        if (wasFailed && failedSaves.current.size === 0) {
+            setSaveState(prev => (prev === 'error' ? (next.some(row => row.id) ? 'saved' : 'idle') : prev));
+        }
+        const focusTarget = pickFocusRow(next, index);
+        if (focusTarget) queueRowFocus(focusTarget.rowKey, 'location');
+    };
+    const pickSuggestedPlace = (place: SuggestedPlace) => {
+        if (disabled || submitting.current) return;
+        userEditedRef.current = true;
+        const emptyRow = activitiesRef.current.find(entry => !lockedIds.has(entry.id) && !entry.location.trim());
+        if (emptyRow) {
+            patchActivity(emptyRow.rowKey, {location: place.name, locationId: place.locationId});
+            queueRowFocus(emptyRow.rowKey, 'units');
+            return;
+        }
+        const nextRow: ActivityRow = {
+            ...blank(noteServiceDate(activityLog?.serviceDate ?? undefined)),
+            location: place.name,
+            locationId: place.locationId,
+            connections,
+        };
+        activitiesRef.current = [...activitiesRef.current, nextRow];
+        setActivities(activitiesRef.current);
+        queueRowSave(nextRow.rowKey);
+        queueRowFocus(nextRow.rowKey, 'units');
     };
     const focus = (target: string) => document.getElementById(target)?.scrollIntoView({behavior: 'smooth', block: 'start'});
     const dates = (activityLog?.serviceDates?.length ? activityLog.serviceDates : [activityLog?.serviceDate].filter(Boolean)) as string[];
 
     const row = (entry: ActivityRow, index: number, attempted: boolean, comments: Parameters<typeof SectionRequests>[0]['comments']) => {
         const rowLocked = disabled || lockedIds.has(entry.id);
+        const canRemove = activities.length > 1 && !entry.id && !rowLocked && !pendingSaveKeys.has(entry.rowKey);
         const legacyStrategy = Boolean(entry.strategies) && !SUPPORT.includes(entry.strategies);
         const missing = attempted && filled(entry) && !complete(entry);
-        const set = (field: keyof ActivityRow, value: ActivityRow[keyof ActivityRow]) => updateActivity(entry.id, index, field, value);
-        return <li key={index} id={`place-${index}`} data-note-id={entry.id} className={cn('scroll-mt-24 rounded-[10px] border p-3.5', missing ? 'border-[#e5484d]' : 'border-[#e3e8ea] dark:border-white/10')}>
+        const set = (field: keyof ActivityRow, value: ActivityRow[keyof ActivityRow]) => updateActivity(entry.rowKey, field, value);
+        return <li key={entry.rowKey} id={`place-${index}`} data-note-id={entry.id} className={cn('scroll-mt-24 rounded-[10px] border p-3.5', missing ? 'border-[#e5484d]' : 'border-[#e3e8ea] dark:border-white/10')}>
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <label className="min-w-0 flex-1 basis-[220px]" data-note-field="location">
                     <span className={LABEL}>{words.name}</span>
                     <span className="relative mt-1 block">
                         <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8a979d]" aria-hidden="true"/>
-                        <input aria-label={words.name} value={entry.location} disabled={rowLocked} maxLength={200} placeholder={inclusion ? 'e.g. Somerset County Library' : 'Where did this happen?'}
-                            list={goalProgram && places.length ? 'ci-saved-places' : undefined}
+                        <input
+                            ref={el => {
+                                if (el) locationInputRefs.current.set(entry.rowKey, el);
+                                else locationInputRefs.current.delete(entry.rowKey);
+                            }}
+                            aria-label={words.name} value={entry.location} disabled={rowLocked} maxLength={200} placeholder={inclusion ? 'e.g. Somerset County Library' : 'Where did this happen?'}
+                            list={goalProgram && placeOptions.length ? 'ci-saved-places' : undefined}
                             onChange={event => {
                                 const value = event.target.value;
                                 if (!goalProgram) return set('location', value);
-                                const match = places.find(place => place.name.toLowerCase() === value.trim().toLowerCase());
-                                patchActivity(index, {location: value, locationId: match?.id ?? ''});
+                                const normalized = normalizePlaceKey(value);
+                                const matchedOption = normalized ? placeOptions.find(option => normalizePlaceKey(option.name) === normalized) : undefined;
+                                const locationId = matchedOption?.locationId || matchSavedLocationId(value, places);
+                                patchActivity(entry.rowKey, {location: value, locationId});
                             }} className={cn(INPUT, 'pl-9')}/>
                     </span>
                 </label>
                 <label className="w-[132px]" data-note-field="units">
                     <span className={LABEL}>Units (15 min)</span>
-                    <input aria-label="Units (15 min)" type="number" inputMode="decimal" min={0} step="any" value={entry.units} disabled={rowLocked} onChange={event => set('units', event.target.value)} className={cn(INPUT, 'mt-1')}/>
+                    <input
+                        ref={el => {
+                            if (el) unitsInputRefs.current.set(entry.rowKey, el);
+                            else unitsInputRefs.current.delete(entry.rowKey);
+                        }}
+                        aria-label="Units (15 min)" type="number" inputMode="decimal" min={0} step="any" value={entry.units} disabled={rowLocked} onChange={event => set('units', event.target.value)} className={cn(INPUT, 'mt-1')}/>
                 </label>
                 {dates.length > 1 || !entry.date ? <label className="w-[170px]" data-note-field="startDate">
                     <span className={LABEL}>Date</span>
@@ -290,6 +545,12 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
                         {dates.map(value => <option key={value} value={value}>{format(noteServiceDate(value)!, 'EEE d MMM')}</option>)}
                     </select>
                 </label> : null}
+                {canRemove ? <button type="button" onClick={() => removeRow(entry.rowKey)}
+                    aria-label={`Remove ${words.one} ${index + 1}`}
+                    title={`Remove ${words.one}`}
+                    className="mt-5 inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border border-transparent text-[#5d6b73] transition-colors hover:border-[#e3e8ea] hover:bg-[#f7f9f9] hover:text-[#b3261e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]/30 dark:text-[#9aa4a8] dark:hover:border-white/10 dark:hover:bg-white/5 dark:hover:text-[#f3a08c]">
+                    <X className="h-4 w-4" aria-hidden="true"/>
+                </button> : null}
             </div>
             <label className="mt-3 block" data-note-field="activities">
                 <span className={LABEL}>Activity</span>
@@ -299,10 +560,10 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
                 {legacyStrategy ? <label className="block">
                     <span className={LABEL}>Strategies addressed</span>
                     <input aria-label="Strategies addressed" value={entry.strategies} disabled={rowLocked} maxLength={300} onChange={event => set('strategies', event.target.value)} className={cn(INPUT, 'mt-1')}/>
-                </label> : <SegmentedChoice name={`support-${index}`} legend="Level of support" options={SUPPORT} value={entry.strategies} disabled={rowLocked} onChange={value => set('strategies', value)}/>}
+                </label> : <SegmentedChoice name={`support-${entry.rowKey}`} legend="Level of support" options={SUPPORT} value={entry.strategies} disabled={rowLocked} onChange={value => set('strategies', value)}/>}
             </div>
             {goalProgram ? <GoalPicker goals={goals} entry={entry} disabled={rowLocked} missing={attempted && filled(entry) && Boolean(goals?.length) && !entry.goalIds.length}
-                onChange={(goalIds, progress) => patchActivity(index, {goalIds, progress})}/> : null}
+                onChange={(goalIds, progress) => patchActivity(entry.rowKey, {goalIds, progress})}/> : null}
             <SectionRequests comments={comments} section={`place-${index + 1}`} timezone={timezone}/>
             <label className="mt-3 block" data-note-field="notes">
                 <span className={LABEL}>How they took part</span>
@@ -316,6 +577,7 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
     const supportOf = (entry: ActivityRow) => entry.strategies || 'Support not recorded';
 
     return <NoteWorkspace activityLogId={activityLogId} noteType={noteType} title={noteListLabel(noteType)} visitData={visitData}
+        movementReports={fetchMovementReports ? movementReports : undefined}
         note={{locked, started: activities.some(entry => entry.id), busy, isSubmitting: isSubmitting || busy, retrySubmission: false, saveState, savedAt, saveDraft, submit}}
         issues={issues} signer={signer} confirmed={confirmed} onConfirm={setConfirmed}
         progress={() => [
@@ -360,7 +622,16 @@ function ActivitiesLogForm({activityLogId}: ActivitiesLogTemplateProps & {activi
                 </NoteSection>
                 <NoteSection id="places" icon={<MapPin/>} title={words.section} aside={<SectionChip>{used.length} {used.length === 1 ? words.one : `${words.one === 'activity' ? 'activities' : 'places'}`} · {totalUnits} units</SectionChip>}>
                     <ol className="flex flex-col gap-3">{activities.map((entry, index) => row(entry, index, attempted, comments))}</ol>
-                    {goalProgram && places.length ? <datalist id="ci-saved-places">{places.map(place => <option key={place.id} value={place.name}/>)}</datalist> : null}
+                    {goalProgram && placeOptions.length ? <datalist id="ci-saved-places">{placeOptions.map(option => <option key={`${option.source}:${option.name}`} value={option.name}/>)}</datalist> : null}
+                    {goalProgram && unusedSuggestedPlaces.length ? <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Suggested places from shift and trips">
+                        <span className="text-[12px] text-[#5d6b73] dark:text-[#9aa4a8]">Suggested from shift &amp; trips:</span>
+                        {unusedSuggestedPlaces.map(place => <button key={`${place.source}:${place.name}`} type="button" disabled={disabled} onClick={() => pickSuggestedPlace(place)}
+                            className="inline-flex min-h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border border-[#e3e8ea] px-3 py-1 text-[13px] text-[#34434c] transition-colors hover:border-[#5fb8b9] hover:bg-[#e3f4f4] hover:text-[#00494a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007679]/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:text-[#c9d3d6] dark:hover:border-[#5fd0cd]/60 dark:hover:bg-[#00a3a7]/15 dark:hover:text-[#7fe0e2]">
+                            <Plus className="h-3.5 w-3.5 shrink-0 text-[#007679] dark:text-[#5fd0cd]" aria-hidden="true"/>
+                            <span className="truncate" title={place.name}>{place.name}</span>
+                            {place.label ? <span className="shrink-0 whitespace-nowrap text-[11px] text-[#5d6b73] dark:text-[#9aa4a8]">{place.label}</span> : null}
+                        </button>)}
+                    </div> : null}
                     <button type="button" onClick={addRow} disabled={disabled}
                         className="mt-3 flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-[#c4cdd1] text-[13px] text-[#34434c] hover:bg-[#f7f9f9] disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/20 dark:text-[#c9d3d6] dark:hover:bg-white/5">
                         <Plus className="h-4 w-4" aria-hidden="true"/>{words.add}

@@ -12,18 +12,28 @@ const clock = (iso: string, timeZone?: string | null) => {
  * Movement reports for one shift's ended trips, shown beside the shift's note.
  * Renders nothing when the shift had no trips or the reports can't be read.
  */
-export default function MovementReportCard({shiftId, timezone, className}: {shiftId?: string | null; timezone?: string | null; className?: string}) {
-    const [reports, setReports] = useState<MovementReport[]>([]);
+export default function MovementReportCard({shiftId, timezone, className, movementReports}: {
+    shiftId?: string | null;
+    timezone?: string | null;
+    className?: string;
+    /** Optional pre-fetched shift movement reports so callers that already loaded them avoid a duplicate request. */
+    movementReports?: MovementReport[];
+}) {
+    const [fetchedReports, setFetchedReports] = useState<MovementReport[]>([]);
+    const hasProvidedReports = movementReports !== undefined;
 
     useEffect(() => {
-        setReports([]);
+        if (hasProvidedReports) return;
+        setFetchedReports([]);
         if (!shiftId) return;
         const controller = new AbortController();
         movementsApi.shiftReports(shiftId, controller.signal)
-            .then(list => setReports(Array.isArray(list) ? list : []))
+            .then(list => { if (!controller.signal.aborted) setFetchedReports(Array.isArray(list) ? list : []); })
             .catch(() => undefined);
         return () => controller.abort();
-    }, [shiftId]);
+    }, [shiftId, hasProvidedReports]);
+
+    const reports = movementReports ?? fetchedReports;
 
     if (!reports.length) return null;
     return <section aria-labelledby={`movement-report-${shiftId}`} className={className ?? 'rounded-[14px] border border-[#e8edef] bg-white p-4 dark:border-white/10 dark:bg-[#1b232b]'}>

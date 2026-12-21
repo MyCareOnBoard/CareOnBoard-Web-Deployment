@@ -15,6 +15,7 @@ import {
     ValidationBanner, dayAtTime, dueSubtitle, longServiceDay, serviceLabel, type NoteIssue, type ProgressStep,
 } from './NotePageKit';
 import MovementReportCard from '@/components/movements/MovementReportCard';
+import type {MovementReport} from '@/lib/api/movements';
 import ReviewDrawer, {ReviewFacts, type ReviewSection, type ReviewWarning} from './ReviewDrawer';
 import {ChangesRequestedCard, ConversationCard, CorrectionDialog, HistoryCard, NeedChangeCard, ReturnedBanner} from './NoteThread';
 
@@ -60,7 +61,7 @@ function printNote(title: string, subtitle: string, facts: [string, string][], s
  * Everything around a note's form: header, banners, side column, review drawer,
  * approved view with history, and the correction request.
  */
-export default function NoteWorkspace({activityLogId, noteType, title, visitData, note, issues, progress, review, confirmed, onConfirm, signer, side, print, children}: {
+export default function NoteWorkspace({activityLogId, noteType, title, visitData, note, issues, progress, review, confirmed, onConfirm, signer, side, movementReports, print, children}: {
     activityLogId: string;
     noteType: string;
     title?: string;
@@ -74,6 +75,8 @@ export default function NoteWorkspace({activityLogId, noteType, title, visitData
     onConfirm: (value: boolean) => void;
     signer: string;
     side?: ReactNode;
+    /** Optional pre-fetched shift movement reports to share with MovementReportCard without a duplicate request. */
+    movementReports?: MovementReport[];
     print: () => PrintSection[];
     children: (context: {attempted: boolean; comments: NoteComment[]; timezone: string | null}) => ReactNode;
 }) {
@@ -175,14 +178,14 @@ export default function NoteWorkspace({activityLogId, noteType, title, visitData
             main={children({attempted, comments, timezone})}
             side={note.locked ? <>
                 <HistoryCard events={history} timezone={timezone} loading={historyLoading}/>
-                <MovementReportCard shiftId={log?.shiftId} timezone={timezone}/>
+                <MovementReportCard shiftId={log?.shiftId} timezone={timezone} movementReports={movementReports}/>
                 {approved && <NeedChangeCard onRequest={() => setCorrecting(true)} requested={correctionRequested}/>}
                 {comments.length ? <ConversationCard activityLogId={activityLogId} comments={comments} timezone={timezone} canPost myName={signer}/> : null}
             </> : <>
                 {returned ? commentsCards : <NoteProgressCard steps={steps}/>}
                 {returned ? <NoteProgressCard steps={steps}/> : null}
                 {side}
-                <MovementReportCard shiftId={log?.shiftId} timezone={timezone}/>
+                <MovementReportCard shiftId={log?.shiftId} timezone={timezone} movementReports={movementReports}/>
                 {!returned && comments.length ? commentsCards : null}
                 <IncidentCard/>
             </>}/>

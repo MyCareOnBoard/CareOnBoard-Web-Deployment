@@ -23,6 +23,12 @@ export interface ActivityLogNote {
   metadata?: Record<string, any>;
 }
 
+export interface ActivityLogShiftLocation {
+  name: string;
+  locationId?: string | null;
+  address?: string | null;
+}
+
 export interface GetActivityLogResponse {
   id: string;
   employeeId: string;
@@ -40,6 +46,7 @@ export interface GetActivityLogResponse {
   timezone?: string | null;
   serviceDates?: string[];
   shiftId?: string;
+  shiftLocation?: ActivityLogShiftLocation | null;
   createdBy: string;
   createdAt: string;
 }
