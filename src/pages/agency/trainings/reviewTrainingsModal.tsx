@@ -24,6 +24,21 @@ function isAwaitingReview(training: TrainingData): boolean {
     return !training.approved && training.status !== 'Changes Requested' && !!training.requiresCertificate && !!training.certificateId;
 }
 
+type ReviewGroup = 'awaiting' | 'incomplete' | 'completed';
+const REVIEW_GROUPS: {id: ReviewGroup; label: string}[] = [
+    {id: 'awaiting', label: 'Awaiting your review'},
+    {id: 'incomplete', label: 'Not completed'},
+    {id: 'completed', label: 'Completed'},
+];
+function reviewGroup(training: TrainingData): ReviewGroup {
+    if (isAwaitingReview(training)) return 'awaiting';
+    if (training.source === 'policy' && ['overdue', 'expired'].includes(training.deadlineState || '')) return 'incomplete';
+    if (training.approved) return 'completed';
+    // Marked done by staff on a training with no certificate step: the agency still has to approve it.
+    if (training.status === 'Completed') return training.requiresCertificate ? 'completed' : 'awaiting';
+    return 'incomplete';
+}
+
 // Trainings the agency assigned that aren't done yet can be removed; automatic and completed ones stay.
 function deletable(training: TrainingData): boolean {
     return training.source !== 'policy' && !!training.id && training.approved !== true && training.status !== 'Completed';
@@ -153,7 +168,9 @@ export default function ReviewTrainingsModal(
     };
 
     if (!employee) return null;
-    const awaitingReviewCount = courses.filter(isAwaitingReview).length;
+    const awaitingReviewCount = courses.filter(training => reviewGroup(training) === 'awaiting').length;
+    const groups = REVIEW_GROUPS.map(group => ({...group, items: courses.filter(training => reviewGroup(training) === group.id)}));
+    const ordered = groups.flatMap(group => group.items);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -189,14 +206,17 @@ export default function ReviewTrainingsModal(
                     </div>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2 sm:px-7">
-                    {courses.map((training, index) => {
+                    {ordered.map((training, index) => {
+                        const group = groups.find(item => item.items[0] === training);
                         const currentPolicy = training.source === 'policy' && training.policyContextState === 'current';
                         const urgent = currentPolicy && ['overdue', 'expired'].includes(training.deadlineState || '');
                         const beforeWork = currentPolicy && training.deadlineState === 'before_work';
                         const awaitingReview = isAwaitingReview(training);
                         const accepted = training.source === 'policy' ? currentPolicy && training.deadlineState === 'satisfied' : training.approved;
                         const dueDate = currentPolicy && training.dueDateKey && !['satisfied', 'not_required', 'details_needed', 'expired', 'before_work'].includes(training.deadlineState || '') ? parseISO(training.dueDateKey) : null;
-                        return <details key={employee.id + '-' + training.id} open={index === 0}
+                        return <React.Fragment key={employee.id + '-' + training.id}>
+                        {group && <h3 className="pt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#627476]">{group.label} ({group.items.length})</h3>}
+                        <details open={index === 0}
                             className="group/training relative ml-[5px] border-l border-[#e2eaea] py-6 pl-6 last-of-type:border-transparent">
                             <summary className="flex cursor-pointer list-none items-start gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#008c90] [&::-webkit-details-marker]:hidden">
                             <span aria-hidden="true" className={`absolute -left-[5px] top-[31px] size-[9px] rounded-full border-2 bg-white ring-[5px] ring-white ${urgent ? 'border-[#b14d35]' : awaitingReview ? 'border-[#c99a3a]' : 'border-[#008c90]'}`}/>
@@ -239,7 +259,8 @@ export default function ReviewTrainingsModal(
                                     </button>
                                 </div>}
                             </div>
-                        </details>;
+                        </details>
+                        </React.Fragment>;
                     })}
                     {isFetching && <div role="status" aria-label="Loading trainings" className="space-y-6 py-6">
                         <span className="sr-only">Loading trainings...</span>

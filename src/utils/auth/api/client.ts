@@ -168,7 +168,6 @@ export async function createUser(fullName: string, agencyId?: string, applicantT
   const response = await fetch(url, {
     method: "POST",
     headers: {
-      'x-environment': 'staging',
       "Authorization": `Bearer ${token}`,
       "Content-Type": "application/json",
     },
