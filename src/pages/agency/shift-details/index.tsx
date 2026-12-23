@@ -1,5 +1,4 @@
 import {NotificationContext} from "@/components/compliance/NotificationContext";
-import { HHAX_EVV_ENABLED } from "@/lib/features";
 import { shiftTimeLabel } from "@/lib/shift-time";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -390,7 +389,9 @@ export default function AgencyShiftDetailsPage({ readOnly = false }: AgencyShift
     <>
       <div className="space-y-5">
         <NotificationContext notificationId={new URLSearchParams(location.search).get("notificationId")} expectedShiftId={shiftId} expectedClientId={shift.clientId}/>
-        {actor === "agency" && HHAX_EVV_ENABLED ? <EvvShiftNotice shiftId={shiftId} /> : null}
+        {actor === "agency" ? (
+          <EvvShiftNotice shiftId={shiftId} shiftStatus={shift.status} isScMode={mode === "sc"} />
+        ) : null}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-4">
             <button

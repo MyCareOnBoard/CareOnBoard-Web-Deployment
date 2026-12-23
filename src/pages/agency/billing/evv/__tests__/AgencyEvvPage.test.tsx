@@ -10,6 +10,7 @@ import { UserType } from "@/utils/auth/types";
 import type { EvvSettings, EvvVisit } from "@/lib/api/evv";
 
 let user: any;
+let agencyMode: "hha" | "ddd" | "sc" = "hha";
 const api = vi.hoisted(() => ({
   getSettings: vi.fn(),
   getSummary: vi.fn(),
@@ -26,7 +27,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.unmock("react-router");
 vi.mock("@/utils/auth", () => ({ useAuth: () => ({ user }) }));
-vi.mock("@/hooks/useEffectiveAgencyMode", () => ({ useEffectiveAgencyMode: () => "hha" }));
+vi.mock("@/hooks/useEffectiveAgencyMode", () => ({ useEffectiveAgencyMode: () => agencyMode }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/axios", () => ({ default: {} }));
 vi.mock("@/lib/api/evv", async (importOriginal) => ({ ...(await importOriginal<object>()), evvApi: api }));
@@ -54,6 +55,7 @@ function renderPage(entry = "/agency/billing/evv") {
 describe("HHAeXchange EVV page", () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset());
+    agencyMode = "hha";
     user = { uid: "u", agencyId: "a", userType: UserType.AGENCY, profile: {} };
     api.getSettings.mockResolvedValue(settings);
     api.getSummary.mockResolvedValue({ counts: { accepted: 4, needs_info: 1 }, needsAttention: 1 });
@@ -100,6 +102,15 @@ describe("HHAeXchange EVV page", () => {
     api.getSettings.mockResolvedValue({ ...settings, enabled: false });
     renderPage();
     expect(await screen.findByText(/Sending to HHAeXchange is off/)).toBeInTheDocument();
+  });
+
+  it("fires no API calls in sc mode", () => {
+    agencyMode = "sc";
+    renderPage();
+    expect(screen.getByText(/EVV does not apply to Support Coordination/)).toBeInTheDocument();
+    expect(api.getSettings).not.toHaveBeenCalled();
+    expect(api.getSummary).not.toHaveBeenCalled();
+    expect(api.listVisits).not.toHaveBeenCalled();
   });
 });
 

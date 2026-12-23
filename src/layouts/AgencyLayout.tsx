@@ -4,11 +4,10 @@ import { useEffect, useMemo } from "react";
 import { Navigate, Outlet, useNavigate, useLocation, Link } from "react-router";
 import { useDispatch } from "react-redux";
 import { useAuth } from "@/utils/auth";
-import { HHAX_EVV_ENABLED } from "@/lib/features";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Routes } from "@/routes/constants";
 import DashboardHeader from "@/components/DashboardHeader";
-import DashboardSidebar, { NavItem } from "@/components/DashboardSidebar";
+import DashboardSidebar, { NavItem, type NavSubItem } from "@/components/DashboardSidebar";
 import { UserPanelAccountMenu, type AccountMenuLink } from "@/layouts/UserPanelAccountMenu";
 import { AgencyProgramSwitch, AgencyTopBarDate, agencySidebarLogo } from "@/components/agency/AgencyShell";
 import { AgencyAnnouncementPill, AgencyGlobalSearch } from "@/components/agency/AgencyTopBarTools";
@@ -74,8 +73,12 @@ function hasAgencyStaffAccess(accessList: string[], accessKey: string | undefine
     return false;
 }
 
-/** Extended NavItem with an optional program-type restriction. */
-type AgencyNavItem = NavItem & { programTypes?: AgencyMode[] };
+/** Extended NavItem with an optional program-type restriction on items and sub-items. */
+type AgencyNavSubItem = NavSubItem & { programTypes?: AgencyMode[] };
+type AgencyNavItem = Omit<NavItem, "children"> & {
+    programTypes?: AgencyMode[];
+    children?: AgencyNavSubItem[];
+};
 
 function filterNavItemsByAccess(items: AgencyNavItem[], userType: UserType | undefined, accessList?: string[]): AgencyNavItem[] {
     if (userType === UserType.AGENCY) {
@@ -97,7 +100,14 @@ function filterNavItemsByAccess(items: AgencyNavItem[], userType: UserType | und
 
 function filterNavItemsByMode(items: AgencyNavItem[], mode: AgencyMode | null): NavItem[] {
     if (!mode) return items;
-    return items.filter((item) => !item.programTypes || item.programTypes.includes(mode));
+    return items.flatMap((item) => {
+        if (item.programTypes && !item.programTypes.includes(mode)) return [];
+        if (!item.children) return [item];
+        const children = item.children.filter((child) => !child.programTypes || child.programTypes.includes(mode));
+        if (!children.length) return [];
+        const path = children.some((child) => child.path === item.path) ? item.path : children[0].path;
+        return [{ ...item, path, children }];
+    });
 }
 
 // Order, sections and labels follow the new agency design (Figma, Agency frames).
@@ -131,7 +141,7 @@ const allNavItems: AgencyNavItem[] = [
             { label: "Claims dashboard", path: Routes.agency.billing.claims, accessKey: "Claims View" },
             { label: "DSP expenses", path: Routes.agency.billing.expenses, accessKey: "Expenses View" },
             { label: "Submitted timesheets", path: Routes.agency.billing.staffTimesheets, accessKey: "Timesheets View" },
-            ...(HHAX_EVV_ENABLED ? [{ label: "HHAeXchange EVV", path: Routes.agency.billing.evv, accessKey: "EVV View" }] : []),
+            { label: "HHAeXchange EVV", path: Routes.agency.billing.evv, accessKey: "EVV View", programTypes: ["ddd", "hha"] },
         ],
     },
     // { label: "Reports", path: Routes.agency.reports.index, icon: ReportIcon, accessKey: "Reports" },

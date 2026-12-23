@@ -80,16 +80,18 @@ export default function AgencyEvvPage() {
   const listController = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (mode === "sc") return;
     evvApi.getSettings().then(setSettings).catch((error) => setSettingsError(evvErrorMessage(error, "EVV settings could not be loaded.")));
-  }, []);
+  }, [mode]);
 
   useEffect(() => {
+    if (mode === "sc") return;
     const controller = new AbortController();
     evvApi.getSummary({ from: range.startDate, to: range.endDate, program }, controller.signal)
       .then(setSummary)
       .catch((error) => { if (!isAbort(error)) setSummary(null); });
     return () => controller.abort();
-  }, [range.startDate, range.endDate, program, reloadKey]);
+  }, [mode, range.startDate, range.endDate, program, reloadKey]);
 
   const loadVisits = useCallback(async (cursor?: string) => {
     listController.current?.abort();
@@ -115,9 +117,10 @@ export default function AgencyEvvPage() {
   }, [filter, program, range.startDate, range.endDate]);
 
   useEffect(() => {
+    if (mode === "sc") return;
     if (tab === "visits") void loadVisits();
     return () => listController.current?.abort();
-  }, [tab, loadVisits, reloadKey]);
+  }, [mode, tab, loadVisits, reloadKey]);
 
   const refresh = () => setReloadKey((key) => key + 1);
 

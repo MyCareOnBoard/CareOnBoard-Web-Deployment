@@ -6,24 +6,38 @@ import { Routes } from "@/routes/constants";
 import { evvApi, type EvvVisit } from "@/lib/api/evv";
 import { EvvStateBadge, isAbort } from "./evvUi";
 
+const EVV_VISIT_STATUSES = new Set(["completed", "expired"]);
+
 /**
  * Shift details: where this shift stands with HHAeXchange, and a warning that editing a
  * sent visit becomes a correction that needs a reason code. Hidden when the shift is not
  * an EVV visit or the user has no EVV access.
  */
-export default function EvvShiftNotice({ shiftId }: { shiftId: string }) {
+export default function EvvShiftNotice({
+  shiftId,
+  shiftStatus,
+  isScMode = false,
+}: {
+  shiftId: string;
+  shiftStatus?: string;
+  isScMode?: boolean;
+}) {
   const { user } = useAuth();
   const canView = canAccessBillingChild(user?.userType, user?.profile?.accessList ?? [], "EVV View");
   const [visit, setVisit] = useState<EvvVisit | null>(null);
 
   useEffect(() => {
-    if (!canView) return undefined;
+    const statusEligible = shiftStatus === undefined || EVV_VISIT_STATUSES.has(shiftStatus.toLowerCase());
+    if (!canView || isScMode || !statusEligible) {
+      setVisit(null);
+      return undefined;
+    }
     const controller = new AbortController();
     setVisit(null);
     // 404 means the shift is not an EVV visit: show nothing.
     evvApi.getVisit(shiftId, controller.signal).then((detail) => setVisit(detail.visit)).catch((error) => { if (!isAbort(error)) setVisit(null); });
     return () => controller.abort();
-  }, [canView, shiftId]);
+  }, [canView, isScMode, shiftId, shiftStatus]);
 
   if (!visit || visit.state === "voided") return null;
   const link = `${Routes.agency.billing.evv}?visit=${encodeURIComponent(shiftId)}`;

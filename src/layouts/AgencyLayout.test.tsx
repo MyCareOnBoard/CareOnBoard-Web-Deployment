@@ -100,14 +100,29 @@ describe("AgencyDashboardLayout billing authorization", () => {
     expect(screen.queryByText("Payroll management")).not.toBeInTheDocument();
   });
 
-  it("shows all five Billing children for the owner and hides the parent for legacy-only access", () => {
+  it("shows all six Billing children for the owner and hides the parent for legacy-only access", () => {
     routing.pathname = "/agency/dashboard";
     state.user = { ...state.user, userType: "agency", profile: { accessList: [] } };
     const view = render(<MemoryRouter><AgencyDashboardLayout /></MemoryRouter>);
-    expect(document.querySelectorAll("[data-child-path]")).toHaveLength(5);
+    expect(document.querySelectorAll("[data-child-path]")).toHaveLength(6);
     state.user = { ...state.user, userType: "agency_staff", profile: { accessList: ["Billing & Management"] } };
     view.rerender(<MemoryRouter><AgencyDashboardLayout /></MemoryRouter>);
     expect(screen.queryByText("Billing")).not.toBeInTheDocument();
+  });
+
+  it("hides HHAeXchange EVV from Billing children in sc mode", () => {
+    routing.pathname = "/agency/dashboard";
+    state.mode = "sc";
+    state.user = {
+      ...state.user,
+      userType: "agency",
+      profile: { accessList: [] },
+      agency: { supportedClientTypes: ["ddd", "sc"] },
+    };
+    render(<MemoryRouter><AgencyDashboardLayout /></MemoryRouter>);
+    expect(screen.getByText("Billing")).toBeVisible();
+    expect(document.querySelectorAll("[data-child-path]")).toHaveLength(5);
+    expect(screen.queryByText("HHAeXchange EVV")).not.toBeInTheDocument();
   });
 
   it("labels an agency owner as Agency admin instead of using a stored staff role", () => {

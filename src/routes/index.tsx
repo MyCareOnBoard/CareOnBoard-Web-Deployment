@@ -1,7 +1,6 @@
 import { lazy } from "react";
 import { createBrowserRouter } from "react-router";
 import { Routes } from "@/routes/constants";
-import { HHAX_EVV_ENABLED } from "@/lib/features";
 import { preloadDirectAgencyPayrollRoute } from "@/routes/preloadDirectPayrollRoute";
 import RouteErrorPage from "@/pages/error/RouteErrorPage";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -437,10 +436,10 @@ export const router = createBrowserRouter([
                 path: Routes.agency.billing.staffTimesheets,
                 Component: StaffTimesheetsApprovalPage,
             },
-            ...(HHAX_EVV_ENABLED ? [{
+            {
                 path: Routes.agency.billing.evv,
                 Component: BillingEvvPage,
-            }] : []),
+            },
             {
                 path: Routes.agency.staffTimesheet,
                 Component: StaffTimesheetPage,
