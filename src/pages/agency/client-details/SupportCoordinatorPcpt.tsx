@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Client } from "@/lib/api/clients";
 import { getPcpt, savePcpt, type PcptContent, type PcptPlan } from "@/lib/api/sc-pcpt";
-import ScPlanPreview from "./ScPlanPreview";
+import ScPlanPreview, { ScPlanDraftWatermark } from "./ScPlanPreview";
 
 const steps = ["Relationships", "Strengths & Qualities", "Important To Client", "Hopes & Dreams", "Supporter & Community", "Employment & Communication"];
 const employmentOptions = ["Not specified", "Unemployed — Experience/Training", "Unemployed — Seeking work", "Employed", "Student", "Retired", "Not interested in employment"];
@@ -167,7 +167,8 @@ export default function SupportCoordinatorPcpt({ client, name, clientId, period,
         </div>
       </div>
       <ScPlanPreview onSave={() => void save()} saveDisabled={!editable || sample || (!dirty && plan?.status === "draft")} downloadDisabled={loading || loadFailed} busy={busy} dirty={dirty}>
-        <article className="mx-auto max-w-[720px] bg-white p-3 shadow-lg sm:p-4" aria-label="PCPT report preview">
+        <article className="relative mx-auto max-w-[720px] bg-white p-3 shadow-lg sm:p-4" aria-label="PCPT report preview">
+          <ScPlanDraftWatermark />
           <div className="flex items-start justify-between gap-3 bg-[#fff7e9] text-right text-[11px] text-[#243d69]"><div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center bg-[#214077] text-center text-[8px] font-semibold leading-[1.2] text-white"><span className="mb-1.5 grid grid-cols-2 gap-[3px]" aria-hidden="true"><i className="size-[11px] rounded-[2px] bg-white" /><i className="size-[11px] rounded-[2px] bg-[#5299d8]" /><i className="size-[11px] rounded-[2px] bg-white" /><i className="size-[11px] rounded-[2px] bg-[#5299d8]" /></span><span>Division of<br />Developmental<br />Disabilities</span></div><div className="p-2"><strong className="text-xs">Person-Centered Planning Tool (PCPT) Report</strong><p><strong>PCPT Version:</strong> Draft</p><p><strong>Last Updated On:</strong> {date}</p><p><strong>Print Date:</strong> {date}</p></div></div>
           <div className="mt-2 flex gap-3 border border-[#d5deed] p-3 text-xs"><div className="flex h-16 w-12 shrink-0 items-center justify-center bg-[#f2f8ff] text-[10px] text-[#9aa8bb]">{photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : "Photo"}</div><div><strong>Participant's Name: {name}</strong><p className="mt-1">DDD ID: {client?.dddId || clientId}</p></div></div>
           <div className="mt-2 border border-[#d5deed] p-3 text-[11px]"><strong>Support Coordination Agency Name:</strong> {client?.supportCoordinatorAgency || client?.guardianInfo?.supportCoordinatorAgency || "Not provided"}<br /><strong>SC:</strong> {client?.supportCoordinatorName || client?.guardianInfo?.supportCoordinatorName || "Not provided"}<br /><strong>Contact:</strong> {client?.supportCoordinatorContact || client?.guardianInfo?.supportCoordinatorContact || "Not provided"}<br /><strong>ISP Period:</strong> {period}</div>

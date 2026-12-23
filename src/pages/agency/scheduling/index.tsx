@@ -19,6 +19,7 @@ import {
   UserRoundCheck,
   CheckCircle2,
   AlertTriangle,
+  ClipboardCheck,
   ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -1034,6 +1035,17 @@ export default function SchedulingPage() {
           description={`Schedule ${labels.noun}s to clients, watch today's shifts and act on missed ones.`}
           actions={
             <>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(routes.approvals(actor === "super_admin" ? location.search : undefined))
+                }
+                className={OUTLINE_BUTTON}
+                aria-label="Open shift approvals: review and approve completed shifts"
+              >
+                <ClipboardCheck className="h-4 w-4 shrink-0" aria-hidden />
+                Approvals
+              </button>
               {capabilities.shiftMaintenance ? (
                 <button
                   type="button"

@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from "react";
+import { Link, useInRouterContext } from "react-router";
 import { ShieldCheck } from "lucide-react";
 import { agencyField, agencyOutlineButton, agencyPrimaryButton, agencyRowLink } from "@/components/agency/AgencyListKit";
+import { Routes } from "@/routes/constants";
 import { cn } from "@/lib/utils";
 import {
   getOnboardingGates,
@@ -80,9 +82,26 @@ function GateEditor({ gate, today, saving, error, onCancel, onSave }: {
 
 /**
  * NJ DDD pre-service gates for one DSP: the four screenings the agency records here and the
- * pre-service CDS modules from the Training tab. The "NJ DDD onboarding gates" assignment
- * check uses the same data to block assignments and clock-in until every gate is cleared.
+ * pre-service CDS modules whose certificates are reviewed on the Trainings page. The
+ * "NJ DDD onboarding gates" assignment check uses the same data to block assignments and
+ * clock-in until every gate is cleared.
  */
+function ReviewTrainingsLink({ href }: { href: string }) {
+  const inRouter = useInRouterContext();
+  if (inRouter) {
+    return (
+      <Link to={href} className={agencyRowLink}>
+        Review in Trainings
+      </Link>
+    );
+  }
+  return (
+    <a href={href} className={agencyRowLink}>
+      Review in Trainings
+    </a>
+  );
+}
+
 export default function OnboardingGatesCard({ employeeId, agencyId }: { employeeId: string; agencyId?: string }) {
   const [gates, setGates] = useState<OnboardingGates | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -180,9 +199,14 @@ export default function OnboardingGatesCard({ employeeId, agencyId }: { employee
         })}
       </ul>
 
-      <div className="px-5 pb-1 pt-4">
-        <p className="text-[13px] font-semibold text-[#4b535b] dark:text-[#9aa4a8]">Pre-service CDS modules</p>
-        <p className="text-[12px] text-[#6b737b] dark:text-[#8a9498]">Cleared once the module's certificate is accepted in the Training tab.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-1 pt-4">
+        <div>
+          <p className="text-[13px] font-semibold text-[#4b535b] dark:text-[#9aa4a8]">Pre-service CDS modules</p>
+          <p className="text-[12px] text-[#6b737b] dark:text-[#8a9498]">
+            Staff upload completion certificates from Trainings on their dashboard; cleared once approved on the Trainings page.
+          </p>
+        </div>
+        <ReviewTrainingsLink href={`${Routes.agency.trainings}?employeeId=${encodeURIComponent(employeeId)}`} />
       </div>
       <ul aria-label="Pre-service CDS modules">
         {gates.modules.map(module => (

@@ -149,6 +149,15 @@ export type CareSourceLink = {
   confirmedBy?: string[];
   confirmedAt?: string;
 };
+export type CareSourceLinkCandidate = {
+  id: string;
+  firstName?: string;
+  lastName?: string;
+  type?: string;
+  servicePrograms?: string[];
+  linkState?: "pending" | "confirmed" | "withdrawn";
+  linkRevision?: number;
+};
 export type CareRelationship = CareAccess & {
   allowedActions?: Array<"suspend" | "resume" | "revoke" | "expire">;
   agencyKey: string;
@@ -684,6 +693,13 @@ export const agencyCareApi = {
     request<CarePage<CareSourceLink>>(
       "get",
       `${networkPath(networkId)}/source-links`,
+      undefined,
+      options,
+    ),
+  sourceLinkCandidates: (networkId: string, options?: CareRequestOptions) =>
+    request<CarePage<CareSourceLinkCandidate>>(
+      "get",
+      `${networkPath(networkId)}/source-link-candidates`,
       undefined,
       options,
     ),

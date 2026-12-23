@@ -4,7 +4,6 @@ import { Building2, Globe2, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useDebounce } from "@/hooks/useDebounce";
-import { listClients } from "@/lib/api/clients";
 import {
   agencyCareApi,
   type CareRelationship,
@@ -16,7 +15,8 @@ import {
 } from "@/lib/api/agencyCare";
 import { useAgencyCare } from "./AgencyCareLayout";
 import type { CareWorkspaceProps } from "./AgencyCareClientWorkspace";
-import { CareSourceRecordFields } from "./CareSourceRecordFields";
+import { CARE_SOURCE_PROGRAMS, CareSourceRecordFields } from "./CareSourceRecordFields";
+import { IssueAiInsightButton } from "@/components/compliance/IssueAiInsightButton";
 import { CareStaffAssignments } from "./CareStaffAssignments";
 import { careRoleLabel } from "./ui";
 import { hasCapability, useScopedMutation, useScopedRequest } from "./hooks";
@@ -208,6 +208,17 @@ export function CareTeamPage(props: CareWorkspaceProps) {
                 }
                 if (section === "source") {
                   const target = item as CareSourceLink;
+                  const isSameAgencyOwner =
+                    organization.kind === "internal" &&
+                    organization.id === network.sourceClient.agencyId;
+                  const isOwnPendingProposal =
+                    target.state === "pending" &&
+                    target.agencyKey === agencyKey &&
+                    !isSameAgencyOwner;
+                  const canManageTarget =
+                    manage &&
+                    target.clientId !== network.sourceClient.clientId &&
+                    (target.state !== "withdrawn" || target.agencyKey === agencyKey);
                   return (
                     <li key={target.clientId}>
                       <div>
@@ -215,19 +226,25 @@ export function CareTeamPage(props: CareWorkspaceProps) {
                           {target.clientName || "Existing client record"}
                         </strong>
                         <p>
-                          {target.programs.join(", ")} · {target.agencyKey}
+                          {target.programs.length
+                            ? `${target.programs.join(", ")} · `
+                            : ""}
+                          {target.agencyKey}
                         </p>
                       </div>
                       <CareStatus>{careLabel(target.state)}</CareStatus>
-                      {manage &&
-                        target.clientId !== network.sourceClient.clientId && (
-                          <Button
-                            variant="outline"
-                            onClick={() => setModal({ kind: "source", target })}
-                          >
-                            Review connection
-                          </Button>
-                        )}
+                      {canManageTarget && (
+                        <Button
+                          variant="outline"
+                          onClick={() => setModal({ kind: "source", target })}
+                        >
+                          {target.state === "withdrawn"
+                            ? "Reconnect"
+                            : isOwnPendingProposal
+                              ? "Withdraw pending connection"
+                              : "Review connection"}
+                        </Button>
+                      )}
                     </li>
                   );
                 }
@@ -375,11 +392,39 @@ export function TeamForm({
   const [clientId, setClientId] = useState(
     modal.kind === "source" ? modal.target?.clientId || "" : "",
   );
+  const [selectedClientRevision, setSelectedClientRevision] = useState(0);
   const [programs, setPrograms] = useState<string[]>(
     modal.kind === "source" ? modal.target?.programs || [] : [],
   );
   const [confirmed, setConfirmed] = useState(false);
   const [formError, setFormError] = useState("");
+  const [dialogContentEl, setDialogContentEl] = useState<HTMLElement | null>(null);
+  const sameAgencyOwner =
+    organization.kind === "internal" &&
+    organization.id === network.sourceClient.agencyId;
+  const confirmingSourceLink =
+    modal.kind === "source" &&
+    (sameAgencyOwner ||
+      Boolean(
+        modal.target &&
+          modal.target.state === "pending" &&
+          modal.target.agencyKey !== agencyKey,
+      ));
+  const withdrawingSourceLink =
+    modal.kind === "source" &&
+    Boolean(
+      modal.target &&
+        (modal.target.state === "confirmed" ||
+          (modal.target.state === "pending" && !confirmingSourceLink)),
+    );
+  const selectedSourceProgram =
+    modal.kind === "source" &&
+    programs.length === 1 &&
+    (programs[0] === "ddd" || programs[0] === "hha" || programs[0] === "sc")
+      ? programs[0]
+      : undefined;
+  const insightProgram =
+    selectedSourceProgram ?? (sameAgencyOwner ? network.sourceClient.program : undefined);
   const directoryQuery = useDebounce(queryInput.trim());
   const waitingForSearch = directoryQuery !== queryInput.trim();
   const directory = useScopedRequest(
@@ -391,9 +436,9 @@ export function TeamForm({
   const localClients = useScopedRequest(
     `${scope}|local-clients|${query}`,
     (signal) =>
-      listClients({
-        agencyId: organization.id,
-        search: query,
+      agencyCareApi.sourceLinkCandidates(network.id, {
+        agencyKey,
+        query,
         limit: 25,
         signal,
       }),
@@ -418,7 +463,9 @@ export function TeamForm({
       : modal.kind === "grant"
         ? "Client access"
         : modal.kind === "source"
-          ? "Confirm client record connection"
+          ? withdrawingSourceLink && modal.target?.state === "pending"
+            ? "Withdraw pending connection"
+            : "Confirm client record connection"
           : "Manage agency connection";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -437,14 +484,18 @@ export function TeamForm({
       return;
     }
     if (
-      (modal.kind === "relationship" ||
-        (modal.kind === "source" && modal.target?.state === "confirmed")) &&
+      (modal.kind === "relationship" || withdrawingSourceLink) &&
       !reason.trim()
     ) {
       setFormError("A reason is required.");
       return;
     }
-    if (modal.kind === "source" && !modal.target && organization.kind === "internal" && (!clientId || !programs.length)) {
+    if (
+      modal.kind === "source" &&
+      (!modal.target || modal.target.state === "withdrawn") &&
+      organization.kind === "internal" &&
+      (!clientId || !programs.length)
+    ) {
       setFormError(!clientId ? "Search for your client record and select it." : "Select at least one program to confirm.");
       return;
     }
@@ -497,7 +548,7 @@ export function TeamForm({
           },
           options,
         );
-      if (modal.target?.state === "confirmed")
+      if (withdrawingSourceLink && modal.target)
         return agencyCareApi.withdrawSourceLink(
           network.id,
           modal.target.clientId,
@@ -513,8 +564,8 @@ export function TeamForm({
         {
           clientId,
           programs,
-          action: modal.target ? "confirm" : "propose",
-          expectedRevision: modal.target?.revision ?? 0,
+          action: confirmingSourceLink ? "confirm" : "propose",
+          expectedRevision: modal.target?.revision ?? selectedClientRevision,
           operationId,
         },
         options,
@@ -526,9 +577,11 @@ export function TeamForm({
           ? { suspend: "Agency connection suspended", resume: "Agency connection resumed", revoke: "Agency connection revoked", expire: "Agency connection expired" }[action]
           : modal.kind === "grant"
             ? "Client access updated"
-            : modal.target?.state === "confirmed"
-              ? "Client record connection withdrawn"
-              : modal.target ? "Client record connection confirmed" : "Client record connection proposed",
+            : withdrawingSourceLink
+              ? modal.target?.state === "pending"
+                ? "Pending connection withdrawn"
+                : "Client record connection withdrawn"
+              : confirmingSourceLink ? "Client record connection confirmed" : "Client record connection proposed",
       description: modal.kind === "invite" ? "Delivery is queued. The agency must accept the connection before access is added." : undefined,
     });
     if (result) onSaved();
@@ -541,6 +594,7 @@ export function TeamForm({
       onClose={onClose}
       busy={mutation.saving}
       className="ac-form-dialog"
+      onContentElement={setDialogContentEl}
     >
       <form onSubmit={(event) => void submit(event)} className="ac-dialog-form">
         <div className="ac-dialog-body">
@@ -823,27 +877,65 @@ export function TeamForm({
             {modal.kind === "source" && (
               <>
                 {modal.target ? (
-                  <dl className="ac-details">
-                    <dt>Care client</dt>
-                    <dd>{network.client.name}</dd>
-                    <dt>Existing destination client</dt>
-                    <dd>{modal.target.clientName || modal.target.clientId}</dd>
-                    <dt>Programs</dt>
-                    <dd>{modal.target.programs.join(", ")}</dd>
-                    <dt>Connection state</dt>
-                    <dd>{careLabel(modal.target.state)}</dd>
-                  </dl>
+                  <>
+                    <dl className="ac-details">
+                      <dt>Care client</dt>
+                      <dd>{network.client.name}</dd>
+                      <dt>Existing destination client</dt>
+                      <dd>{modal.target.clientName || modal.target.clientId}</dd>
+                      {modal.target.state !== "withdrawn" && (
+                        <>
+                          <dt>Programs</dt>
+                          <dd>{modal.target.programs.join(", ")}</dd>
+                        </>
+                      )}
+                      <dt>Connection state</dt>
+                      <dd>{careLabel(modal.target.state)}</dd>
+                    </dl>
+                    {modal.target.state === "withdrawn" && (
+                      <fieldset>
+                        <legend>Programs to confirm</legend>
+                        <div className="ac-check-list">
+                          {CARE_SOURCE_PROGRAMS.map((program) => (
+                            <label key={program.value}>
+                              <input
+                                type="checkbox"
+                                checked={programs.includes(program.value)}
+                                onChange={(event) =>
+                                  setPrograms((current) =>
+                                    event.target.checked
+                                      ? [...current, program.value]
+                                      : current.filter(
+                                          (item) => item !== program.value,
+                                        ),
+                                  )
+                                }
+                              />
+                              {program.label}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    )}
+                  </>
                 ) : organization.kind === "internal" ? (
                   <CareSourceRecordFields
                     careClientName={network.client.name}
                     careAgencyName={organization.name}
+                    sameAgency={sameAgencyOwner}
                     onSearch={setQuery}
                     searching={localClients.loading}
                     searchError={localClients.error}
                     onRetry={localClients.reload}
-                    records={localClients.data}
+                    records={localClients.data?.items}
                     clientId={clientId}
-                    onClientId={setClientId}
+                    onClientId={(nextId) => {
+                      setClientId(nextId);
+                      const match = localClients.data?.items.find(
+                        (item) => item.id === nextId,
+                      );
+                      setSelectedClientRevision(match?.linkRevision ?? 0);
+                    }}
                     programs={programs}
                     onPrograms={setPrograms}
                     confirmed={confirmed}
@@ -863,16 +955,20 @@ export function TeamForm({
                     onChange={(event) => setConfirmed(event.target.checked)}
                   />
                   <span>
-                    {modal.target?.state === "confirmed"
-                      ? "I confirm withdrawal of this destination connection. Existing publication receipts remain in history."
-                      : "I verified that these records refer to the same individual. The other agency must confirm before publication."}
+                    {withdrawingSourceLink
+                      ? modal.target?.state === "pending"
+                        ? "I confirm withdrawal of this pending connection proposal."
+                        : "I confirm withdrawal of this destination connection. Existing publication receipts remain in history."
+                      : confirmingSourceLink
+                        ? "I verified that these records refer to the same individual and confirm this connection."
+                        : "I verified that these records refer to the same individual. The other agency must confirm before publication."}
                   </span>
                 </label>}
               </>
             )}
             {(modal.kind === "relationship" ||
               modal.kind === "grant" ||
-              (modal.kind === "source" && modal.target?.state === "confirmed")) && (
+              withdrawingSourceLink) && (
                 <label className="ac-field">
                   <span>Reason{modal.kind === "grant" ? " (optional)" : ""}</span>
                   <Textarea
@@ -884,7 +980,25 @@ export function TeamForm({
                 </label>
               )}
             {(formError || mutation.error) && (
-              <CareNotice danger>{formError || mutation.error}</CareNotice>
+              <CareNotice danger>
+                <span>{formError || mutation.error}</span>
+                {!formError && mutation.error && (
+                  <>
+                    {" "}
+                    <IssueAiInsightButton
+                      className="ml-1 inline-flex align-middle"
+                      portalContainer={dialogContentEl}
+                      issue={{
+                        message: mutation.error,
+                        label: "Care team action error",
+                        severity: "error",
+                        context: "action_error",
+                        ...(insightProgram ? { program: insightProgram } : {}),
+                      }}
+                    />
+                  </>
+                )}
+              </CareNotice>
             )}
           </fieldset>
         </div>
@@ -916,8 +1030,10 @@ export function TeamForm({
               ? modal.kind === "invite" ? "Sending invitation…" : "Saving…"
               : modal.kind === "invite"
                 ? "Send invitation"
-                : modal.kind === "source" && modal.target?.state === "confirmed"
-                  ? "Withdraw connection"
+                : withdrawingSourceLink
+                  ? modal.target?.state === "pending"
+                    ? "Withdraw pending connection"
+                    : "Withdraw connection"
                   : "Confirm"}
           </Button>
         </div>

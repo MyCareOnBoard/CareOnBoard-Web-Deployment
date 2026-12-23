@@ -1,10 +1,18 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { format } from "date-fns";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useNavigate } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ShiftStatus, type Shift } from "@/lib/api/shifts";
 import type { CiRosterEntry, CiSession } from "@/lib/api/ci-tracker";
 import SchedulingPage from "./index";
+
+vi.mock("react-router", async () => {
+  const actual = await vi.importActual<typeof import("react-router")>("react-router");
+  return {
+    ...actual,
+    useNavigate: vi.fn(),
+  };
+});
 
 // Stored shift times are Eastern; pin the viewer there so the expected clocks read as stored.
 const viewer = vi.hoisted(() => ({ zone: "America/New_York" }));
@@ -47,7 +55,7 @@ vi.mock("@/hooks/use-toast", () => ({
 }));
 
 const operationalAgency = vi.hoisted(() => ({
-  actor: "agency" as const,
+  actor: "agency" as "agency" | "super_admin",
   agencyId: "agency-1",
   agency: {
     id: "agency-1",
@@ -58,9 +66,15 @@ const operationalAgency = vi.hoisted(() => ({
   },
   mode: "ddd",
   routes: {
-    index: () => "/agency/scheduling",
+    index: (search?: string) =>
+      search
+        ? `/agency/scheduling${search.startsWith("?") ? search : `?${search}`}`
+        : "/agency/scheduling",
     list: () => "/agency/scheduling/shifts",
-    approvals: () => "/agency/scheduling/approvals",
+    approvals: (search?: string) =>
+      search
+        ? `/agency/scheduling/approvals${search.startsWith("?") ? search : `?${search}`}`
+        : "/agency/scheduling/approvals",
     activityLogs: () => "/agency/scheduling/activity-logs",
     maintenance: () => "/agency/scheduling/maintenance",
     details: (id: string) => `/agency/scheduling/${id}`,
@@ -91,6 +105,7 @@ vi.mock("@/components/modals/DeleteConfirmationModal", () => ({ DeleteConfirmati
 
 describe("SchedulingPage group outing row", () => {
   beforeEach(() => {
+    operationalAgency.actor = "agency";
     listShifts.mockReset();
     deleteShift.mockReset();
     listSessions.mockReset();
@@ -743,5 +758,45 @@ describe("SchedulingPage group outing row", () => {
     expect(within(dspStack).queryByTitle("Gamma Support")).not.toBeInTheDocument();
     expect(within(dspStack).getByText("+2")).toHaveAttribute("title", "2 more DSPs");
     expect(within(dspCell).getByText(/^Lead · \+4 staff/)).toBeInTheDocument();
+  });
+
+  it("provides a header button linking to the Shifts Approvals page via routes.approvals()", async () => {
+    const navigateSpy = vi.fn();
+    vi.mocked(useNavigate).mockReturnValue(navigateSpy);
+    listShifts.mockResolvedValue({ shifts: [], nextCursor: null });
+    listSessions.mockResolvedValue([]);
+
+    render(
+      <MemoryRouter initialEntries={["/agency/scheduling"]}>
+        <SchedulingPage />
+      </MemoryRouter>,
+    );
+
+    const approvalsButton = await screen.findByRole("button", {
+      name: "Open shift approvals: review and approve completed shifts",
+    });
+    expect(approvalsButton).toBeInTheDocument();
+    fireEvent.click(approvalsButton);
+    expect(navigateSpy).toHaveBeenCalledWith("/agency/scheduling/approvals");
+  });
+
+  it("preserves super admin query params when navigating to shift approvals", async () => {
+    operationalAgency.actor = "super_admin";
+    const navigateSpy = vi.fn();
+    vi.mocked(useNavigate).mockReturnValue(navigateSpy);
+    listShifts.mockResolvedValue({ shifts: [], nextCursor: null });
+    listSessions.mockResolvedValue([]);
+
+    render(
+      <MemoryRouter initialEntries={["/super-admin/shifts?agencyId=agency-1&mode=ddd"]}>
+        <SchedulingPage />
+      </MemoryRouter>,
+    );
+
+    const approvalsButton = await screen.findByRole("button", {
+      name: "Open shift approvals: review and approve completed shifts",
+    });
+    fireEvent.click(approvalsButton);
+    expect(navigateSpy).toHaveBeenCalledWith("/agency/scheduling/approvals?agencyId=agency-1&mode=ddd");
   });
 });

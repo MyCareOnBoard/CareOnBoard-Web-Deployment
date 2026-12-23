@@ -1,6 +1,6 @@
 import { useGetDocumentComplianceQuery, useComplianceDateRefresh } from '@/pages/agency/compliance-alerts/api';
 import { useEffectiveAgencyMode } from '@/hooks/useEffectiveAgencyMode';
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ArrowLeft, MessageSquare, Pencil } from "lucide-react";
@@ -24,6 +24,8 @@ import { EditProfileModal } from "./components/EditProfileModal";
 import { RequestDocumentModal } from "./components/RequestDocumentModal";
 import { withMessagingProvider } from "@/contexts/withMessagingProvider";
 
+const OnboardingGatesCard = lazy(() => import("./components/OnboardingGatesCard"));
+
 interface DSPProfileProps {
   dsp: DSP;
   onBack: () => void;
@@ -31,17 +33,41 @@ interface DSPProfileProps {
   sectionLabel?: string;
 }
 
-const PROFILE_TABS = ["Activity", "Shifts", "Profile", "Training"] as const;
+const BASE_PROFILE_TABS = ["Activity", "Shifts", "Profile", "Training"] as const;
+const ONBOARDING_GATES_TAB = "Onboarding Gates" as const;
+type ProfileTabKey = (typeof BASE_PROFILE_TABS)[number] | typeof ONBOARDING_GATES_TAB;
+
+function resolveRequestedTab(
+  requested: string | null,
+  allowOnboardingGates: boolean,
+): ProfileTabKey | null {
+  if (!requested) return null;
+  const trimmed = requested.trim();
+  const normalized = trimmed.toLowerCase().replace(/[-_\s]+/g, " ");
+  const baseMatch = BASE_PROFILE_TABS.find((tab) => tab.toLowerCase() === normalized);
+  if (baseMatch) return baseMatch;
+  if (
+    allowOnboardingGates &&
+    (normalized === "onboarding gates" || normalized === "onboardinggates")
+  ) {
+    return ONBOARDING_GATES_TAB;
+  }
+  return null;
+}
 
 const STATUS_TONE: Record<string, AgencyTone> = { active: "green", pending: "amber", suspended: "red", inactive: "grey" };
 
 const smallButton = "inline-flex h-8 cursor-pointer items-center justify-center rounded-[8px] px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007679] disabled:cursor-not-allowed disabled:opacity-50";
 
 function DSPProfileContent({ dsp, onBack, sectionLabel = "DSP management" }: DSPProfileProps) {
-  // A link may name the tab to open, for example ?tab=Training from a compliance incident.
-  const [activeTab, setActiveTab] = useState<"Activity" | "Shifts" | "Profile" | "Training">(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    return PROFILE_TABS.find(tab => tab === requested) ?? "Activity";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const mode = useEffectiveAgencyMode();
+  const showOnboardingGatesTab = mode === "ddd" && Boolean(dsp.id);
+  const requestedTab = searchParams.get("tab");
+  // A link may name the tab to open, e.g. ?tab=Training or ?tab=Onboarding%20Gates.
+  const [activeTab, setActiveTab] = useState<ProfileTabKey>(() => {
+    const initial = requestedTab ?? new URLSearchParams(window.location.search).get("tab");
+    return resolveRequestedTab(initial, mode === "ddd" || mode === null) ?? "Activity";
   });
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [showRequestDocument, setShowRequestDocument] = useState(false);
@@ -50,12 +76,59 @@ function DSPProfileContent({ dsp, onBack, sectionLabel = "DSP management" }: DSP
   const { toast } = useToast();
   const { user } = useAuth();
   const messaging = useMessaging();
-  const mode = useEffectiveAgencyMode();
-  const [searchParams] = useSearchParams();
   const focusDocumentId = searchParams.get('documentId');
   const focusDocumentKey = searchParams.get('documentKey');
   const documentsOnly = activeTab === 'Activity' && Boolean(focusDocumentId || focusDocumentKey);
-  useEffect(() => {if (focusDocumentId || focusDocumentKey) setActiveTab('Activity');}, [focusDocumentId,focusDocumentKey]);
+  const visibleTabs: readonly ProfileTabKey[] = showOnboardingGatesTab
+    ? [...BASE_PROFILE_TABS, ONBOARDING_GATES_TAB]
+    : BASE_PROFILE_TABS;
+  useEffect(() => {
+    if (focusDocumentId || focusDocumentKey) {
+      setActiveTab("Activity");
+      return;
+    }
+    const resolved = resolveRequestedTab(requestedTab, mode === "ddd" || mode === null);
+    if (resolved) {
+      setActiveTab(resolved);
+    } else if (!requestedTab) {
+      setActiveTab("Activity");
+    }
+  }, [focusDocumentId, focusDocumentKey, requestedTab, mode]);
+  useEffect(() => {
+    if (mode === null || showOnboardingGatesTab) return;
+    const isStaleOnboardingTabParam =
+      resolveRequestedTab(requestedTab, true) === ONBOARDING_GATES_TAB;
+    if (activeTab === ONBOARDING_GATES_TAB) {
+      setActiveTab("Activity");
+    }
+    if (isStaleOnboardingTabParam) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("tab");
+      setSearchParams(next, { replace: true });
+    }
+  }, [mode, showOnboardingGatesTab, activeTab, requestedTab, searchParams, setSearchParams]);
+  const handleSelectTab = (tab: ProfileTabKey) => {
+    setActiveTab(tab);
+    const next = new URLSearchParams(searchParams);
+    const tabChanged = next.get("tab") !== tab;
+    if (tabChanged) {
+      next.set("tab", tab);
+    }
+    let clearedFocusDoc = false;
+    if (tab !== "Activity") {
+      if (next.has("documentId")) {
+        next.delete("documentId");
+        clearedFocusDoc = true;
+      }
+      if (next.has("documentKey")) {
+        next.delete("documentKey");
+        clearedFocusDoc = true;
+      }
+    }
+    if (tabChanged || clearedFocusDoc) {
+      setSearchParams(next, { replace: true });
+    }
+  };
   const {data: compliance, isError: complianceError, refetch: refreshCompliance} = useGetDocumentComplianceQuery(
     {viewerId: user?.uid, agencyId: user?.agencyId, employeeId: dsp.id, mode: mode ?? undefined, condition: 'all', limit: 100},
     {skip: !dsp.id || activeTab !== 'Activity', refetchOnFocus: true, refetchOnMountOrArgChange: true},
@@ -350,13 +423,13 @@ function DSPProfileContent({ dsp, onBack, sectionLabel = "DSP management" }: DSP
 
       {/* Tabs */}
       <div role="tablist" aria-label="Profile sections" className="flex max-w-full gap-0.5 overflow-x-auto rounded-[12px] bg-[#f4f5f6] p-1 sm:inline-flex dark:bg-white/5">
-        {PROFILE_TABS.map((tab) => (
+        {visibleTabs.map((tab) => (
           <button
             key={tab}
             type="button"
             role="tab"
             aria-selected={activeTab === tab}
-            onClick={() => setActiveTab(tab)}
+            onClick={() => handleSelectTab(tab)}
             className={cn(
               "inline-flex h-9 shrink-0 cursor-pointer items-center rounded-[9px] px-4 text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#007679]",
               activeTab === tab
@@ -413,7 +486,6 @@ function DSPProfileContent({ dsp, onBack, sectionLabel = "DSP management" }: DSP
           dsp={currentDsp}
           onDeactivate={handleDeactivateUser}
           onActivate={handleActivateUser}
-          mode={mode ?? undefined}
         />
       )}
 
@@ -423,6 +495,21 @@ function DSPProfileContent({ dsp, onBack, sectionLabel = "DSP management" }: DSP
           agencyId={user?.agencyId}
           mode={mode ?? undefined}
         />
+      )}
+
+      {activeTab === ONBOARDING_GATES_TAB && showOnboardingGatesTab && (
+        <Suspense
+          fallback={
+            <section
+              aria-label="Loading NJ DDD onboarding gates"
+              aria-busy="true"
+              role="status"
+              className="h-40 animate-pulse rounded-[16px] bg-[#f4f5f6] dark:bg-white/5"
+            />
+          }
+        >
+          <OnboardingGatesCard employeeId={currentDsp.id} agencyId={user?.agencyId} />
+        </Suspense>
       )}
 
       {/* Modals */}

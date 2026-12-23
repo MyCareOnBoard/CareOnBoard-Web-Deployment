@@ -53,6 +53,14 @@ it("keeps six steps, prints current entries, and saves the complete PCPT without
   expect(report).toHaveTextContent("Sibling: Sam Client");
   expect(report).toHaveTextContent("Not provided");
   expect(report?.querySelector("button, textarea, input")).toBeNull();
+  const liveWatermark = within(screen.getByRole("article", { name: "PCPT report preview" })).getByTestId("sc-plan-draft-watermark");
+  expect(liveWatermark).toHaveAttribute("aria-hidden", "true");
+  expect(liveWatermark).toHaveClass("pointer-events-none", "select-none");
+  expect(liveWatermark).toHaveTextContent("DRAFT");
+  const printWatermark = report?.querySelector('[data-testid="sc-plan-print-watermark"]');
+  expect(printWatermark).toHaveAttribute("aria-hidden", "true");
+  expect(printWatermark).toHaveClass("pointer-events-none", "select-none");
+  expect(printWatermark).toHaveTextContent("DRAFT");
   print.mockRestore();
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByText("Draft saved.")).toBeInTheDocument();

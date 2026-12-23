@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { Client } from "@/lib/api/clients";
 import { getIsp, saveIsp, type IspNarratives, type IspPlan } from "@/lib/api/sc-isp";
-import ScPlanPreview from "./ScPlanPreview";
+import ScPlanPreview, { ScPlanDraftWatermark } from "./ScPlanPreview";
 
 type ReportService = { name: string; code?: string; provider?: string; location?: string; startAuthDate?: string; endAuthDate?: string; hours?: string; clientRate?: string; frequency?: string };
 export type ReportOutcome = { statement: string; services: ReportService[] };
@@ -112,6 +112,7 @@ export default function SupportCoordinatorIsp({ client, clientId, name, period, 
       </div>
       <ScPlanPreview onSave={() => void save()} saveDisabled={!editable || sample || (!dirty && plan?.status === "draft")} downloadDisabled={loading || loadFailed} busy={busy} dirty={dirty}>
         <article className="relative mx-auto min-w-[650px] max-w-[720px] bg-white p-3 text-[#1f2937] shadow-lg sm:p-4" aria-label="ISP report preview">
+          <ScPlanDraftWatermark />
           <div className="flex items-start justify-between bg-[#fff7e9] text-right text-[11px] text-[#243d69]"><div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center bg-[#214077] text-center text-[8px] font-semibold leading-[1.2] text-white"><span className="mb-1.5 grid grid-cols-2 gap-[3px]" aria-hidden="true"><i className="size-[11px] rounded-[2px] bg-white" /><i className="size-[11px] rounded-[2px] bg-[#5299d8]" /><i className="size-[11px] rounded-[2px] bg-white" /><i className="size-[11px] rounded-[2px] bg-[#5299d8]" /></span><span>Division of<br />Developmental<br />Disabilities</span></div><div className="p-2"><strong className="text-xs">New Jersey Individualized Service Plan (NJ ISP)</strong><p><strong>Version:</strong> Draft</p><p><strong>Plan ID:</strong> {safe(client?.ispMetadata?.planId)}</p><p><strong>Print Date:</strong> {today}</p></div></div>
           <div className="mt-2 grid grid-cols-3 border border-[#d5deed] text-[11px] [&>section]:min-w-0 [&>section]:border-r [&>section]:border-[#d5deed] [&>section]:p-2 last:[&>section]:border-r-0">
             <section><h3 className="mb-2 bg-[#d5dae2] px-2 py-1 text-center font-semibold">{name}</h3><p><strong>ID:</strong> {safe(client?.dddId || clientId)}</p><p><strong>DOB:</strong> {dateText(client?.dateOfBirth)}</p><p><strong>Gender:</strong> {safe(client?.gender)}</p><p><strong>County:</strong> {safe(client?.countyState || client?.primaryAddress?.countyState)}</p><p><strong>Program:</strong> {safe(program || client?.scEnrollment?.program || client?.ispMetadata?.program)}</p><br /><p><strong>Medicaid ID:</strong> {safe(client?.medicaidId)}</p><p><strong>DDD Status:</strong> {safe(client?.ispMetadata?.dddStatus)}</p><p><strong>Waiver:</strong> {dateText(client?.ispMetadata?.waiverEnrollmentDate)}</p><p>{safe(address)}</p><hr className="my-2 border-[#d5deed]" /><h4 className="text-center font-semibold">Diagnosis</h4><p className="whitespace-pre-wrap">{safe(health?.diagnosis || client?.diagnosis || client?.medicalConditions?.join(", "))}</p></section>

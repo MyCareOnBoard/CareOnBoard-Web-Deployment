@@ -83,3 +83,22 @@ it('keeps the sr-only warnings checkbox positioned on its label so ticking it ca
   expect(box).toHaveClass('sr-only');
   expect(box.closest('label')).toHaveClass('relative');
 });
+it('renders inline AI insight buttons only on blocking findings, inactive blocks, and unavailable errors (not non-blocking warnings)', () => {
+  const blocked: Decision = {
+    ...warning,
+    decision: 'BLOCKED',
+    canAcknowledge: false,
+    findings: [
+      {ruleId: 'staff_cpr', ruleVersion: 1, severity: 'mandatory', code: 'cpr_missing', message: 'CPR required'},
+      {ruleId: 'synthetic', ruleVersion: 1, severity: 'warning', code: 'warn', message: 'Advisory warning'},
+    ],
+  };
+  const {rerender} = render(<AssignmentDecision decision={warning} refresh={vi.fn()} onChange={vi.fn()} />);
+  expect(screen.queryByRole('button', {name: 'AI insight: how to resolve'})).not.toBeInTheDocument();
+  rerender(<AssignmentDecision decision={blocked} refresh={vi.fn()} onChange={vi.fn()} />);
+  expect(screen.getAllByRole('button', {name: 'AI insight: how to resolve'})).toHaveLength(1);
+  rerender(<AssignmentDecision decision={{state: 'inactive', inactiveReason: 'before_cutoff', checksStartDate: '2026-09-22', contextKey: 'pair', policyRevision: 3, evaluatedAt: warning.evaluatedAt, findings: [], hasRestrictedFindings: false, canAcknowledge: false}} refresh={vi.fn()} onChange={vi.fn()} context="staff" />);
+  expect(screen.getAllByRole('button', {name: 'AI insight: how to resolve'})).toHaveLength(1);
+  rerender(<AssignmentDecision decision={null} error="Unavailable" refresh={vi.fn()} onChange={vi.fn()} />);
+  expect(screen.getAllByRole('button', {name: 'AI insight: how to resolve'})).toHaveLength(1);
+});

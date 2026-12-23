@@ -41,6 +41,15 @@ describe("OnboardingGatesCard", () => {
     expect(screen.getByText("Not cleared", { selector: "header span" })).toBeInTheDocument();
     expect(screen.getByText(/Cleared 11\/20\/2026|Cleared 20\/11\/2026/)).toBeInTheDocument();
     expect(screen.getByText("Prevention of Abuse, Neglect and Exploitation (PANE)")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Staff upload completion certificates from Trainings on their dashboard; cleared once approved on the Trainings page.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review in Trainings" })).toHaveAttribute(
+      "href",
+      "/agency/trainings?employeeId=emp-1",
+    );
   });
 
   it("requires a cleared date before saving a Cleared result and sends the current revision", async () => {

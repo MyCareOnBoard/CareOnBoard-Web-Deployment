@@ -52,3 +52,46 @@ it("says when nothing matches and clears the search for short text", async () =>
   await waitFor(() => expect(onSearch).toHaveBeenLastCalledWith(""));
   expect(screen.getByText(/Type at least 2 characters/)).toBeInTheDocument();
 });
+
+it("recognizes legacy DDD/HHA client type without servicePrograms and adjusts same-agency confirmation copy", async () => {
+  const onSearch = vi.fn();
+  const legacy: CareSourceRecord[] = [
+    { id: "c-ddd", firstName: "Alex", lastName: "Rivera", type: "ddd" },
+  ];
+  const HarnessSame = () => {
+    const [clientId, setClientId] = useState("");
+    const [programs, setPrograms] = useState<string[]>([]);
+    const [confirmed, setConfirmed] = useState(false);
+    return (
+      <>
+        <CareSourceRecordFields
+          careClientName="Alex Rivera"
+          careAgencyName="Dual Agency"
+          sameAgency
+          onSearch={onSearch}
+          searching={false}
+          onRetry={() => {}}
+          records={legacy}
+          clientId={clientId}
+          onClientId={setClientId}
+          programs={programs}
+          onPrograms={setPrograms}
+          confirmed={confirmed}
+          onConfirmed={setConfirmed}
+        />
+        <output>{JSON.stringify({ clientId, programs, confirmed })}</output>
+      </>
+    );
+  };
+  const { container } = render(<HarnessSame />);
+  expect(screen.getByText(/Because your agency manages both records, confirming connects this record immediately/)).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("searchbox", { name: "1. Find your client record" }), { target: { value: "al" } });
+  const list = await screen.findByRole("radiogroup", { name: "Matching client records" });
+  expect(within(list).getByText("DDD")).toBeInTheDocument();
+  fireEvent.click(within(list).getByRole("radio", { name: /Alex Rivera/ }));
+  expect(JSON.parse(container.querySelector("output")!.textContent!)).toEqual({
+    clientId: "c-ddd",
+    programs: ["ddd"],
+    confirmed: false,
+  });
+});

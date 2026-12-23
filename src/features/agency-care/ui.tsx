@@ -232,6 +232,7 @@ export function CareFormDialog({
   onClose,
   busy = false,
   className = "",
+  onContentElement,
 }: {
   open: boolean;
   title: string;
@@ -240,6 +241,7 @@ export function CareFormDialog({
   onClose: () => void;
   busy?: boolean;
   className?: string;
+  onContentElement?: (element: HTMLElement | null) => void;
 }) {
   const restoreFocus = useCareDialogFocus(open);
   return (
@@ -250,6 +252,7 @@ export function CareFormDialog({
       }}
     >
       <DialogContent
+        ref={onContentElement}
         className={`ac-dialog w-[min(94vw,680px)] max-h-[88dvh] overflow-y-auto p-6 ${className}`}
         overlayClassName="ac-dialog-overlay"
         showCloseButton={false}

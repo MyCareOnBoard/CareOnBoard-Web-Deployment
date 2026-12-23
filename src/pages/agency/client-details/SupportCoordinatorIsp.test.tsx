@@ -106,6 +106,14 @@ it("prints populated client details and unsaved narratives, then saves without s
   expect(report).toHaveTextContent("Seeking work");
   expect(report).toHaveTextContent("No discrepancies");
   expect(report?.querySelector("button, textarea, input")).toBeNull();
+  const liveWatermark = within(screen.getByRole("article", { name: "ISP report preview" })).getByTestId("sc-plan-draft-watermark");
+  expect(liveWatermark).toHaveAttribute("aria-hidden", "true");
+  expect(liveWatermark).toHaveClass("pointer-events-none", "select-none");
+  expect(liveWatermark).toHaveTextContent("DRAFT");
+  const printWatermark = report?.querySelector('[data-testid="sc-plan-print-watermark"]');
+  expect(printWatermark).toHaveAttribute("aria-hidden", "true");
+  expect(printWatermark).toHaveClass("pointer-events-none", "select-none");
+  expect(printWatermark).toHaveTextContent("DRAFT");
   print.mockRestore();
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(await screen.findByText("Draft saved.")).toBeInTheDocument();

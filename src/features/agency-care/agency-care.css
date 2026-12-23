@@ -138,7 +138,7 @@
   font: inherit;
   width: 100%;
 }
-.agency-care button {
+.agency-care button:not([data-slot="issue-ai-insight-trigger"]) {
   max-width: 100%;
   white-space: normal;
   min-height: 44px;
@@ -541,7 +541,7 @@
   border-radius: 10px;
   padding: 10px;
 }
-.ac-dialog button {
+.ac-dialog button:not([data-slot="issue-ai-insight-trigger"]) {
   min-height: 44px;
   white-space: normal;
 }

@@ -817,7 +817,7 @@ describe("shared operational shift pages", () => {
     });
     renderOperationalPage(ApprovalsPage);
     expect((await screen.findAllByText("Taylor Client")).length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve shift for Taylor Client" }));
     await userEvent.click(screen.getByRole("button", { name: "Approve Shift" }));
     await waitFor(() => expect(api.updateShift).toHaveBeenCalledWith(
       "shift-2",
@@ -953,7 +953,7 @@ describe("shared operational shift pages", () => {
       </MemoryRouter>,
     );
     expect((await screen.findAllByText("Atlas Client")).length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await userEvent.click(screen.getByRole("button", { name: "Approve shift for Atlas Client" }));
     await userEvent.click(screen.getByRole("button", { name: "Approve Shift" }));
     await waitFor(() => expect(api.updateShift).toHaveBeenCalledWith(
       "atlas-shift",
@@ -985,5 +985,142 @@ describe("shared operational shift pages", () => {
     });
 
     expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: "Error" }));
+  });
+
+  it("preserves super admin query params on approvals back navigation, hides reject on pending rows, and shows each shift's agency name", async () => {
+    auth.user = { uid: "super-user", userType: "super_admin", profile: { accessList: ["Shift Management"] } };
+    api.listShifts.mockResolvedValue({
+      success: true,
+      shifts: [
+        {
+          ...shift("shift-pending", "agency-a", "Atlas"),
+          status: "completed",
+          approved: false,
+          agency: { id: "agency-a", name: "Atlas Care" },
+        },
+        {
+          ...shift("shift-approved", "agency-b", "Beacon"),
+          status: "completed",
+          approved: true,
+          agency: { id: "agency-b", name: "Beacon Supports" },
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/super-admin/shifts/approvals?agencyId=&mode=ddd"]}>
+        <Routes>
+          <Route
+            path="/super-admin/shifts/approvals"
+            element={
+              <OperationalAgencyProvider
+                actor="super_admin"
+                agencyId=""
+                agency={agency("", "All agencies")}
+                mode="ddd"
+                capabilities={{ canManageShifts: true, canManageBilling: false, shiftMaintenance: false }}
+                data={data}
+              >
+                <ApprovalsPage />
+              </OperationalAgencyProvider>
+            }
+          />
+          <Route path="/super-admin/shifts" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect((await screen.findAllByText("Atlas Client")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Reject shift for Atlas Client" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Approve shift for Atlas Client" }));
+    const approveDialog = screen.getByRole("dialog", { name: "Approve shift?" });
+    expect(approveDialog).toHaveAccessibleDescription(
+      "Are you sure you want to approve this shift for Atlas Client at Atlas Care?",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await userEvent.click(screen.getByRole("button", { name: /Approved/ }));
+    expect((await screen.findAllByText("Beacon Client")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Approve shift for Beacon Client" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reject shift for Beacon Client" }));
+    const rejectDialog = screen.getByRole("dialog", { name: "Reject shift?" });
+    expect(rejectDialog).toHaveAccessibleDescription(
+      "Are you sure you want to reject this shift for Beacon Client at Beacon Supports? It will return to pending approval and can be approved again later.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Shift management" }));
+    expect(await screen.findByLabelText("Current route")).toHaveTextContent(
+      "/super-admin/shifts?agencyId=&mode=ddd",
+    );
+  });
+
+  it("aborts and ignores a stale manual Refresh when switching operational agencies on ApprovalsPage", async () => {
+    const staleRefresh = deferred<{ success: true; shifts: Array<ReturnType<typeof shift> & { approved?: boolean }> }>();
+    let refreshSignal: AbortSignal | undefined;
+    api.listShifts
+      .mockResolvedValueOnce({
+        success: true,
+        shifts: [{ ...shift("atlas-1", "agency-a", "Atlas"), status: "completed", approved: false }],
+      })
+      .mockImplementationOnce((_params, options) => {
+        refreshSignal = options?.signal;
+        return staleRefresh.promise;
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        shifts: [{ ...shift("beacon-1", "agency-b", "Beacon"), status: "completed", approved: false }],
+      });
+    auth.user = { uid: "super-user", userType: "super_admin", profile: { accessList: ["Shift Management"] } };
+
+    const view = render(
+      <MemoryRouter initialEntries={["/super-admin/shifts/approvals?agencyId=agency-a"]}>
+        <OperationalAgencyProvider
+          actor="super_admin"
+          agencyId="agency-a"
+          agency={agency("agency-a", "Atlas Care")}
+          mode="ddd"
+          capabilities={{ canManageShifts: true, canManageBilling: false, shiftMaintenance: false }}
+          data={data}
+        >
+          <ApprovalsPage />
+        </OperationalAgencyProvider>
+      </MemoryRouter>,
+    );
+
+    expect((await screen.findAllByText("Atlas Client")).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(refreshSignal).toBeDefined());
+    expect(refreshSignal?.aborted).toBe(false);
+
+    view.rerender(
+      <MemoryRouter initialEntries={["/super-admin/shifts/approvals?agencyId=agency-b"]}>
+        <OperationalAgencyProvider
+          actor="super_admin"
+          agencyId="agency-b"
+          agency={agency("agency-b", "Beacon Supports")}
+          mode="ddd"
+          capabilities={{ canManageShifts: true, canManageBilling: false, shiftMaintenance: false }}
+          data={data}
+        >
+          <ApprovalsPage />
+        </OperationalAgencyProvider>
+      </MemoryRouter>,
+    );
+
+    expect(refreshSignal?.aborted).toBe(true);
+    expect((await screen.findAllByText("Beacon Client")).length).toBeGreaterThan(0);
+
+    await act(async () => {
+      staleRefresh.resolve({
+        success: true,
+        shifts: [{ ...shift("atlas-stale", "agency-a", "StaleAtlas"), status: "completed", approved: false }],
+      });
+    });
+
+    expect(screen.getByText("Beacon Client")).toBeVisible();
+    expect(screen.queryByText("StaleAtlas Client")).not.toBeInTheDocument();
   });
 });

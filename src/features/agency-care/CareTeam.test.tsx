@@ -12,11 +12,18 @@ import { agencyCareApi, type CareNetwork } from "@/lib/api/agencyCare";
 import { CareTeamPage } from "./CareTeam";
 
 const toast = vi.hoisted(() => vi.fn());
+const getComplianceIssueInsight = vi.hoisted(() => vi.fn());
+const currentOrg = vi.hoisted(() => ({
+  value: { id: "sc-agency", kind: "internal" as "internal" | "external", name: "SC agency", role: "administrator" },
+}));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
-vi.mock("@/lib/api/clients", () => ({ listClients: vi.fn() }));
+vi.mock("@/lib/api/compliance-insights", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/compliance-insights")>()),
+  getComplianceIssueInsight,
+}));
 vi.mock("./AgencyCareLayout", () => ({
   useAgencyCare: () => ({
-    organization: { id: "sc-agency", kind: "internal", name: "SC agency", role: "administrator" },
+    organization: currentOrg.value,
   }),
 }));
 
@@ -33,8 +40,11 @@ function notificationTeam(network = notificationNetwork) {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  currentOrg.value = { id: "sc-agency", kind: "internal", name: "SC agency", role: "administrator" };
   vi.mocked(agencyCareApi.relationships).mockResolvedValue({ items: [], nextCursor: null });
   vi.mocked(agencyCareApi.grants).mockResolvedValue({ items: [], nextCursor: null });
+  vi.mocked(agencyCareApi.sourceLinks).mockResolvedValue({ items: [], nextCursor: null });
+  vi.mocked(agencyCareApi.sourceLinkCandidates).mockResolvedValue({ items: [], nextCursor: null });
 });
 vi.mock("@/lib/api/agencyCare", () => ({
   agencyCareApi: {
@@ -87,6 +97,11 @@ vi.mock("@/lib/api/agencyCare", () => ({
     }),
     invitationAction: vi.fn().mockResolvedValue({ id: "replacement" }),
     grants: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    sourceLinks: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    sourceLinkCandidates: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    sourceLink: vi.fn(),
+    withdrawSourceLink: vi.fn(),
+    relationship: vi.fn(),
     networkMembers: vi.fn(),
     grant: vi.fn(),
   },
@@ -358,4 +373,262 @@ it("routes a staff notification to the read-only own team and never loads an ass
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(agencyCareApi.grants).not.toHaveBeenCalled();
   expect(agencyCareApi.networkMembers).not.toHaveBeenCalled();
+});
+
+it("confirms a same-agency DDD client record directly and reconnects a withdrawn link", async () => {
+  vi.mocked(agencyCareApi.sourceLinks).mockResolvedValue({
+    items: [
+      { clientId: "client", clientName: "John Sample", agencyId: "sc-agency", agencyKey: "internal:sc-agency", programs: ["sc"], state: "confirmed", revision: 1 },
+      { clientId: "withdrawn-ddd", clientName: "John Sample", agencyId: "sc-agency", agencyKey: "internal:sc-agency", programs: [], state: "withdrawn", revision: 2 },
+    ],
+    nextCursor: null,
+  });
+  vi.mocked(agencyCareApi.sourceLinkCandidates).mockResolvedValue({
+    items: [
+      { id: "same-ddd", firstName: "John", lastName: "Sample", servicePrograms: ["ddd"], linkRevision: 0 },
+    ],
+    nextCursor: null,
+  });
+  vi.mocked(agencyCareApi.sourceLink).mockResolvedValue({
+    clientId: "same-ddd",
+    agencyId: "sc-agency",
+    agencyKey: "internal:sc-agency",
+    programs: ["ddd"],
+    state: "confirmed",
+    revision: 1,
+  });
+  renderTeam(notificationTeam(), "/agency-care/networks/care-network/team?section=source");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect existing client record" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/Because your agency manages both records/)).toBeVisible();
+  fireEvent.change(dialog.getByRole("searchbox", { name: "1. Find your client record" }), { target: { value: "Jo" } });
+  await waitFor(() =>
+    expect(agencyCareApi.sourceLinkCandidates).toHaveBeenCalledWith(
+      "care-network",
+      expect.objectContaining({ agencyKey: "internal:sc-agency", query: "Jo" }),
+    ),
+  );
+  fireEvent.click(await dialog.findByRole("radio", { name: /John Sample/ }));
+  fireEvent.click(dialog.getByRole("checkbox", { name: /same person/ }));
+  fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
+  await waitFor(() =>
+    expect(agencyCareApi.sourceLink).toHaveBeenCalledWith(
+      "care-network",
+      expect.objectContaining({
+        clientId: "same-ddd",
+        programs: ["ddd"],
+        action: "confirm",
+        expectedRevision: 0,
+      }),
+      expect.objectContaining({ agencyKey: "internal:sc-agency" }),
+    ),
+  );
+  await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Client record connection confirmed" })));
+
+  // Reconnect a withdrawn same-agency link with its current revision.
+  fireEvent.click(await screen.findByRole("button", { name: "Reconnect" }));
+  const reconnectDialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(reconnectDialog.getByRole("checkbox", { name: "DDD" }));
+  fireEvent.click(reconnectDialog.getByRole("checkbox", { name: /confirm this connection/ }));
+  fireEvent.click(reconnectDialog.getByRole("button", { name: "Confirm" }));
+  await waitFor(() =>
+    expect(agencyCareApi.sourceLink).toHaveBeenLastCalledWith(
+      "care-network",
+      expect.objectContaining({
+        clientId: "withdrawn-ddd",
+        programs: ["ddd"],
+        action: "confirm",
+        expectedRevision: 2,
+      }),
+      expect.objectContaining({ agencyKey: "internal:sc-agency" }),
+    ),
+  );
+});
+
+it("keeps cross-agency source link proposals two-step and hides reconnect on another agency's withdrawn link", async () => {
+  currentOrg.value = { id: "provider-agency", kind: "internal", name: "Provider agency", role: "administrator" };
+  vi.mocked(agencyCareApi.sourceLinks).mockResolvedValue({ items: [], nextCursor: null });
+  vi.mocked(agencyCareApi.sourceLinkCandidates).mockResolvedValue({
+    items: [{ id: "provider-ddd", firstName: "John", lastName: "Sample", servicePrograms: ["ddd"], linkState: "withdrawn", linkRevision: 3 }],
+    nextCursor: null,
+  });
+  vi.mocked(agencyCareApi.sourceLink).mockResolvedValue({
+    clientId: "provider-ddd",
+    agencyId: "provider-agency",
+    agencyKey: "internal:provider-agency",
+    programs: ["ddd"],
+    state: "pending",
+    revision: 4,
+  });
+  const { unmount } = renderTeam(
+    <CareTeamPage network={notificationNetwork} scope="uid|internal:provider-agency|care-network" agencyKey="internal:provider-agency" refreshNetwork={() => {}} />,
+    "/agency-care/networks/care-network/team?section=source",
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Connect existing client record" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/The other agency must also confirm/)).toBeVisible();
+  fireEvent.change(dialog.getByRole("searchbox", { name: "1. Find your client record" }), { target: { value: "Jo" } });
+  fireEvent.click(await dialog.findByRole("radio", { name: /John Sample/ }));
+  fireEvent.click(dialog.getByRole("checkbox", { name: /same person/ }));
+  fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
+  await waitFor(() =>
+    expect(agencyCareApi.sourceLink).toHaveBeenCalledWith(
+      "care-network",
+      expect.objectContaining({
+        clientId: "provider-ddd",
+        programs: ["ddd"],
+        action: "propose",
+        expectedRevision: 3,
+      }),
+      expect.objectContaining({ agencyKey: "internal:provider-agency" }),
+    ),
+  );
+  await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Client record connection proposed" })));
+  unmount();
+
+  // SC owner does not see Reconnect on another agency's withdrawn link.
+  currentOrg.value = { id: "sc-agency", kind: "internal", name: "SC agency", role: "administrator" };
+  vi.mocked(agencyCareApi.sourceLinks).mockResolvedValue({
+    items: [
+      { clientId: "provider-ddd", agencyId: "provider-agency", agencyKey: "internal:provider-agency", programs: [], state: "withdrawn", revision: 3 },
+    ],
+    nextCursor: null,
+  });
+  renderTeam(notificationTeam(), "/agency-care/networks/care-network/team?section=source");
+  await screen.findByText("Existing client record");
+  expect(screen.queryByRole("button", { name: "Reconnect" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Review connection" })).not.toBeInTheDocument();
+});
+
+it("lets a cross-agency participant withdraw its own pending source link without re-proposing or showing AI insight on local validation", async () => {
+  currentOrg.value = { id: "provider-agency", kind: "internal", name: "Provider agency", role: "administrator" };
+  vi.mocked(agencyCareApi.sourceLinks).mockResolvedValue({
+    items: [
+      {
+        clientId: "provider-ddd",
+        clientName: "John Sample",
+        agencyId: "provider-agency",
+        agencyKey: "internal:provider-agency",
+        programs: ["ddd"],
+        state: "pending",
+        revision: 4,
+      },
+    ],
+    nextCursor: null,
+  });
+  vi.mocked(agencyCareApi.withdrawSourceLink).mockResolvedValue({
+    clientId: "provider-ddd",
+    agencyId: "provider-agency",
+    agencyKey: "internal:provider-agency",
+    programs: [],
+    state: "withdrawn",
+    revision: 5,
+  });
+
+  renderTeam(
+    <CareTeamPage
+      network={notificationNetwork}
+      scope="uid|internal:provider-agency|care-network"
+      agencyKey="internal:provider-agency"
+      refreshNetwork={() => {}}
+    />,
+    "/agency-care/networks/care-network/team?section=source",
+  );
+
+  const withdrawBtn = await screen.findByRole("button", { name: "Withdraw pending connection" });
+  expect(screen.queryByRole("button", { name: "Review connection" })).not.toBeInTheDocument();
+  fireEvent.click(withdrawBtn);
+
+  const dialogEl = await screen.findByRole("dialog");
+  const dialog = within(dialogEl);
+  expect(dialog.getByRole("heading", { name: "Withdraw pending connection" })).toBeVisible();
+
+  // Submitting without a reason triggers local validation without showing the AI insight trigger.
+  fireEvent.submit(dialogEl.querySelector("form")!);
+  expect(await dialog.findByText("A reason is required.")).toBeVisible();
+  expect(dialogEl.querySelector('[data-slot="issue-ai-insight-trigger"]')).toBeNull();
+
+  fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
+    target: { value: "Selected wrong duplicate record" },
+  });
+  fireEvent.click(dialog.getByRole("checkbox", { name: /withdrawal of this pending connection/ }));
+  fireEvent.click(dialog.getByRole("button", { name: "Withdraw pending connection" }));
+
+  await waitFor(() =>
+    expect(agencyCareApi.withdrawSourceLink).toHaveBeenCalledWith(
+      "care-network",
+      "provider-ddd",
+      expect.objectContaining({
+        expectedRevision: 4,
+        reason: "Selected wrong duplicate record",
+        operationId: expect.any(String),
+      }),
+      expect.objectContaining({ agencyKey: "internal:provider-agency" }),
+    ),
+  );
+  expect(agencyCareApi.sourceLink).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Pending connection withdrawn" }),
+    ),
+  );
+});
+
+it("portals the AI insight popover inside CareFormDialog for mutation errors and omits SC program for non-SC provider contexts", async () => {
+  currentOrg.value = { id: "provider-agency", kind: "internal", name: "Provider agency", role: "administrator" };
+  vi.mocked(agencyCareApi.relationships).mockResolvedValue({
+    items: [
+      {
+        agencyKey: "internal:provider-agency",
+        name: "Provider agency",
+        kind: "internal",
+        state: "active",
+        revision: 2,
+        allowedActions: ["revoke"],
+      },
+    ],
+    nextCursor: null,
+  });
+  vi.mocked(agencyCareApi.relationship).mockRejectedValue({ response: { status: 409 } });
+  getComplianceIssueInsight.mockResolvedValue({
+    insight: "The connection could not be revoked due to an active constraint.",
+    recommendation: "Refresh the care team and retry.",
+  });
+
+  renderTeam(
+    <CareTeamPage
+      network={notificationNetwork}
+      scope="uid|internal:provider-agency|care-network"
+      agencyKey="internal:provider-agency"
+      refreshNetwork={() => {}}
+    />,
+    "/agency-care/networks/care-network/team?section=relationships",
+  );
+
+  fireEvent.click(await screen.findByRole("button", { name: "Manage connection" }));
+  const dialogEl = await screen.findByRole("dialog");
+  const dialog = within(dialogEl);
+
+  fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
+    target: { value: "Ending participation" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Confirm" }));
+
+  expect(await dialog.findByText("This record changed. Refresh it before trying again.")).toBeVisible();
+  const insightTrigger = dialog.getByRole("button", { name: "AI insight: how to resolve" });
+  fireEvent.click(insightTrigger);
+
+  const insightText = await dialog.findByText(
+    "The connection could not be revoked due to an active constraint.",
+  );
+  expect(dialogEl.contains(insightText)).toBe(true);
+  expect(getComplianceIssueInsight).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: "This record changed. Refresh it before trying again.",
+      context: "action_error",
+      severity: "error",
+    }),
+    expect.any(AbortSignal),
+  );
+  expect(getComplianceIssueInsight.mock.calls[0][0]).not.toHaveProperty("program");
 });
