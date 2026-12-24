@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { toggleDrawer } from "@/hooks/useSidebarDrawer";
 import { useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
 import { UserType } from "@/utils/auth/types/user.types";
-import { careConnectDashboardUrl, settingsRouteForUserType } from "./dashboardHeaderRoutes";
+import { /* careConnectDashboardUrl, */ settingsRouteForUserType } from "./dashboardHeaderRoutes";
 
 
 export function HeaderActionButton({ icon: Icon, ariaLabel, onClick }: { icon: ComponentType<{ className?: string }>; ariaLabel: string; onClick?: () => void }) {
@@ -254,7 +254,8 @@ export default function DashboardHeader(
     return settingsRouteForUserType(userType as UserType);
   }
 
-  const getCareConnectDashboardUrl = () => careConnectDashboardUrl(userType as UserType);
+  // "CareOnboardConnect Login" is hidden for now; restore this with the button below.
+  // const getCareConnectDashboardUrl = () => careConnectDashboardUrl(userType as UserType);
   const panel = variant === "panel";
   const onCard = surface === "card";
 
@@ -263,6 +264,7 @@ export default function DashboardHeader(
         {actions ?? (
           <div className="flex min-w-0 items-center gap-[10px]">
             {extraActions}
+            {/* Hidden for now: "CareOnboardConnect Login".
             {!panel && getCareConnectDashboardUrl() && (
               <a
                 href={getCareConnectDashboardUrl()!}
@@ -275,6 +277,7 @@ export default function DashboardHeader(
                 <span className="hidden sm:inline">CareOnboardConnect Login</span>
               </a>
             )}
+            */}
             {!panel && <ThemeToggle className="hidden sm:grid" />}
             {showSettings && (
               <HeaderActionButton
