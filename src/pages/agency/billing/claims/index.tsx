@@ -70,7 +70,6 @@ const validReportParamId = (value: unknown): value is string =>
 const GenerateClaimModal = lazy(() => import("./components/GenerateClaimModal"));
 const ClaimReportModal = lazy(() => import("./components/claim-report/ClaimReportModal"));
 const X12ExportPanel = lazy(() => import("./components/x12-export/X12ExportPanel"));
-const StediEnrollmentBanner = lazy(() => import("./components/stedi-enrollment/StediEnrollmentBanner"));
 const OutOfPocketInvoiceModal = lazy(
   () => import("../out-of-pocket/components/OutOfPocketInvoiceModal"),
 );
@@ -704,7 +703,6 @@ export function ClaimsDashboardContent() {
         {canExport837 ? (
           <div ref={ediPanelRef} className="scroll-mt-6 space-y-6">
             <Suspense fallback={null}>
-              <StediEnrollmentBanner />
               <X12ExportPanel
                 claims={generatedClaims.claims}
                 refreshKey={x12RefreshKey}
