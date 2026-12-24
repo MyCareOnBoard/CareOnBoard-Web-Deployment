@@ -2,10 +2,11 @@ import { type ComponentType, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useDispatch } from "react-redux";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
-import { ChevronRight, LogOut, MapPin, Moon, Sun, SunMoon, UserRound } from "lucide-react";
+// ChevronRight is used by the "Switch to careonboardconnect" link, commented out below.
+import { /* ChevronRight, */ LogOut, MapPin, Moon, Sun, SunMoon, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { careConnectDashboardUrl } from "@/components/dashboardHeaderRoutes";
+import { DropdownMenuItem /* , DropdownMenuSeparator */ } from "@/components/ui/dropdown-menu";
+// import { careConnectDashboardUrl } from "@/components/dashboardHeaderRoutes";
 import { getProfileInfo, type ProfileInfo } from "@/lib/api/profile";
 import { getUser } from "@/lib/api/users";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -61,7 +62,9 @@ export function UserPanelAccountMenu({ roleLabel, onLogout, links = FIELD_STAFF_
   const [saving, setSaving] = useState(false);
   const available = Boolean(user?.profile?.workAvailability ?? user?.workAvailability);
   const agencyName = user?.agency?.name?.replace(/\s+/g, " ").trim();
-  const careConnectUrl = careConnectDashboardUrl(careConnectUserType);
+  // "Switch to careonboardconnect" is hidden for now; restore this with the link below.
+  // const careConnectUrl = careConnectDashboardUrl(careConnectUserType);
+
   const { theme, toggleTheme } = useTheme();
 
   // The menu content only mounts while open, so this refreshes the address each time it opens.
@@ -140,6 +143,7 @@ export function UserPanelAccountMenu({ roleLabel, onLogout, links = FIELD_STAFF_
       </DropdownMenuItem>
     </div>
 
+    {/* Hidden for now: "Switch to careonboardconnect".
     {careConnectUrl && <>
       <DropdownMenuSeparator className="my-2 bg-[#edf1f2] dark:bg-white/10" />
       <DropdownMenuItem asChild className={cn(ITEM, "justify-between text-[#34434c] dark:text-[#c9d3d6]")}>
@@ -150,5 +154,6 @@ export function UserPanelAccountMenu({ roleLabel, onLogout, links = FIELD_STAFF_
         </a>
       </DropdownMenuItem>
     </>}
+    */}
   </>;
 }

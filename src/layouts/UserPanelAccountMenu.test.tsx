@@ -65,9 +65,9 @@ it("picks the theme without closing the menu", async () => {
   expect(screen.getByRole("menuitemradio", { name: "Dark" })).toBeInTheDocument();
 });
 
-it("logs out and links to careonboardconnect", async () => {
+it("logs out, and hides the careonboardconnect link for now", async () => {
   renderMenu();
-  expect(screen.getByRole("menuitem", { name: /Switch to careonboardconnect/ })).toHaveAttribute("href", "https://care-connect-three-eosin.vercel.app/user/dashboard");
+  expect(screen.queryByRole("menuitem", { name: /Switch to careonboardconnect/ })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
   expect(onLogout).toHaveBeenCalled();
 });
