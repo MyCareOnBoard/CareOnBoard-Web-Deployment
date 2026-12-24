@@ -39,7 +39,6 @@ const SECTION_TITLES = {
   submitter: "Submitter",
   payer: "Receiver and payer",
   provider: "Billing provider",
-  clearinghouse: "Clearinghouse (Stedi)",
 } as const;
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -216,8 +215,8 @@ export default function EdiSettingsDialog({ open, onClose, onSaved }: EdiSetting
             </Select>
             <p className="text-[12px] text-[#808081]">
               {settings.usageIndicator === "P"
-                ? "Files sent to Stedi go to NJ Medicaid for payment."
-                : "Files sent to Stedi use its test mode: Stedi checks each claim and nothing reaches NJ Medicaid."}
+                ? "Production files go to NJ Medicaid for payment."
+                : "Test files are checked by the NJMMIS test system and are never paid."}
             </p>
             {switchingToProduction ? (
               <div className="space-y-2 rounded-[10px] bg-[#fffaeb] px-4 py-3 text-[14px] text-[#b54708]">

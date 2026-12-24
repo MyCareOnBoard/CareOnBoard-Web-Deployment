@@ -522,10 +522,6 @@ export type EdiSettings = {
   billingPeriodAnchor: string;
   /** Place of service on new claim lines, e.g. 12 (home). */
   defaultPlaceOfService: string;
-  /** NJ Medicaid's payer ID on Stedi's payer list; blank sends the file's own payer ID. */
-  stediPayerId: string;
-  /** NJ Medicaid's payer ID on Claim.MD's payer list; blank sends the file's own payer ID. */
-  claimMdPayerId: string;
 };
 
 /** Agency profile values a blank setting falls back to. */
@@ -606,84 +602,6 @@ export type X12Batch = {
   submission?: X12Submission | null;
   /** When the file was marked as sent to NJMMIS. */
   uploadedAt?: string | null;
-  /** Latest submission to each clearinghouse; null or missing when never sent. */
-  clearinghouse?: Partial<Record<ClearinghouseVendor, ClearinghouseSubmission>> | null;
-};
-
-export type ClearinghouseVendor = "stedi" | "claimmd";
-
-export type ClearinghouseSubmission = {
-  /** submitted: every claim has an answer. partial: some couldn't be sent; send again to retry them. */
-  status: "submitting" | "submitted" | "partial" | "failed";
-  payerId: string;
-  usageIndicator: EdiUsageIndicator | null;
-  submittedAt: string | null;
-  submittedBy: string | null;
-  acceptedClaims: number;
-  rejectedClaims: number;
-  pendingClaims: number;
-  errorClaims: number;
-  fileId: string;
-  message: string;
-};
-
-export type ClearinghouseClaimResult = {
-  claimId: string | null;
-  claimNumber: string;
-  status: "accepted" | "rejected" | "pending" | "error";
-  /** Stedi correlation ID or Claim.MD claim ID. */
-  reference: string;
-  message: string;
-  errors: Array<{ code: string; message: string; field: string }>;
-  /** Stedi's 277CA for the claim (report only). */
-  ack277?: string;
-  /** The claim's billing status now (Stedi report only). */
-  claimStatus?: "pending" | "paid" | "rejected" | null;
-  /** Latest payer 277CA, pulled from Stedi (Stedi report only). */
-  payerAcknowledgment?: PayerAcknowledgment | null;
-  /** Latest 835 payment, pulled from Stedi (Stedi report only). */
-  remittance?: ClaimRemittance | null;
-};
-
-export type PayerAcknowledgment = {
-  /** accepted into adjudication, rejected by the payer's front-end edits, or received with no decision yet. */
-  outcome: "accepted" | "rejected" | "acknowledged";
-  mode: "test" | "production" | "other";
-  effectiveDate: string | null;
-  payerClaimNumber: string;
-  statuses: Array<{ category: string; categoryText: string; code: string; codeText: string; entity: string }>;
-  messages: string[];
-  receivedAt: string | null;
-};
-
-export type ClaimRemittance = {
-  outcome: "processed" | "denied" | "other";
-  mode: "test" | "production" | "other";
-  statusText: string;
-  chargeCents: number | null;
-  paidCents: number;
-  patientResponsibilityCents: number;
-  paymentDate: string | null;
-  traceNumber: string;
-  payerName: string;
-  adjustments: Array<{ level: "claim" | "line"; group: string; reason: string; reasonText: string; amountCents: number }>;
-  receivedAt: string | null;
-};
-
-export type StediResponseCheck = {
-  ran: boolean;
-  /** Why it did not poll: another check is running, or one just finished. */
-  reason: "running" | "recent" | null;
-  /** Stedi could not be read for every response; the next run retries. */
-  hadErrors: boolean;
-  finishedAt: string | null;
-};
-
-export type ClearinghouseResult = {
-  vendor: ClearinghouseVendor;
-  batchId: string;
-  submission: ClearinghouseSubmission;
-  claims: ClearinghouseClaimResult[];
 };
 
 export type X12FileIssue = {
@@ -958,47 +876,6 @@ export async function markX12BatchUploaded(input: {
     { params: { agencyId: operationalAgencyId(context) } },
   );
   return requireData(response, "Failed to mark the file as uploaded");
-}
-
-/** Sends a ready 837P file to a clearinghouse. `payerId` overrides the saved clearinghouse payer ID once. */
-export async function submitX12BatchToClearinghouse(input: {
-  context: OperationalBillingRequestContext;
-  batchId: string;
-  vendor: ClearinghouseVendor;
-  payerId?: string;
-}): Promise<ClearinghouseResult> {
-  const { context, batchId, vendor, payerId } = input;
-  const response = await axiosClient.post<ApiEnvelope<ClearinghouseResult>>(
-    `/billing/claims/x12-batches/${encodeURIComponent(batchId)}/submit/${vendor}`,
-    payerId ? { payerId } : {},
-    { params: { agencyId: operationalAgencyId(context) } },
-  );
-  return requireData(response, "Failed to send the file to the clearinghouse");
-}
-
-/** The latest per-claim results a clearinghouse gave for a file. */
-export async function getX12ClearinghouseReport(input: {
-  context: OperationalBillingRequestContext;
-  batchId: string;
-  vendor: ClearinghouseVendor;
-  signal?: AbortSignal;
-}): Promise<ClearinghouseResult> {
-  const { context, batchId, vendor, signal } = input;
-  const response = await axiosClient.get<ApiEnvelope<ClearinghouseResult>>(
-    `/billing/claims/x12-batches/${encodeURIComponent(batchId)}/clearinghouse/${vendor}`,
-    { params: { agencyId: operationalAgencyId(context) }, ...(signal ? { signal } : {}) },
-  );
-  return requireData(response, "Failed to load the clearinghouse results");
-}
-
-/** Pulls new payer responses (277CA, 835) from Stedi now. They also arrive every 15 minutes on their own. */
-export async function checkStediResponses(input: { context: OperationalBillingRequestContext }): Promise<StediResponseCheck> {
-  const response = await axiosClient.post<ApiEnvelope<StediResponseCheck>>(
-    "/billing/claims/clearinghouse/stedi/check-responses",
-    {},
-    { params: { agencyId: operationalAgencyId(input.context) } },
-  );
-  return requireData(response, "Failed to check for payer responses");
 }
 
 /** Checks an 837P file from the user's computer. Nothing is saved. */
