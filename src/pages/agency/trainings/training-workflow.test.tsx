@@ -28,11 +28,20 @@ vi.mock('./assignTraining', () => ({default: () => null}));
 vi.mock('./TrainingCertificate', () => ({default: () => null}));
 vi.mock('./trainingApi', () => ({
   useGetTrainingsQuery: () => ({currentData: state.staff, isFetching: state.staffLoading, isError: false}),
+  useGetTrainingReadinessQuery: () => ({currentData: undefined, isFetching: false, isError: false}),
+  useGetTrainingReviewQueueQuery: () => ({currentData: undefined, isFetching: false, isError: false, refetch: vi.fn()}),
+  useGetAgencyTrainingPoliciesQuery: () => ({currentData: undefined, isFetching: false, isError: false, refetch: vi.fn()}),
+  useCreateAgencyTrainingRuleMutation: () => [vi.fn(), {isLoading: false}],
+  useUpdateAgencyTrainingRuleMutation: () => [vi.fn(), {isLoading: false}],
+  useSetAgencyTrainingRuleStatusMutation: () => [vi.fn(), {isLoading: false}],
+  useLazyGetEvidenceOptionsQuery: () => [vi.fn(), {isFetching: false}],
+  useBatchCreditCdsTranscriptMutation: () => [vi.fn(), {isLoading: false}],
   useLazyGetEmployeeTrainingsQuery: () => [state.loadCourses, {isFetching: false}],
   useSaveTrainingMutation: () => [vi.fn(), {isLoading: false}],
   useApproveTrainingMutation: () => [state.approval],
   usePolicyEvidenceMutation: () => [state.policyMutation, {isLoading: false}],
   useDeleteTrainingMutation: () => [vi.fn(), {isLoading: false}],
+  parseTrainingApiError: (cause: unknown) => cause ?? {},
 }));
 
 describe('agency training pagination', () => {
