@@ -98,6 +98,18 @@ export interface CreateAgencyWithUserPayloadAgency {
   auditRetentionPeriodNumber?: string;
   planStartDate?: string;
   planEndDate?: string | null;
+  // Referral
+  referralCode?: string;
+}
+
+export interface ReferralLookupResponse {
+  success: boolean;
+  valid: boolean;
+  code?: string;
+  referringAgencyId?: string;
+  referringAgencyName?: string;
+  status?: string;
+  reason?: string;
 }
 
 export interface CreateAgencyWithUserPayloadUser {
@@ -130,6 +142,11 @@ export interface CreateAgencyWithUserResponse {
     uid: string;
     email: string;
     displayName: string;
+  };
+  referral?: {
+    success?: boolean;
+    error?: string;
+    [key: string]: unknown;
   };
 }
 
@@ -301,6 +318,17 @@ export const superAdminApi = createApi({
         requiresAuth: true
       })
     }),
+    lookupReferralCode: builder.query<
+      ReferralLookupResponse,
+      { code: string }
+    >({
+      query: ({ code }) => ({
+        url: `/agencyManagement/referrals/lookup`,
+        method: "GET",
+        params: { code },
+        requiresAuth: true,
+      }),
+    }),
   }),
 });
 
@@ -318,5 +346,6 @@ export const {
   useUpdateAgencyStatusMutation,
   useGetServicesQuery,
   useGetSingleAgencyUsersQuery,
-  useGetSingleAgencyClientsQuery
+  useGetSingleAgencyClientsQuery,
+  useLazyLookupReferralCodeQuery,
 } = superAdminApi;

@@ -42,6 +42,7 @@ import { networkBillingApi } from "@/lib/api/network-billing";
 import { staffDirectoryApi } from "@/lib/api/staff-directory";
 import { checkPayrollApi } from "@/features/payroll/api/checkPayrollApi";
 import { superAdminTrainingPoliciesApi } from "@/lib/api/superAdminTrainingPolicies";
+import { agencyReferralsApi } from "@/lib/api/agency-referrals";
 import { clearPayrollOnboardSessions } from "@/features/payroll/onboard/payrollOnboardSession";
 import { payrollAuthorizationKey, payrollScopeChanged } from "@/features/payroll/api/payrollCacheLifecycle";
 
@@ -76,6 +77,7 @@ const appReducer = combineReducers({
     [staffDirectoryApi.reducerPath]: staffDirectoryApi.reducer,
     [checkPayrollApi.reducerPath]: checkPayrollApi.reducer,
     [superAdminTrainingPoliciesApi.reducerPath]: superAdminTrainingPoliciesApi.reducer,
+    [agencyReferralsApi.reducerPath]: agencyReferralsApi.reducer,
 });
 
 const isLogoutFulfilled = (action: unknown): boolean => (
@@ -92,6 +94,7 @@ export const networkBillingLogoutResetMiddleware: Middleware = ({ dispatch, getS
         dispatch(networkBillingApi.util.resetApiState());
         dispatch(checkPayrollApi.util.resetApiState());
         dispatch(superAdminTrainingPoliciesApi.util.resetApiState());
+        dispatch(agencyReferralsApi.util.resetApiState());
     }
     if ((action as { type?: unknown }).type === setUser.type) {
         const previous = (getState() as RootState).auth?.user;
@@ -157,7 +160,8 @@ export const store = configureStore({
             .concat(networkBillingApi.middleware)
             .concat(staffDirectoryApi.middleware)
             .concat(checkPayrollApi.middleware)
-            .concat(superAdminTrainingPoliciesApi.middleware),
+            .concat(superAdminTrainingPoliciesApi.middleware)
+            .concat(agencyReferralsApi.middleware),
     // Pentest #20: never in a built bundle, whatever VITE_ENVIRONMENT says.
     devTools: import.meta.env.DEV,
 });

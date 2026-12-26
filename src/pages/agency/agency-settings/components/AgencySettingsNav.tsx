@@ -1,5 +1,5 @@
 import type { ComponentType, KeyboardEvent } from "react";
-import { Banknote, Bell, Building2, ChevronRight, Layers, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { Banknote, Bell, Building2, ChevronRight, Gift, Layers, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SettingsTabId, SettingsTabItem } from "./SettingsTabNav";
 
@@ -11,6 +11,7 @@ const ICONS: Record<SettingsTabId, ComponentType<{ className?: string }>> = {
   payrollSetup: Banknote,
   evv: Layers,
   assignmentChecks: ShieldCheck,
+  referrals: Gift,
 };
 
 /**

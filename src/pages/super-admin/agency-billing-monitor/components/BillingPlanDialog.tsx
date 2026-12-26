@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ButtonLoader } from "@/components/ui/loader";
 import {
@@ -15,7 +15,12 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import CustomDatePicker from "@/components/ui/datePicker";
+import { toast } from "sonner";
 import type { BillingMonitorAgency } from "@/pages/super-admin/agency-billing-monitor/api";
+import {
+	useGetAgencyReferralWalletQuery,
+	useApplyReferralCreditMutation,
+} from "@/pages/super-admin/agency-billing-monitor/api";
 import {
 	PLAN_OPTIONS,
 	type PlanName,
@@ -40,7 +45,15 @@ type Props = {
 	onSave: () => void;
 	onCancelPlan: () => void;
 	isCancelling: boolean;
+	onCreditApplied?: (agencyId: string, updatedEnd?: string) => void;
 };
+
+function createIdempotencyKey(): string {
+	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+		return crypto.randomUUID();
+	}
+	return `ref-credit-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export function BillingPlanDialog({
 	open,
@@ -61,9 +74,62 @@ export function BillingPlanDialog({
 	onSave,
 	onCancelPlan,
 	isCancelling,
+	onCreditApplied,
 }: Props) {
+	const { currentData: wallet, isFetching: isWalletFetching } = useGetAgencyReferralWalletQuery(
+		{ agencyId: formAgencyId },
+		{ skip: !open || !formAgencyId },
+	);
+	const [applyReferralCredit, { isLoading: isApplyingCredit }] = useApplyReferralCreditMutation();
+	const pendingKeyRef = useRef<{ agencyId: string; key: string } | null>(null);
+	const activeAgencyIdRef = useRef<string>(open ? formAgencyId : "");
+	activeAgencyIdRef.current = open ? formAgencyId : "";
+
+	useEffect(() => {
+		if (!open || pendingKeyRef.current?.agencyId !== formAgencyId) {
+			pendingKeyRef.current = null;
+		}
+	}, [open, formAgencyId]);
+
+	const isBusy = isApplyingCredit || isSaving || isCancelling;
+
+	const handleDialogOpenChange = (nextOpen: boolean) => {
+		if (!nextOpen && isBusy) return;
+		onOpenChange(nextOpen);
+	};
+
+	const handleApplyCredit = async () => {
+		if (!formAgencyId || isBusy) return;
+		const targetAgencyId = formAgencyId;
+		let idempotencyKey: string;
+		if (pendingKeyRef.current?.agencyId === targetAgencyId) {
+			idempotencyKey = pendingKeyRef.current.key;
+		} else {
+			idempotencyKey = createIdempotencyKey();
+			pendingKeyRef.current = { agencyId: targetAgencyId, key: idempotencyKey };
+		}
+		try {
+			const result = await applyReferralCredit({
+				agencyId: targetAgencyId,
+				data: { months: 1, sendNotification: formNotify, idempotencyKey },
+			}).unwrap();
+			if (pendingKeyRef.current?.key === idempotencyKey) {
+				pendingKeyRef.current = null;
+			}
+			const updatedEnd = result?.data?.subscriptionEnd;
+			if (updatedEnd && activeAgencyIdRef.current === targetAgencyId) {
+				setFormEnds(new Date(updatedEnd));
+			}
+			onCreditApplied?.(targetAgencyId, updatedEnd);
+			toast.success(result?.message ?? "Referral credit applied.");
+		} catch (err: unknown) {
+			const apiErr = err as { data?: { error?: string; message?: string }; message?: string } | null | undefined;
+			toast.error(apiErr?.data?.error || apiErr?.data?.message || "Failed to apply referral credit.");
+		}
+	};
+
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
+		<Dialog open={open} onOpenChange={handleDialogOpenChange}>
 			<DialogContent
 				showCloseButton={false}
 				className="top-4 right-4 left-auto h-[calc(100vh-2rem)] w-[520px] max-w-[92vw] translate-x-0 translate-y-0 rounded-[16px] p-0 overflow-hidden shadow-2xl"
@@ -76,8 +142,9 @@ export function BillingPlanDialog({
 							</DialogTitle>
 							<button
 								type="button"
-								onClick={() => onOpenChange(false)}
-								className="h-10 w-10 rounded-full grid place-items-center hover:bg-black/5"
+								onClick={() => handleDialogOpenChange(false)}
+								disabled={isBusy}
+								className="h-10 w-10 rounded-full grid place-items-center hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed"
 								aria-label="Close"
 							>
 								<span className="text-[#5b636b] dark:text-[#9aa4a8] text-[18px]">×</span>
@@ -94,7 +161,7 @@ export function BillingPlanDialog({
 								<Select
 									value={formAgencyId}
 									onValueChange={setFormAgencyId}
-									disabled={Boolean(editingBillingId)}
+									disabled={Boolean(editingBillingId) || isApplyingCredit}
 								>
 									<SelectTrigger className="h-11 rounded-xl border border-[#dcdfe2] dark:border-white/15 bg-white dark:bg-[#1b232b] px-4">
 										<SelectValue placeholder="Select agency" />
@@ -109,7 +176,39 @@ export function BillingPlanDialog({
 								</Select>
 							</div>
 
-							<div>
+						{!isWalletFetching && wallet && wallet.availableMonths > 0 && (
+							<div className="rounded-[10px] border border-[#7fd3d3]/40 bg-[#e0f3f3] p-3 dark:border-[#7fd3d3]/20 dark:bg-[#0f7e7d]/10">
+								<div className="flex items-center justify-between gap-3">
+									<div>
+										<p className="text-[13px] font-medium text-[#005c5e] dark:text-[#7fd3d3]">
+											{wallet.availableMonths} referral month(s) available
+										</p>
+										{wallet.ytdTaxAlert && (
+											<p className="mt-0.5 text-[12px] text-[#b25800] dark:text-[#ffb368]">
+												$2,000 YTD tax review required
+											</p>
+										)}
+									</div>
+									<Button
+										type="button"
+										onClick={handleApplyCredit}
+										disabled={isApplyingCredit || isSaving || isCancelling}
+										className="h-9 bg-[#007679] text-[13px] hover:bg-[#005c5e] dark:bg-[#0f7e7d] dark:hover:bg-[#13908f]"
+									>
+										{isApplyingCredit ? (
+											<span className="flex items-center gap-2">
+												<ButtonLoader />
+												Applying...
+											</span>
+										) : (
+											"Apply 1 referral month"
+										)}
+									</Button>
+								</div>
+							</div>
+						)}
+
+						<div>
 								<p className="text-[12px] font-medium text-[#5b636b] dark:text-[#9aa4a8] mb-2">Plan</p>
 								<Select
 									value={formPlan}
@@ -176,7 +275,7 @@ export function BillingPlanDialog({
 									variant="outline"
 									className="w-40 border-black text-[#10141a] dark:text-[#f4f6f7] hover:bg-[#9a1d14] dark:hover:bg-[#c2322a] hover:text-white hover:border-[#e5484d]"
 									onClick={onCancelPlan}
-									disabled={isSaving || isCancelling}
+									disabled={isSaving || isCancelling || isApplyingCredit}
 								>
 									{isCancelling ? (
 										<span className="flex items-center gap-2">
@@ -191,7 +290,7 @@ export function BillingPlanDialog({
 							<Button
 								onClick={onSave}
 								className="w-[180px] bg-[#003839] dark:bg-[#0f7e7d] hover:bg-[#0b4c4d] dark:hover:bg-[#13908f] active:bg-[#0b4c4d] dark:active:bg-[#13908f]"
-								disabled={isSaving}
+								disabled={isSaving || isCancelling || isApplyingCredit}
 							>
 								{isSaving ? (
 									<span className="flex items-center gap-2">

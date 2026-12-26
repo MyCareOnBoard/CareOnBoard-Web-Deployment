@@ -78,6 +78,11 @@ export function HistoryList({
 									)
 								)}
 							</p>
+							{h.action ? (
+								<p className="text-[12px] text-[#5b636b] dark:text-[#9aa4a8] mt-0.5">
+									{h.action}
+								</p>
+							) : null}
 						</div>
 					</div>
 				</div>

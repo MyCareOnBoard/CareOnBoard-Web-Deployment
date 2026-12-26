@@ -1,14 +1,19 @@
 import {Label} from "@/components/ui/label";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import React from "react";
+import React, {useContext, useEffect, useState} from "react";
+import {ReactReduxContext} from "react-redux";
 import {Toggle} from "@/components/ui/toggle";
 import {Input} from "@/components/ui/input";
 import {cn} from "@/lib/utils"
 import CustomDatePicker from "@/components/ui/datePicker";
 import {format} from "date-fns";
+import {useLazyLookupReferralCodeQuery} from "@/pages/super-admin/agencies/api";
+import {useDebouncedCallback} from "@/hooks/useDebouncedCallback";
+import {CheckCircle2, AlertCircle, Loader2} from "lucide-react";
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const UTC_MIDNIGHT_ISO_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T00:00:00(?:\.000)?Z$/;
+const REFERRAL_CODE_PATTERN = /^COB-[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$/;
 const PLAN_START_FUTURE_YEARS = 5;
 const PLAN_END_FUTURE_YEARS = 10;
 
@@ -82,7 +87,63 @@ function parsePlanDate(value: unknown): Date | null {
     return null;
 }
 
-export default function Step10Subscription({formData, onChange, fieldsWithErrors = []}: any) {
+function ReferralCodeLookupStatus({
+    code,
+}: {
+    code: string;
+}) {
+    const [lookupReferralCode, { isFetching, currentData, isError, originalArgs }] = useLazyLookupReferralCodeQuery();
+
+    const debouncedLookup = useDebouncedCallback((nextCode: string) => {
+        if (REFERRAL_CODE_PATTERN.test(nextCode)) {
+            lookupReferralCode({ code: nextCode });
+        }
+    }, 400);
+
+    useEffect(() => {
+        if (REFERRAL_CODE_PATTERN.test(code)) {
+            debouncedLookup(code);
+        }
+    }, [code, debouncedLookup]);
+
+    const matchesCurrentCode = originalArgs?.code === code;
+    const showVerifying = isFetching && (!originalArgs || matchesCurrentCode);
+    const lookupResult = matchesCurrentCode ? currentData : undefined;
+    const showError = !isFetching && isError && matchesCurrentCode;
+    const showValid = !isFetching && !isError && lookupResult?.valid === true && Boolean(lookupResult.referringAgencyName);
+    const showWarning = !isFetching && !isError && lookupResult?.valid === false;
+
+    return (
+        <>
+            {showVerifying && (
+                <div className="mt-2 flex items-center gap-2 text-[13px] text-[#5b636b] dark:text-[#9aa4a8]">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Verifying referral code…
+                </div>
+            )}
+            {showValid && (
+                <div className="mt-2 flex items-center gap-2 text-[13px] font-medium text-[#007679] dark:text-[#7fd3d3]">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Referred by {lookupResult?.referringAgencyName}
+                </div>
+            )}
+            {showWarning && (
+                <div className="mt-2 flex items-center gap-2 text-[13px] text-[#b42318] dark:text-[#f8a1a1]">
+                    <AlertCircle className="h-4 w-4" />
+                    {lookupResult?.reason || "Invalid referral code."}
+                </div>
+            )}
+            {showError && (
+                <div role="alert" className="mt-2 flex items-center gap-2 text-[13px] text-[#b42318] dark:text-[#f8a1a1]">
+                    <AlertCircle className="h-4 w-4" />
+                    Could not verify referral code. You can still continue or try again.
+                </div>
+            )}
+        </>
+    );
+}
+
+export default function Step10Subscription({formData, onChange, fieldsWithErrors = [], isEditing = false}: any) {
     const currentYear = new Date().getFullYear();
     const parsedPlanStartDate = parsePlanDate(formData.planStartDate);
     const parsedPlanEndDate = parsePlanDate(formData.planEndDate);
@@ -146,6 +207,28 @@ export default function Step10Subscription({formData, onChange, fieldsWithErrors
             onPressedChange={onChange}
         />
     );
+
+    const reduxContext = useContext(ReactReduxContext);
+    const hasReduxStore = Boolean(reduxContext?.store);
+    const [referralInput, setReferralInput] = useState(formData.referralCode || "");
+    const [referralTouched, setReferralTouched] = useState(false);
+
+    useEffect(() => {
+        setReferralInput(formData.referralCode || "");
+    }, [formData.referralCode]);
+
+    const handleReferralChange = (value: string) => {
+        const upper = value.toUpperCase();
+        setReferralInput(upper);
+        onChange("referralCode", upper);
+    };
+
+    const trimmedReferralCode = referralInput.trim().toUpperCase();
+    const isValidReferralFormat = REFERRAL_CODE_PATTERN.test(trimmedReferralCode);
+    const showFormatGuidance =
+        Boolean(trimmedReferralCode) &&
+        !isValidReferralFormat &&
+        (referralTouched || trimmedReferralCode.length >= 13);
 
     return (
         <div>
@@ -326,6 +409,40 @@ export default function Step10Subscription({formData, onChange, fieldsWithErrors
                 </div>
 
             </div>
+            {!isEditing && (
+                <div className="mt-10">
+                    <div className="mt-2">
+                        <p className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
+                            Referral Code
+                        </p>
+                        <p className="text-[14px] text-[#5b636b] dark:text-[#9aa4a8] mt-1">
+                            Optional. Enter a referral code if this agency was referred.
+                        </p>
+                    </div>
+                    <div className="mt-4 max-w-md">
+                        <Input
+                            aria-label="Referral Code (Optional)"
+                            type="text"
+                            value={referralInput}
+                            onChange={(e) => handleReferralChange(e.target.value)}
+                            onBlur={() => setReferralTouched(true)}
+                            placeholder="COB-XXXX-XXXX"
+                            className={cn(
+                                "h-[44px] rounded-[10px] border-[#dcdfe2] dark:border-white/15 focus:border-[#007679] dark:focus:border-[#7fd3d3] focus:ring-[#007679]",
+                            )}
+                        />
+                        {showFormatGuidance && (
+                            <div className="mt-2 flex items-center gap-2 text-[13px] text-[#5b636b] dark:text-[#9aa4a8]">
+                                <AlertCircle className="h-4 w-4" />
+                                Enter a referral code in the format COB-XXXX-XXXX.
+                            </div>
+                        )}
+                        {hasReduxStore && isValidReferralFormat && (
+                            <ReferralCodeLookupStatus code={trimmedReferralCode} />
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -333,5 +333,29 @@ describe("AddAgencyWizard agency onboarding", () => {
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({description: expect.stringContaining("Reselect new branding files")}));
   }, 15_000);
+
+  it("directs users to support or an administrator when referral attribution fails (#21)", async () => {
+    mocks.create.mockReturnValue(
+      mutationResult({
+        success: true,
+        agency: { id: "created-agency" },
+        referral: { success: false, error: "Referral code expired" },
+      }),
+    );
+    const user = userEvent.setup();
+    render(<AddAgencyWizard />);
+    await completeAgencyForm(user);
+    await waitFor(() =>
+      expect(mocks.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Agency created; referral attribution failed",
+          variant: "warning",
+          description: expect.stringContaining("Contact support or an administrator to attach a referral within the 30-day grace window."),
+        }),
+      ),
+    );
+    expect(mocks.toast.mock.calls[0][0].description).toContain("Referral code expired");
+    expect(mocks.toast.mock.calls[0][0].description).not.toContain("You can still attach");
+  }, 15_000);
 });
 afterEach(() => vi.useRealTimers());

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	useCancelAgencySubscriptionMutation,
+	useLazyGetAgencyBillingInfoQuery,
 	useUpsertAgencyBillingPlanMutation,
 	type BillingMonitorAgency,
 	type BillingSubscriptionStatus,
@@ -50,13 +51,21 @@ export function useAgencyBillingActions({
 	const [billingOverrides, setBillingOverrides] = useState<
 		Record<string, BillingOverride>
 	>({});
+	const [fallbackAgency, setFallbackAgency] =
+		useState<BillingMonitorAgency | null>(null);
+	const [openingBillingAgencyId, setOpeningBillingAgencyId] = useState<string | null>(null);
+	const openEditReqIdRef = useRef(0);
 
 	const [upsertBillingPlan, { isLoading: isSavingBilling }] =
 		useUpsertAgencyBillingPlanMutation();
 	const [cancelAgencySubscription] = useCancelAgencySubscriptionMutation();
+	const [fetchAgencyBillingInfo] = useLazyGetAgencyBillingInfoQuery();
 
 	const openAdd = () => {
+		openEditReqIdRef.current += 1;
+		setOpeningBillingAgencyId(null);
 		setEditingBillingId(null);
+		setFallbackAgency(null);
 		setFormAgencyId("");
 		setFormPlan("");
 		setFormStart(null);
@@ -65,9 +74,43 @@ export function useAgencyBillingActions({
 		setIsBillingDialogOpen(true);
 	};
 
-	const openEdit = (id: string) => {
-		const target = agencies.find((b) => b.agencyId === id);
-		if (!target) return;
+	const openEdit = async (id: string, fallbackAgencyName?: string) => {
+		const reqId = ++openEditReqIdRef.current;
+		let target = agencies.find((b) => b.agencyId === id);
+		if (target) {
+			setOpeningBillingAgencyId(null);
+			setFallbackAgency(null);
+		} else {
+			setOpeningBillingAgencyId(id);
+			try {
+				const info = await fetchAgencyBillingInfo({ agencyId: id }).unwrap();
+				if (reqId !== openEditReqIdRef.current) return;
+				target = {
+					agencyId: info.agencyId ?? id,
+					agencyName: info.agencyName || fallbackAgencyName || id,
+					plan: info.plan,
+					subscriptionStart: info.subscriptionStart,
+					subscriptionEnd: info.subscriptionEnd ?? info.expiryDate,
+					status: info.status,
+					sendNotification: info.sendNotification,
+				};
+				setFallbackAgency(target);
+			} catch (e) {
+				if (reqId !== openEditReqIdRef.current) return;
+				const err = e as { data?: { error?: string; message?: string } } | null | undefined;
+				toast.error(
+					err?.data?.error ||
+						err?.data?.message ||
+						"Failed to load agency billing details."
+				);
+				return;
+			} finally {
+				if (reqId === openEditReqIdRef.current) {
+					setOpeningBillingAgencyId(null);
+				}
+			}
+		}
+		if (reqId !== openEditReqIdRef.current) return;
 		const override = billingOverrides[id];
 
 		setEditingBillingId(id);
@@ -89,6 +132,28 @@ export function useAgencyBillingActions({
 		);
 		setFormNotify(Boolean(target.sendNotification));
 		setIsBillingDialogOpen(true);
+	};
+
+	const handleCreditApplied = (agencyId: string, updatedEnd?: string) => {
+		setBillingOverrides((prev) => {
+			if (!updatedEnd) {
+				if (!(agencyId in prev)) return prev;
+				const next = { ...prev };
+				delete next[agencyId];
+				return next;
+			}
+			const existing = prev[agencyId];
+			return {
+				...prev,
+				[agencyId]: {
+					...existing,
+					subscriptionEnd: updatedEnd,
+					...(existing?.status === "expired"
+						? { status: "active" as BillingSubscriptionStatus }
+						: {}),
+				},
+			};
+		});
 	};
 
 	const openDelete = (id: string) => {
@@ -252,11 +317,13 @@ export function useAgencyBillingActions({
 		// overrides
 		billingOverrides,
 		filteredBillings,
+		fallbackAgency,
 
 		// dialog state
 		isBillingDialogOpen,
 		setIsBillingDialogOpen,
 		editingBillingId,
+		openingBillingAgencyId,
 		openAdd,
 		openEdit,
 
@@ -276,6 +343,7 @@ export function useAgencyBillingActions({
 		isSavingBilling,
 		handleSaveBilling,
 		handleCancelPlan,
+		handleCreditApplied,
 		isCancelling,
 
 		// success dialog
