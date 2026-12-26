@@ -26,12 +26,24 @@ const STATUS_STYLES: Record<AgencyReferralStatus, string> = {
   voided: "bg-[#fdecec] text-[#b42318] dark:bg-[#b42318]/15 dark:text-[#f3a08c]",
 };
 
+const FALLBACK_STATUS_STYLE = "bg-[#eef0f2] text-[#2a3138] dark:bg-white/10 dark:text-[#c9d1d4]";
+
+function formatStatusLabel(status: string): string {
+  const known = STATUS_LABELS[status as AgencyReferralStatus];
+  if (known) return known;
+  return status
+    ? status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+    : "Unknown";
+}
+
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "—";
+    return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
   } catch {
-    return iso;
+    return "—";
   }
 }
 
@@ -52,6 +64,7 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
   const [confirmRotate, setConfirmRotate] = useState(false);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rotateTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rotatingRef = useRef(false);
 
   const cancelRotateConfirm = useCallback(() => {
     setConfirmRotate(false);
@@ -94,8 +107,8 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
       }
     }
     if (!copied) {
+      const textarea = document.createElement("textarea");
       try {
-        const textarea = document.createElement("textarea");
         textarea.value = text;
         textarea.setAttribute("readonly", "");
         textarea.style.position = "fixed";
@@ -103,9 +116,12 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
         document.body.appendChild(textarea);
         textarea.select();
         copied = document.execCommand("copy");
-        document.body.removeChild(textarea);
       } catch {
         copied = false;
+      } finally {
+        if (textarea.parentNode) {
+          textarea.parentNode.removeChild(textarea);
+        }
       }
     }
     if (copied) {
@@ -124,6 +140,7 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
   }
 
   async function handleRotate() {
+    if (rotatingRef.current || rotating) return;
     if (!confirmRotate) {
       setConfirmRotate(true);
       if (rotateTimeoutRef.current) {
@@ -135,12 +152,15 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
       }, 8000);
       return;
     }
+    rotatingRef.current = true;
     cancelRotateConfirm();
     try {
       await rotateCode().unwrap();
       toast.success("Referral code rotated");
     } catch {
       toast.error("Could not rotate referral code");
+    } finally {
+      rotatingRef.current = false;
     }
   }
 
@@ -167,17 +187,23 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
 
   const wallet = summary.wallet;
   const code = summary.code;
-  const shareUrl = summary.shareUrl;
   const holdDays = summary.config?.holdDays ?? 30;
   const referrerMonths = summary.config?.referrerMonths ?? 1;
+  const referredMonths = summary.config?.referredMonths ?? referrerMonths;
   const annualCapMonths = summary.config?.annualCapMonths ?? 6;
   const referrals = summary.referrals ?? [];
 
+  const formatMonthCount = (months: number) => `${months} free month${months !== 1 ? "s" : ""}`;
+  const rewardSplitCopy =
+    referrerMonths === referredMonths
+      ? `you each get ${formatMonthCount(referrerMonths)}`
+      : `you get ${formatMonthCount(referrerMonths)} and they get ${formatMonthCount(referredMonths)}`;
+
   return (
     <div className="flex flex-col gap-6">
-      {/* Referral Code & Share Link */}
+      {/* Referral Code */}
       <SettingsSectionCard
-        title="Referral code & share link"
+        title="Referral code"
         subtitle="Share your code with other agencies. When they sign up and pay, you both earn free months."
       >
         <SettingsSectionRow
@@ -206,36 +232,10 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
           </div>
         </SettingsSectionRow>
 
-        <SettingsSectionRow
-          title="Share link"
-          description="A ready-to-share link with your code embedded."
-        >
-          <div className="flex items-center gap-3">
-            {shareUrl ? (
-              <span className="min-w-0 truncate text-sm text-[#007679] dark:text-[#7fd3d3]" title={shareUrl}>
-                {shareUrl}
-              </span>
-            ) : (
-              <span className="text-sm text-[#5d6b73] dark:text-[#9aa4a8]">No share link</span>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              disabled={!shareUrl}
-              onClick={() => shareUrl && copyToClipboard(shareUrl, "shareUrl", "Share link")}
-            >
-              {copiedField === "shareUrl" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              {copiedField === "shareUrl" ? "Copied" : "Copy link"}
-            </Button>
-          </div>
-        </SettingsSectionRow>
-
         {isAgencyOwner && code && (
           <SettingsSectionRow
             title="Rotate referral code"
-            description="Generate a new code and share link. The old code stops working immediately."
+            description="Generate a new code. The old code stops working immediately."
           >
             <div className="flex items-center gap-2">
               <Button
@@ -272,7 +272,7 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
         <ol className="flex flex-col gap-3 text-sm text-[#10141a] dark:text-[#f4f6f7]">
           <li className="flex gap-3">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#007679] text-xs font-bold text-white dark:bg-[#007679]">1</span>
-            <span>Share your referral code or link with another agency.</span>
+            <span>Share your referral code with another agency.</span>
           </li>
           <li className="flex gap-3">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#007679] text-xs font-bold text-white dark:bg-[#007679]">2</span>
@@ -281,8 +281,7 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
           <li className="flex gap-3">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#007679] text-xs font-bold text-white dark:bg-[#007679]">3</span>
             <span>
-              After a {holdDays}-day paid hold, you each get {referrerMonths} free month
-              {referrerMonths !== 1 ? "s" : ""} — up to {annualCapMonths} free months per year.
+              After a {holdDays}-day paid hold, {rewardSplitCopy} — up to {annualCapMonths} free months per year.
             </span>
           </li>
         </ol>
@@ -350,8 +349,12 @@ export default function ReferralsTab({ isAgencyOwner }: { isAgencyOwner: boolean
                     <td className="py-3 pr-4 font-medium text-[#10141a] dark:text-[#f4f6f7]">{ref.referredAgencyName}</td>
                     <td className="py-3 pr-4 text-[#5d6b73] dark:text-[#9aa4a8]">{formatDate(ref.createdAt)}</td>
                     <td className="py-3 pr-4">
-                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[ref.status]}`}>
-                        {STATUS_LABELS[ref.status]}
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          STATUS_STYLES[ref.status] ?? FALLBACK_STATUS_STYLE
+                        }`}
+                      >
+                        {formatStatusLabel(ref.status)}
                       </span>
                     </td>
                     <td className="py-3 pr-4 text-[#5d6b73] dark:text-[#9aa4a8]">{ref.rewardMonths} free month{ref.rewardMonths !== 1 ? "s" : ""}</td>

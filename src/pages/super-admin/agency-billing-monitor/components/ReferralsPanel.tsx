@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
 	AgencyPagination,
@@ -57,6 +57,10 @@ type Props = {
 	onPrevPage: () => void;
 	onNextPage: () => void;
 	onApplyCredit: (referringAgencyId: string, referringAgencyName?: string) => void;
+	openingBillingAgencyId?: string | null;
+	pilotAgencySearch?: string;
+	onPilotAgencySearchChange?: (value: string) => void;
+	canManageProgramMode?: boolean;
 };
 
 type RowActionKind = "qualify" | "release" | "void";
@@ -117,6 +121,10 @@ export function ReferralsPanel({
 	onPrevPage,
 	onNextPage,
 	onApplyCredit,
+	openingBillingAgencyId = null,
+	pilotAgencySearch,
+	onPilotAgencySearchChange,
+	canManageProgramMode = true,
 }: Props) {
 	const [qualifyReferral] = useQualifyReferralMutation();
 	const [releaseReferral] = useReleaseReferralMutation();
@@ -125,17 +133,28 @@ export function ReferralsPanel({
 	const [updateConfig, { isLoading: isUpdatingConfig }] = useUpdateReferralConfigMutation();
 
 	const [pilotAgencyId, setPilotAgencyId] = useState<string>("");
+	const [selectedPilotAgency, setSelectedPilotAgency] = useState<BillingMonitorAgency | null>(null);
+	const [localPilotAgencySearch, setLocalPilotAgencySearch] = useState("");
 	const [isTogglingPilot, setIsTogglingPilot] = useState(false);
 	const [rowLoading, setRowLoading] = useState<Record<string, RowActionKind>>({});
 	const [modalState, setModalState] = useState<ModalState>(null);
 	const [reasonInput, setReasonInput] = useState("");
 	const [noteInput, setNoteInput] = useState("");
 
+	const resolvedPilotAgencySearch = pilotAgencySearch ?? localPilotAgencySearch;
+	const handlePilotAgencySearchChange = (value: string) => {
+		if (onPilotAgencySearchChange) {
+			onPilotAgencySearchChange(value);
+		} else {
+			setLocalPilotAgencySearch(value);
+		}
+	};
+
 	const selectedPilotWalletQuery = useGetAgencyReferralWalletQuery(
 		{ agencyId: pilotAgencyId },
 		{ skip: !pilotAgencyId },
 	);
-	const selectedPilotEnabled = Boolean(selectedPilotWalletQuery.data?.pilotEnabled);
+	const selectedPilotEnabled = Boolean(selectedPilotWalletQuery.currentData?.pilotEnabled);
 
 	const holdDays = config?.defaultHoldDays ?? 30;
 	const safeTotalPages = Math.max(1, totalPages);
@@ -155,6 +174,9 @@ export function ReferralsPanel({
 
 	const pilotAgencies = useMemo(() => {
 		const map = new Map<string, BillingMonitorAgency>();
+		if (pilotAgencyId && selectedPilotAgency && selectedPilotAgency.agencyId === pilotAgencyId) {
+			map.set(selectedPilotAgency.agencyId, selectedPilotAgency);
+		}
 		for (const agency of agencies) {
 			if (agency.agencyId) {
 				map.set(agency.agencyId, agency);
@@ -174,13 +196,42 @@ export function ReferralsPanel({
 				});
 			}
 		}
+		if (pilotAgencyId && !map.has(pilotAgencyId)) {
+			map.set(pilotAgencyId, {
+				agencyId: pilotAgencyId,
+				agencyName: selectedPilotAgency?.agencyName || pilotAgencyId,
+			});
+		}
 		return Array.from(map.values());
-	}, [agencies, items]);
+	}, [agencies, items, pilotAgencyId, selectedPilotAgency]);
+
+	const handlePilotAgencyChange = (nextAgencyId: string) => {
+		setPilotAgencyId(nextAgencyId);
+		if (!nextAgencyId) {
+			setSelectedPilotAgency(null);
+			return;
+		}
+		const found = pilotAgencies.find((a) => a.agencyId === nextAgencyId);
+		setSelectedPilotAgency(found ?? { agencyId: nextAgencyId, agencyName: nextAgencyId });
+	};
+
+	useEffect(() => {
+		if (!modalState) {
+			setReasonInput("");
+			setNoteInput("");
+		}
+	}, [modalState]);
 
 	const closeModal = () => {
 		setModalState(null);
 		setReasonInput("");
 		setNoteInput("");
+	};
+
+	const closeModalForAction = (type: RowActionKind, itemId: string) => {
+		setModalState((prev) =>
+			prev && prev.type === type && prev.item.id === itemId ? null : prev,
+		);
 	};
 
 	const setRowBusy = (itemId: string, action: RowActionKind | null) => {
@@ -195,13 +246,13 @@ export function ReferralsPanel({
 	};
 
 	const handleOpenProgramModeModal = () => {
-		if (!config || isUpdatingConfig) return;
+		if (!canManageProgramMode || !config || isUpdatingConfig) return;
 		const nextMode: ReferralProgramMode = config.programMode === "pilot" ? "open" : "pilot";
 		setModalState({ type: "programMode", nextMode });
 	};
 
 	const handleConfirmProgramMode = async () => {
-		if (modalState?.type !== "programMode" || isUpdatingConfig) return;
+		if (!canManageProgramMode || modalState?.type !== "programMode" || isUpdatingConfig) return;
 		const { nextMode } = modalState;
 		try {
 			await updateConfig({ programMode: nextMode }).unwrap();
@@ -242,7 +293,7 @@ export function ReferralsPanel({
 				},
 			}).unwrap();
 			toast.success("Referral confirmed as paid.");
-			closeModal();
+			closeModalForAction("qualify", item.id);
 		} catch (err) {
 			toast.error(getApiErrorMessage(err, "Failed to confirm paid."));
 		} finally {
@@ -276,7 +327,7 @@ export function ReferralsPanel({
 					`Referral is still in the ${holdDays}-day hold period. No credit was released yet.`,
 				);
 			}
-			closeModal();
+			closeModalForAction("release", item.id);
 		} catch (err) {
 			toast.error(getApiErrorMessage(err, "Failed to release credit."));
 		} finally {
@@ -313,7 +364,7 @@ export function ReferralsPanel({
 				data: { reason },
 			}).unwrap();
 			toast.success("Referral voided.");
-			closeModal();
+			closeModalForAction("void", item.id);
 		} catch (err) {
 			toast.error(getApiErrorMessage(err, "Failed to void referral."));
 		} finally {
@@ -378,19 +429,28 @@ export function ReferralsPanel({
 						>
 							{config.programMode === "pilot" ? "Pilot Mode" : "Open to All"}
 						</span>
-						<button
-							type="button"
-							className={agencyOutlineButton}
-							onClick={handleOpenProgramModeModal}
-							disabled={isUpdatingConfig}
-						>
-							Switch to {config.programMode === "pilot" ? "Open to All" : "Pilot Mode"}
-						</button>
+						{canManageProgramMode && (
+							<button
+								type="button"
+								className={agencyOutlineButton}
+								onClick={handleOpenProgramModeModal}
+								disabled={isUpdatingConfig}
+							>
+								Switch to {config.programMode === "pilot" ? "Open to All" : "Pilot Mode"}
+							</button>
+						)}
 					</div>
 					{config.programMode === "pilot" && (
 						<div className="flex flex-col items-end gap-1.5">
-							<div className="flex items-center gap-2">
-								<Select value={pilotAgencyId} onValueChange={setPilotAgencyId}>
+							<div className="flex flex-wrap items-center gap-2">
+								<AgencySearchField
+									label="Search pilot agencies"
+									placeholder="Search agencies..."
+									value={resolvedPilotAgencySearch}
+									onChange={handlePilotAgencySearchChange}
+									className="w-[180px]"
+								/>
+								<Select value={pilotAgencyId} onValueChange={handlePilotAgencyChange}>
 									<SelectTrigger aria-label="Pilot agency" className="h-10 w-[200px] rounded-[10px] border border-[#dcdfe2] bg-white px-3.5 text-[14px] dark:border-white/15 dark:bg-[#151c22]">
 										<SelectValue placeholder="Select agency" />
 									</SelectTrigger>
@@ -564,9 +624,9 @@ export function ReferralsPanel({
 															type="button"
 															className={agencyPrimaryButton}
 															onClick={() => onApplyCredit(item.referringAgencyId, item.referringAgencyName)}
-															disabled={isRowBusy}
+															disabled={isRowBusy || Boolean(openingBillingAgencyId)}
 														>
-															Apply Credit
+															{openingBillingAgencyId === item.referringAgencyId ? "Opening..." : "Apply Credit"}
 														</button>
 														<button
 															type="button"

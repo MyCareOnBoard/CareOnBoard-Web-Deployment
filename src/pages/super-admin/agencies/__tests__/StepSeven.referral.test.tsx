@@ -121,8 +121,8 @@ describe("StepSeven referral code", () => {
   it("auto-uppercases input and calls onChange", () => {
     render(<ControlledStepSeven />);
     const input = screen.getByLabelText("Referral Code (Optional)") as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "cob-abcd-1234" } });
-    expect(input.value).toBe("COB-ABCD-1234");
+    fireEvent.change(input, { target: { value: "cob-abcd-2345" } });
+    expect(input.value).toBe("COB-ABCD-2345");
   });
 
   it("only triggers backend lookup once input matches full COB-XXXX-XXXX format and shows format guidance on blur", () => {
@@ -135,9 +135,27 @@ describe("StepSeven referral code", () => {
     fireEvent.blur(input);
     expect(screen.getByText(/COB-XXXX-XXXX/)).toBeInTheDocument();
 
-    fireEvent.change(input, { target: { value: "COB-ABCD-1234" } });
+    fireEvent.change(input, { target: { value: "COB-ABCD-2345" } });
     expect(mocks.lookup).toHaveBeenCalledTimes(1);
-    expect(mocks.lookup).toHaveBeenCalledWith({ code: "COB-ABCD-1234" });
+    expect(mocks.lookup).toHaveBeenCalledWith({ code: "COB-ABCD-2345" });
+  });
+
+  it("rejects ambiguous characters (0, 1, I, L, O) and does not trigger lookup", () => {
+    render(<ControlledStepSeven />);
+    const input = screen.getByLabelText("Referral Code (Optional)");
+
+    for (const invalidCode of [
+      "COB-AB0D-2345",
+      "COB-AB1D-2345",
+      "COB-ABID-2345",
+      "COB-ABLD-2345",
+      "COB-ABOD-2345",
+    ]) {
+      fireEvent.change(input, { target: { value: invalidCode } });
+      fireEvent.blur(input);
+      expect(screen.getByText(/COB-XXXX-XXXX/)).toBeInTheDocument();
+    }
+    expect(mocks.lookup).not.toHaveBeenCalled();
   });
 
   it("renders valid referral agency name when lookup succeeds for the current code", () => {
@@ -146,9 +164,9 @@ describe("StepSeven referral code", () => {
       data: { success: true, valid: true, referringAgencyName: "Sunshine Care" },
       currentData: { success: true, valid: true, referringAgencyName: "Sunshine Care" },
       isError: false,
-      originalArgs: { code: "COB-ABCD-1234" },
+      originalArgs: { code: "COB-ABCD-2345" },
     };
-    render(<ControlledStepSeven initialReferralCode="COB-ABCD-1234" />);
+    render(<ControlledStepSeven initialReferralCode="COB-ABCD-2345" />);
     expect(screen.getByText("Referred by Sunshine Care")).toBeInTheDocument();
   });
 
@@ -170,9 +188,9 @@ describe("StepSeven referral code", () => {
       data: undefined,
       currentData: undefined,
       isError: true,
-      originalArgs: { code: "COB-ERR1-2222" },
+      originalArgs: { code: "COB-ERR2-2222" },
     };
-    render(<ControlledStepSeven initialReferralCode="COB-ERR1-2222" />);
+    render(<ControlledStepSeven initialReferralCode="COB-ERR2-2222" />);
     expect(screen.getByRole("alert")).toHaveTextContent(/Could not verify referral code/i);
   });
 
@@ -182,10 +200,10 @@ describe("StepSeven referral code", () => {
       data: { success: true, valid: true, referringAgencyName: "First Agency" },
       currentData: { success: true, valid: true, referringAgencyName: "First Agency" },
       isError: false,
-      originalArgs: { code: "COB-AAAA-1111" },
+      originalArgs: { code: "COB-AAAA-2222" },
     };
 
-    render(<ControlledStepSeven initialReferralCode="COB-AAAA-1111" />);
+    render(<ControlledStepSeven initialReferralCode="COB-AAAA-2222" />);
     expect(screen.getByText("Referred by First Agency")).toBeInTheDocument();
 
     // User switches to a second code whose lookup fails: RTK Query retains stale `data`, clears `currentData`, sets `isError: true`
@@ -195,9 +213,9 @@ describe("StepSeven referral code", () => {
       data: { success: true, valid: true, referringAgencyName: "First Agency" },
       currentData: undefined,
       isError: true,
-      originalArgs: { code: "COB-BBBB-2222" },
+      originalArgs: { code: "COB-BBBB-3333" },
     };
-    fireEvent.change(input, { target: { value: "COB-BBBB-2222" } });
+    fireEvent.change(input, { target: { value: "COB-BBBB-3333" } });
 
     expect(screen.queryByText("Referred by First Agency")).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/Could not verify referral code/i);
@@ -206,8 +224,8 @@ describe("StepSeven referral code", () => {
   it("renders safely without a Redux store and skips lookup", () => {
     render(<ControlledStepSeven withStore={false} />);
     const input = screen.getByLabelText("Referral Code (Optional)") as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "COB-ABCD-1234" } });
-    expect(input.value).toBe("COB-ABCD-1234");
+    fireEvent.change(input, { target: { value: "COB-ABCD-2345" } });
+    expect(input.value).toBe("COB-ABCD-2345");
     expect(mocks.lookup).not.toHaveBeenCalled();
   });
 
@@ -218,8 +236,8 @@ describe("StepSeven referral code", () => {
   });
 
   it("hydrates referralCode from form data", () => {
-    render(<ControlledStepSeven initialReferralCode="COB-TEST-0001" />);
+    render(<ControlledStepSeven initialReferralCode="COB-TEST-2345" />);
     const input = screen.getByLabelText("Referral Code (Optional)") as HTMLInputElement;
-    expect(input.value).toBe("COB-TEST-0001");
+    expect(input.value).toBe("COB-TEST-2345");
   });
 });

@@ -16,13 +16,26 @@ import { useAgencyBillingActions } from "@/pages/super-admin/agency-billing-moni
 import { useBillingMonitorData } from "@/pages/super-admin/agency-billing-monitor/hooks/useBillingMonitorData";
 import type { BillingMonitorAgency } from "@/pages/super-admin/agency-billing-monitor/api";
 import type { BillingStatusTab } from "@/pages/super-admin/agency-billing-monitor/types";
+import { useAuth } from "@/utils/auth";
 
 export default function AgencyBillingMonitorPage() {
+	const { user } = useAuth();
 	const [view, setView] = useState<"monitor" | "history" | "referrals">("monitor");
 	const [search, setSearch] = useState("");
 	const [referralSearch, setReferralSearch] = useState("");
+	const [pilotAgencySearch, setPilotAgencySearch] = useState("");
 	const [statusTab, setStatusTab] = useState<BillingStatusTab>("active");
 	const [planFilter, setPlanFilter] = useState<string>("all");
+
+	const rawAgencyScope =
+		typeof user?.profile?.agencyScope === "string"
+			? user.profile.agencyScope.trim().toLowerCase()
+			: "";
+	const hasScopedAgencyIds =
+		Array.isArray(user?.profile?.agencyIds) && user.profile.agencyIds.length > 0;
+	const isGlobalSuperAdmin = Boolean(
+		user && (rawAgencyScope === "all" || (!rawAgencyScope && !hasScopedAgencyIds)),
+	);
 
 	const sortBy = "updatedAt";
 	const sortOrder: "asc" | "desc" = "desc";
@@ -58,6 +71,7 @@ export default function AgencyBillingMonitorPage() {
 		statusTab,
 		search,
 		referralSearch,
+		pilotAgencySearch,
 		planFilter,
 		monitorPage,
 		historyPage,
@@ -75,6 +89,7 @@ export default function AgencyBillingMonitorPage() {
 		isBillingDialogOpen,
 		setIsBillingDialogOpen,
 		editingBillingId,
+		openingBillingAgencyId,
 		openAdd,
 		openEdit,
 		formAgencyId,
@@ -209,6 +224,10 @@ export default function AgencyBillingMonitorPage() {
 							setReferralPage((p) => Math.min(referralTotalPages, p + 1))
 						}
 						onApplyCredit={handleApplyCredit}
+						openingBillingAgencyId={openingBillingAgencyId}
+						pilotAgencySearch={pilotAgencySearch}
+						onPilotAgencySearchChange={setPilotAgencySearch}
+						canManageProgramMode={isGlobalSuperAdmin}
 					/>
 				)}
 			</div>

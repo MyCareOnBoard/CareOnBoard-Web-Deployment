@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useDebounce } from "@/hooks/useDebounce";
 import {
 	useGetBillingMonitorAgenciesQuery,
 	useGetBillingMonitorHistoryQuery,
@@ -16,6 +17,7 @@ type Params = {
 	statusTab: BillingStatusTab;
 	search: string;
 	referralSearch: string;
+	pilotAgencySearch?: string;
 	planFilter: string;
 	monitorPage: number;
 	historyPage: number;
@@ -31,6 +33,7 @@ export function useBillingMonitorData({
 	statusTab,
 	search,
 	referralSearch,
+	pilotAgencySearch = "",
 	planFilter,
 	monitorPage,
 	historyPage,
@@ -40,8 +43,12 @@ export function useBillingMonitorData({
 	sortBy,
 	sortOrder,
 }: Params) {
+	const debouncedReferralSearch = useDebounce(referralSearch, 300);
+	const debouncedPilotAgencySearch = useDebounce(pilotAgencySearch, 300).trim();
 	const normalizedSearch = search.trim() ? search : undefined;
-	const normalizedReferralSearch = referralSearch.trim() ? referralSearch : undefined;
+	const normalizedReferralSearch = debouncedReferralSearch.trim()
+		? debouncedReferralSearch.trim()
+		: undefined;
 
 	const baseAgencyParams = useMemo(
 		() => ({
@@ -105,7 +112,11 @@ export function useBillingMonitorData({
 	);
 
 	const pilotAgenciesQuery = useGetBillingMonitorAgenciesQuery(
-		{ page: 1, limit: 100 },
+		{
+			page: 1,
+			limit: 100,
+			...(debouncedPilotAgencySearch ? { search: debouncedPilotAgencySearch } : {}),
+		},
 		{ skip: view !== "referrals" },
 	);
 

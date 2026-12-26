@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ButtonLoader } from "@/components/ui/loader";
 import {
@@ -76,25 +76,51 @@ export function BillingPlanDialog({
 	isCancelling,
 	onCreditApplied,
 }: Props) {
-	const { data: wallet } = useGetAgencyReferralWalletQuery(
+	const { currentData: wallet, isFetching: isWalletFetching } = useGetAgencyReferralWalletQuery(
 		{ agencyId: formAgencyId },
 		{ skip: !open || !formAgencyId },
 	);
 	const [applyReferralCredit, { isLoading: isApplyingCredit }] = useApplyReferralCreditMutation();
+	const pendingKeyRef = useRef<{ agencyId: string; key: string } | null>(null);
+	const activeAgencyIdRef = useRef<string>(open ? formAgencyId : "");
+	activeAgencyIdRef.current = open ? formAgencyId : "";
+
+	useEffect(() => {
+		if (!open || pendingKeyRef.current?.agencyId !== formAgencyId) {
+			pendingKeyRef.current = null;
+		}
+	}, [open, formAgencyId]);
+
+	const isBusy = isApplyingCredit || isSaving || isCancelling;
+
+	const handleDialogOpenChange = (nextOpen: boolean) => {
+		if (!nextOpen && isBusy) return;
+		onOpenChange(nextOpen);
+	};
 
 	const handleApplyCredit = async () => {
-		if (!formAgencyId || isApplyingCredit || isSaving || isCancelling) return;
-		const idempotencyKey = createIdempotencyKey();
+		if (!formAgencyId || isBusy) return;
+		const targetAgencyId = formAgencyId;
+		let idempotencyKey: string;
+		if (pendingKeyRef.current?.agencyId === targetAgencyId) {
+			idempotencyKey = pendingKeyRef.current.key;
+		} else {
+			idempotencyKey = createIdempotencyKey();
+			pendingKeyRef.current = { agencyId: targetAgencyId, key: idempotencyKey };
+		}
 		try {
 			const result = await applyReferralCredit({
-				agencyId: formAgencyId,
+				agencyId: targetAgencyId,
 				data: { months: 1, sendNotification: formNotify, idempotencyKey },
 			}).unwrap();
+			if (pendingKeyRef.current?.key === idempotencyKey) {
+				pendingKeyRef.current = null;
+			}
 			const updatedEnd = result?.data?.subscriptionEnd;
-			if (updatedEnd) {
+			if (updatedEnd && activeAgencyIdRef.current === targetAgencyId) {
 				setFormEnds(new Date(updatedEnd));
 			}
-			onCreditApplied?.(formAgencyId, updatedEnd);
+			onCreditApplied?.(targetAgencyId, updatedEnd);
 			toast.success(result?.message ?? "Referral credit applied.");
 		} catch (err: unknown) {
 			const apiErr = err as { data?: { error?: string; message?: string }; message?: string } | null | undefined;
@@ -103,7 +129,7 @@ export function BillingPlanDialog({
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
+		<Dialog open={open} onOpenChange={handleDialogOpenChange}>
 			<DialogContent
 				showCloseButton={false}
 				className="top-4 right-4 left-auto h-[calc(100vh-2rem)] w-[520px] max-w-[92vw] translate-x-0 translate-y-0 rounded-[16px] p-0 overflow-hidden shadow-2xl"
@@ -116,8 +142,9 @@ export function BillingPlanDialog({
 							</DialogTitle>
 							<button
 								type="button"
-								onClick={() => onOpenChange(false)}
-								className="h-10 w-10 rounded-full grid place-items-center hover:bg-black/5"
+								onClick={() => handleDialogOpenChange(false)}
+								disabled={isBusy}
+								className="h-10 w-10 rounded-full grid place-items-center hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed"
 								aria-label="Close"
 							>
 								<span className="text-[#5b636b] dark:text-[#9aa4a8] text-[18px]">×</span>
@@ -149,7 +176,7 @@ export function BillingPlanDialog({
 								</Select>
 							</div>
 
-						{wallet && wallet.availableMonths > 0 && (
+						{!isWalletFetching && wallet && wallet.availableMonths > 0 && (
 							<div className="rounded-[10px] border border-[#7fd3d3]/40 bg-[#e0f3f3] p-3 dark:border-[#7fd3d3]/20 dark:bg-[#0f7e7d]/10">
 								<div className="flex items-center justify-between gap-3">
 									<div>

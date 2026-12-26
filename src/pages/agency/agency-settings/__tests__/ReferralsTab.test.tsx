@@ -11,6 +11,14 @@ import { canAccessAgencyReferrals, AGENCY_REFERRAL_ACCESS_SCOPES } from "@/lib/a
 // Unmock react-router so MemoryRouter + useSearchParams work in AgencySettingsPage hydration tests
 vi.unmock("react-router");
 
+// Prevent Firebase init from throwing in environments without a local .env
+vi.mock("@/lib/firebase", () => ({
+  auth: {},
+  db: {},
+  storage: {},
+  default: {},
+}));
+
 // Mock auth for AgencySettingsPage hydration tests
 let mockAuthUser: any = null;
 vi.mock("@/utils/auth", () => ({
@@ -207,7 +215,7 @@ describe("ReferralsTab", () => {
     expect(screen.queryByText("COB-ABCD-EFGH")).not.toBeInTheDocument();
   });
 
-  it("renders code pill, share link, and configurable holdDays copy", () => {
+  it("renders code pill, hides Phase 2 share link row, and renders configurable holdDays and asymmetric reward copy", () => {
     mockSummary.mockReturnValue({
       data: {
         ...fullSummary,
@@ -218,10 +226,19 @@ describe("ReferralsTab", () => {
     });
     render(<ReferralsTab isAgencyOwner={true} />);
     expect(screen.getByText("COB-ABCD-EFGH")).toBeInTheDocument();
-    expect(screen.getByText("https://careonboard.example.com/r/COB-ABCD-EFGH")).toBeInTheDocument();
+    expect(screen.queryByText("https://careonboard.example.com/r/COB-ABCD-EFGH")).not.toBeInTheDocument();
+    expect(screen.queryByText("Share link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Copy link/ })).not.toBeInTheDocument();
     expect(screen.getByText(/45-day paid hold/)).toBeInTheDocument();
+    expect(screen.getByText(/you get 2 free months and they get 1 free month/i)).toBeInTheDocument();
     expect(screen.getByText("Pending 45-day hold")).toBeInTheDocument();
     expect(screen.getByText(/up to 8 free months per year/)).toBeInTheDocument();
+  });
+
+  it("renders symmetric reward copy when referrerMonths equals referredMonths", () => {
+    mockSummary.mockReturnValue({ data: fullSummary, isLoading: false, isError: false });
+    render(<ReferralsTab isAgencyOwner={true} />);
+    expect(screen.getByText(/you each get 1 free month/i)).toBeInTheDocument();
   });
 
   it("renders credit balance KPI tiles and annual cap indicator", () => {
@@ -272,7 +289,7 @@ describe("ReferralsTab", () => {
     });
   });
 
-  it("falls back to textarea + document.execCommand('copy') when navigator.clipboard fails", async () => {
+  it("falls back to textarea + document.execCommand('copy') when navigator.clipboard fails and always removes textarea", async () => {
     mockSummary.mockReturnValue({ data: fullSummary, isLoading: false, isError: false });
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: vi.fn().mockRejectedValue(new Error("Denied")) },
@@ -286,11 +303,70 @@ describe("ReferralsTab", () => {
       configurable: true,
     });
     render(<ReferralsTab isAgencyOwner={true} />);
-    fireEvent.click(screen.getByRole("button", { name: /Copy link/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Copy code/ }));
     await waitFor(() => {
       expect(execCommandMock).toHaveBeenCalledWith("copy");
-      expect(toastSuccess).toHaveBeenCalledWith("Share link copied");
+      expect(toastSuccess).toHaveBeenCalledWith("Code copied");
     });
+    expect(document.querySelectorAll("textarea").length).toBe(0);
+
+    // Even when execCommand throws, textarea is cleaned up in finally
+    execCommandMock.mockImplementationOnce(() => {
+      throw new Error("execCommand boom");
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Copied|Copy code/ }));
+    await waitFor(() => {
+      expect(toastError).toHaveBeenCalledWith("Could not copy code");
+    });
+    expect(document.querySelectorAll("textarea").length).toBe(0);
+  });
+
+  it("handles invalid dates and unknown referral statuses gracefully", () => {
+    mockSummary.mockReturnValue({
+      data: {
+        ...fullSummary,
+        referrals: [
+          {
+            referredAgencyId: "agency-unknown",
+            referredAgencyName: "Mystery Care",
+            status: "manual_review" as any,
+            rewardMonths: 1,
+            createdAt: "not-a-valid-date",
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+    render(<ReferralsTab isAgencyOwner={true} />);
+    expect(screen.getByText("Mystery Care")).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    const badge = screen.getByText("Manual Review");
+    expect(badge).toBeInTheDocument();
+    expect(badge.className).not.toContain("undefined");
+  });
+
+  it("prevents duplicate rotateCode calls from same-tick double-click on confirm", async () => {
+    let resolveRotate!: (value: unknown) => void;
+    mockSummary.mockReturnValue({ data: fullSummary, isLoading: false, isError: false });
+    mockRotate.mockReturnValue({
+      unwrap: () => new Promise((resolve) => { resolveRotate = resolve; }),
+    });
+    render(<ReferralsTab isAgencyOwner={true} />);
+
+    const rotateBtn = screen.getByRole("button", { name: /Rotate code/ });
+    fireEvent.click(rotateBtn);
+    expect(screen.getByText("Click again to confirm")).toBeInTheDocument();
+
+    // Two synchronous clicks before React re-renders / rotating flips
+    fireEvent.click(rotateBtn);
+    fireEvent.click(rotateBtn);
+    expect(mockRotate).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveRotate({ success: true, code: "COB-NEW2-XYZW", shareUrl: "" });
+    });
+    expect(toastSuccess).toHaveBeenCalledWith("Referral code rotated");
   });
 
   it("shows rotate code button for agency owner and hides for non-owner staff", () => {

@@ -100,7 +100,6 @@ export interface CreateAgencyWithUserPayloadAgency {
   planEndDate?: string | null;
   // Referral
   referralCode?: string;
-  referralFraudOverrideReason?: string;
 }
 
 export interface ReferralLookupResponse {

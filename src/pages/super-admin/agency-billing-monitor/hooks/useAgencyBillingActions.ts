@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	useCancelAgencySubscriptionMutation,
@@ -53,6 +53,8 @@ export function useAgencyBillingActions({
 	>({});
 	const [fallbackAgency, setFallbackAgency] =
 		useState<BillingMonitorAgency | null>(null);
+	const [openingBillingAgencyId, setOpeningBillingAgencyId] = useState<string | null>(null);
+	const openEditReqIdRef = useRef(0);
 
 	const [upsertBillingPlan, { isLoading: isSavingBilling }] =
 		useUpsertAgencyBillingPlanMutation();
@@ -60,6 +62,8 @@ export function useAgencyBillingActions({
 	const [fetchAgencyBillingInfo] = useLazyGetAgencyBillingInfoQuery();
 
 	const openAdd = () => {
+		openEditReqIdRef.current += 1;
+		setOpeningBillingAgencyId(null);
 		setEditingBillingId(null);
 		setFallbackAgency(null);
 		setFormAgencyId("");
@@ -71,12 +75,16 @@ export function useAgencyBillingActions({
 	};
 
 	const openEdit = async (id: string, fallbackAgencyName?: string) => {
+		const reqId = ++openEditReqIdRef.current;
 		let target = agencies.find((b) => b.agencyId === id);
 		if (target) {
+			setOpeningBillingAgencyId(null);
 			setFallbackAgency(null);
 		} else {
+			setOpeningBillingAgencyId(id);
 			try {
 				const info = await fetchAgencyBillingInfo({ agencyId: id }).unwrap();
+				if (reqId !== openEditReqIdRef.current) return;
 				target = {
 					agencyId: info.agencyId ?? id,
 					agencyName: info.agencyName || fallbackAgencyName || id,
@@ -88,6 +96,7 @@ export function useAgencyBillingActions({
 				};
 				setFallbackAgency(target);
 			} catch (e) {
+				if (reqId !== openEditReqIdRef.current) return;
 				const err = e as { data?: { error?: string; message?: string } } | null | undefined;
 				toast.error(
 					err?.data?.error ||
@@ -95,8 +104,13 @@ export function useAgencyBillingActions({
 						"Failed to load agency billing details."
 				);
 				return;
+			} finally {
+				if (reqId === openEditReqIdRef.current) {
+					setOpeningBillingAgencyId(null);
+				}
 			}
 		}
+		if (reqId !== openEditReqIdRef.current) return;
 		const override = billingOverrides[id];
 
 		setEditingBillingId(id);
@@ -140,9 +154,6 @@ export function useAgencyBillingActions({
 				},
 			};
 		});
-		if (updatedEnd) {
-			setFormEnds(new Date(updatedEnd));
-		}
 	};
 
 	const openDelete = (id: string) => {
@@ -312,6 +323,7 @@ export function useAgencyBillingActions({
 		isBillingDialogOpen,
 		setIsBillingDialogOpen,
 		editingBillingId,
+		openingBillingAgencyId,
 		openAdd,
 		openEdit,
 

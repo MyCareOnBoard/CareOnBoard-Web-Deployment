@@ -918,8 +918,8 @@ export default function AddAgencyWizard() {
                         toast({
                             title: "Agency created; referral attribution failed",
                             description: referralErrorDetail
-                                ? `The agency was created, but referral attribution failed (${referralErrorDetail}). You can still attach a referral within the 30-day grace window.`
-                                : "The agency was created, but referral attribution failed. You can still attach a referral within the 30-day grace window.",
+                                ? `The agency was created, but referral attribution failed (${referralErrorDetail}). Contact support or an administrator to attach a referral within the 30-day grace window.`
+                                : "The agency was created, but referral attribution failed. Contact support or an administrator to attach a referral within the 30-day grace window.",
                             variant: "warning",
                         });
                     }

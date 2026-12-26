@@ -13,7 +13,7 @@ import {CheckCircle2, AlertCircle, Loader2} from "lucide-react";
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const UTC_MIDNIGHT_ISO_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T00:00:00(?:\.000)?Z$/;
-const REFERRAL_CODE_PATTERN = /^COB-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+const REFERRAL_CODE_PATTERN = /^COB-[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$/;
 const PLAN_START_FUTURE_YEARS = 5;
 const PLAN_END_FUTURE_YEARS = 10;
 
