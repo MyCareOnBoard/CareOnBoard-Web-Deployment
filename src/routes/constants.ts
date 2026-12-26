@@ -166,6 +166,7 @@ export const Routes = {
         staffDetails: "/super-admin/:staffId",
         userAccessControl: "/super-admin/user-access-control",
         complianceMonitor: "/super-admin/compliance-monitor",
+        trainingPolicies: "/super-admin/training-policies",
         notes: "/super-admin/notes",
         globalNotesQuality: "/super-admin/global-notes-quality",
         agencyBillingMonitor: "/super-admin/agency-billing-monitor",

@@ -30,6 +30,7 @@ import {
   CalendarRange,
   FileCheck2,
   ReceiptText,
+  GraduationCap,
 } from "lucide-react";
 
 // Sections follow the agency panel's sidebar (new design); labels stay in Title Case.
@@ -44,6 +45,7 @@ const allNavItems: NavItem[] = [
   {section: "Finance", label: "Billing Management", path: Routes.superAdmin.billing.index, icon: DollarSign, accessKey: "Billing Management"},
   {section: "Finance", label: "Agency Billing Monitor", path: Routes.superAdmin.agencyBillingMonitor, icon: ReceiptText, accessKey: "Agency Billing Monitor"},
   {section: "Compliance", label: "Compliance Monitor", path: Routes.superAdmin.complianceMonitor, icon: Shield, accessKey: "Compliance Monitor"},
+  {section: "Compliance", label: "Training Policies", path: Routes.superAdmin.trainingPolicies, icon: GraduationCap, accessKey: "Compliance Monitor"},
   {section: "Compliance", label: "Notes", path: Routes.superAdmin.notes, icon: FileText, accessKey: "Notes"},
   {section: "Compliance", label: "Global Notes Quality", path: Routes.superAdmin.globalNotesQuality, icon: FileCheck2, accessKey: "Global Notes Quality"},
   {section: "Communication", label: "Corporate Support", path: Routes.superAdmin.corporateSupport, icon: HelpCircle, accessKey: "Corporate Support"},

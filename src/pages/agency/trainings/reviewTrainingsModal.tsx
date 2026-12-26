@@ -1,6 +1,6 @@
 import {sourceError} from '@/pages/agency/compliance-alerts/SourceControls';
-import React, {useEffect, useRef, useState} from "react";
-import {ChevronDown, X} from "lucide-react";
+import React, {useEffect, useMemo, useRef, useState} from "react";
+import {ChevronDown, FileStack, X} from "lucide-react";
 import {format, isValid, parseISO} from "date-fns";
 import {
     Dialog,
@@ -13,6 +13,8 @@ import {useAuth} from "@/utils/auth";
 import {toast} from "sonner";
 import TrainingCertificate from './TrainingCertificate';
 import PolicyEvidenceReview from './PolicyEvidenceReview';
+import BatchCdsTranscriptModal from './BatchCdsTranscriptModal';
+import {filterEligibleCdsTrainings, type InitialBatchSource} from './hooks/useBatchCdsTranscript';
 import {trainingPolicyLabel} from './TrainingPolicyFields';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
@@ -96,8 +98,31 @@ export default function ReviewTrainingsModal(
     const [approveTraining] = useApproveTrainingMutation();
     const [deleteTraining, {isLoading: deleting}] = useDeleteTrainingMutation();
     const [pendingDelete, setPendingDelete] = useState<TrainingData | null>(null);
+    const [batchCdsOpen, setBatchCdsOpen] = useState(false);
     const [loadTrainings, {isFetching}] = useLazyGetEmployeeTrainingsQuery();
     const requestGeneration = useRef(0);
+
+    const eligibleCdsCourses = useMemo(() => filterEligibleCdsTrainings(courses), [courses]);
+    const defaultBatchSource = useMemo<InitialBatchSource | null>(() => {
+        const withCert = eligibleCdsCourses.find(c => c.latestCertificate?.id && c.id);
+        if (!withCert?.latestCertificate) return null;
+        return {
+            kind: 'training_certificate',
+            id: withCert.latestCertificate.id,
+            trainingId: withCert.id!,
+            certificateId: withCert.latestCertificate.id,
+            fileName: withCert.latestCertificate.fileName,
+            completedOnDate: withCert.latestCertificate.completedOnDate,
+        };
+    }, [eligibleCdsCourses]);
+
+    const reloadCourses = () => {
+        if (!employee) return;
+        const generation = requestGeneration.current;
+        void loadTrainings({...(scopeKey ? {scopeKey} : {}), employeeId: employee.id, agencyId, limit: 25, mode}).unwrap()
+            .then(page => { if (generation === requestGeneration.current) { setCourses(page.items); setNextCursor(page.nextCursor); setPendingAssignments(page.summary?.policyPendingAssignmentCount ?? 0); } })
+            .catch(() => toast.error('Unable to reload trainings'));
+    };
 
     useEffect(() => {
         if (!open || !employee) return;
@@ -204,6 +229,23 @@ export default function ReviewTrainingsModal(
                         </div>
                         {courses.length > 0 && <p className="shrink-0 text-right text-xs text-[#627476]"><span className="block text-sm font-medium text-[#162a2c]">{courses.length} trainings</span>{awaitingReviewCount > 0 && <span className="block font-medium text-[#88601d]">{awaitingReviewCount} awaiting review</span>}{nextCursor ? 'More available below' : 'Assigned to staff'}</p>}
                     </div>
+                    {!readOnly && !onSelectCertificate && eligibleCdsCourses.length > 0 && (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dce6e6] bg-[#f5fbfb] px-3.5 py-2.5 text-xs text-[#162a2c]">
+                            <span>
+                                <strong className="font-semibold">{eligibleCdsCourses.length} pending CDS {eligibleCdsCourses.length === 1 ? 'course' : 'courses'}</strong> can be credited together from one uploaded transcript.
+                            </span>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="rounded-full border-[#007679]/30 bg-white text-xs text-[#005c5e] shadow-none hover:bg-[#e0f3f3]/50"
+                                onClick={() => setBatchCdsOpen(true)}
+                            >
+                                <FileStack aria-hidden="true" className="size-3.5" />
+                                Batch credit CDS transcript
+                            </Button>
+                        </div>
+                    )}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-2 sm:px-7">
                     {ordered.map((training, index) => {
@@ -288,6 +330,19 @@ export default function ReviewTrainingsModal(
                     confirmText="Delete training" cancelText="Keep training" isLoading={deleting} loadingText="Deleting…"
                     onConfirm={() => void confirmDelete()} onCancel={() => setPendingDelete(null)} />
             </ConfirmDialog>
+            {batchCdsOpen && (
+                <BatchCdsTranscriptModal
+                    open={batchCdsOpen}
+                    onOpenChange={setBatchCdsOpen}
+                    agencyId={agencyId}
+                    mode={mode}
+                    scopeKey={scopeKey}
+                    employee={employee}
+                    courses={nextCursor ? undefined : courses}
+                    initialSource={defaultBatchSource}
+                    onCompleted={reloadCourses}
+                />
+            )}
         </Dialog>
     );
 }

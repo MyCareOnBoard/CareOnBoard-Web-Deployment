@@ -150,6 +150,7 @@ const AgencyView = lazy(() => import("@/pages/super-admin/agencies/AgencyView"))
 const DSPClaimsPage = lazy(() => import("@/pages/agency/billing-and-approvals/dsp-info"));
 const SuperAdminDashboard = lazy(() => import("@/pages/super-admin/dashboard"));
 const ComplianceMonitor = lazy(() => import("@/pages/super-admin/compliance-monitor"));
+const SuperAdminTrainingPoliciesPage = lazy(() => import("@/pages/super-admin/training-policies"));
 const UserAccessControlPage = lazy(() => import("@/pages/super-admin/user-access-control"));
 const ClientsDirectory = lazy(() => import("@/pages/super-admin/clients-directory"));
 const StaffDirectory = lazy(() => import("@/pages/super-admin/staff-directory"));
@@ -855,6 +856,10 @@ export const router = createBrowserRouter([
             {
                 path: Routes.superAdmin.complianceMonitor,
                 Component: ComplianceMonitor,
+            },
+            {
+                path: Routes.superAdmin.trainingPolicies,
+                Component: SuperAdminTrainingPoliciesPage,
             },
             {
                 path: Routes.superAdmin.userAccessControl,

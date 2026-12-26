@@ -164,4 +164,27 @@ describe("SuperAdminLayout", () => {
     expect(mounted).not.toHaveBeenCalled();
     await waitFor(() => expect(routing.navigate).toHaveBeenCalledWith("/super-admin/dashboard", { replace: true }));
   });
+
+  it("shows and guards Training Policies under Compliance Monitor access", async () => {
+    const view = render(<MemoryRouter><SuperAdminLayout /></MemoryRouter>);
+    expect(screen.getByText("Training Policies")).toHaveAttribute(
+      "data-path",
+      "/super-admin/training-policies",
+    );
+
+    routing.pathname = "/super-admin/training-policies";
+    state.user = { ...state.user, profile: { role: "Viewer", accessList: [] } };
+    const mounted = vi.fn();
+    function DeniedPolicies() {
+      mounted();
+      return <div>Protected training policies</div>;
+    }
+
+    view.rerender(<MemoryRouter><SuperAdminLayout><DeniedPolicies /></SuperAdminLayout></MemoryRouter>);
+
+    expect(screen.queryByText("Training Policies")).not.toBeInTheDocument();
+    expect(screen.queryByText("Protected training policies")).not.toBeInTheDocument();
+    expect(mounted).not.toHaveBeenCalled();
+    await waitFor(() => expect(routing.navigate).toHaveBeenCalledWith("/super-admin/dashboard", { replace: true }));
+  });
 });
