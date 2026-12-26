@@ -133,6 +133,7 @@ export interface AgencyFormData {
     auditRetentionPeriodNumber: string;
     planStartDate: string;
     planEndDate: string | null;
+    referralCode: string;
 }
 
 const hydrateUsNationalPhone = (value: string | undefined) => /^\+1\d{10}$/.test(value ?? "") ? value!.slice(2) : value ?? "";
@@ -339,6 +340,7 @@ export default function AddAgencyWizard() {
         auditRetentionPeriodNumber: "",
         planStartDate: "",
         planEndDate: null,
+        referralCode: "",
     });
 
     const [agreedToTerms, setAgreedToTerms] = useState(false);
@@ -444,6 +446,7 @@ export default function AddAgencyWizard() {
             auditRetentionPeriodNumber: responseData.agencyData?.auditRetentionPeriodNumber || "",
             planEndDate: responseData.agencyData?.planEndDate || null,
             planStartDate: responseData.agencyData?.planStartDate || "",
+            referralCode: responseData.agencyData?.referralCode || "",
         };
         setFormData(hydratedFormData);
         if (agencyId) editBaselineRef.current = snapshotFormData(hydratedFormData);
@@ -582,6 +585,9 @@ export default function AddAgencyWizard() {
         auditRetentionPeriodNumber: formData.auditRetentionPeriodNumber,
         planStartDate: formData.planStartDate,
         planEndDate: formData.planEndDate,
+        ...(formData.referralCode.trim() && !agencyId
+            ? { referralCode: formData.referralCode.trim().toUpperCase() }
+            : {}),
     });
 
     const buildUserPayload = (): CreateAgencyWithUserPayloadUser => ({
@@ -887,15 +893,37 @@ export default function AddAgencyWizard() {
             } catch {
                 brandingFailed = true;
             }
+            const referralFailed = created.referral?.success === false;
+            const referralErrorDetail =
+                typeof created.referral?.error === "string" && created.referral.error.trim()
+                    ? created.referral.error.trim().replace(/\.$/, "")
+                    : undefined;
             await finalizeAgencyCreation({
                 isRestricted: user?.profile?.agencyScope === "selected",
-                showSuccess: () => toast({
-                    title: brandingFailed ? "Agency created; branding needs attention" : "Success",
-                    description: brandingFailed
-                        ? "The agency was created, but its branding could not be saved. Reselect the files in Branding Setup and save changes."
-                        : "Agency created successfully",
-                    ...(brandingFailed ? { variant: "destructive" as const } : {}),
-                }),
+                showSuccess: () => {
+                    if (brandingFailed) {
+                        toast({
+                            title: "Agency created; branding needs attention",
+                            description:
+                                "The agency was created, but its branding could not be saved. Reselect the files in Branding Setup and save changes.",
+                            variant: "destructive",
+                        });
+                    } else if (!referralFailed) {
+                        toast({
+                            title: "Success",
+                            description: "Agency created successfully",
+                        });
+                    }
+                    if (referralFailed) {
+                        toast({
+                            title: "Agency created; referral attribution failed",
+                            description: referralErrorDetail
+                                ? `The agency was created, but referral attribution failed (${referralErrorDetail}). You can still attach a referral within the 30-day grace window.`
+                                : "The agency was created, but referral attribution failed. You can still attach a referral within the 30-day grace window.",
+                            variant: "warning",
+                        });
+                    }
+                },
                 navigate: () => navigate(brandingFailed
                     ? location.pathname + "?agencyId=" + encodeURIComponent(createdId)
                     : Routes.superAdmin.agencies, { replace: true }),
@@ -1004,6 +1032,7 @@ export default function AddAgencyWizard() {
                         formData={formData}
                         onChange={handleInputChange}
                         fieldsWithErrors={fieldsWithErrors}
+                        isEditing={!!agencyId}
                     />}
                 </div>
 

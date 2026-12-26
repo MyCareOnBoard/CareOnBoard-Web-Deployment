@@ -1,4 +1,4 @@
-export type SettingsTabId = "account" | "agencyInfo" | "notification" | "myPayroll" | "payrollSetup" | "evv" | "assignmentChecks";
+export type SettingsTabId = "account" | "agencyInfo" | "notification" | "myPayroll" | "payrollSetup" | "evv" | "assignmentChecks" | "referrals";
 
 export type SettingsTabItem = {
   id: SettingsTabId;

@@ -1,5 +1,6 @@
 import { AgencySearchField, AgencySegmented, agencyOutlineButton, agencyPrimaryButton } from "@/components/agency/AgencyListKit";
 import { AgencyPageHeader } from "@/components/agency/AgencyShell";
+import { cn } from "@/lib/utils";
 import React from "react";
 import {
 	Select,
@@ -8,7 +9,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { History, Plus, ReceiptText } from "lucide-react";
+import { History, Plus, ReceiptText, Users } from "lucide-react";
 import { PLAN_OPTIONS } from "@/pages/super-admin/agency-billing-monitor/utils/billingPlan";
 import type { BillingStatusTab } from "@/pages/super-admin/agency-billing-monitor/types";
 
@@ -26,11 +27,16 @@ type Props = {
 
 export function AgencyBillingPageHeader({
 	view,
-	onToggleView,
+	onViewChange,
 }: {
-	view: "monitor" | "history";
-	onToggleView: () => void;
+	view: "monitor" | "history" | "referrals";
+	onViewChange: (v: "monitor" | "history" | "referrals") => void;
 }) {
+	const tabs: { value: "monitor" | "history" | "referrals"; label: string; icon: typeof ReceiptText }[] = [
+		{ value: "monitor", label: "Monitor", icon: ReceiptText },
+		{ value: "referrals", label: "Referrals", icon: Users },
+		{ value: "history", label: "History", icon: History },
+	];
 	return (
 		<AgencyPageHeader
 			icon={ReceiptText}
@@ -38,10 +44,24 @@ export function AgencyBillingPageHeader({
 			description="Subscription plans and payments across agencies."
 			className="mb-6"
 			actions={
-				<button type="button" className={agencyOutlineButton} onClick={onToggleView}>
-					<History aria-hidden="true" className="h-4 w-4" />
-					{view === "monitor" ? "Billing history" : "Back to monitor"}
-				</button>
+				<div className="flex items-center gap-2">
+					{tabs.map((tab) => (
+						<button
+							key={tab.value}
+							type="button"
+							aria-pressed={view === tab.value}
+							className={cn(
+								agencyOutlineButton,
+								view === tab.value &&
+									"border-[#003839] bg-[#003839] text-white hover:bg-[#003839] dark:border-[#0f7e7d] dark:bg-[#0f7e7d] dark:text-white dark:hover:bg-[#0f7e7d]"
+							)}
+							onClick={() => onViewChange(tab.value)}
+						>
+							<tab.icon aria-hidden="true" className="h-4 w-4" />
+							{tab.label}
+						</button>
+					))}
+				</div>
 			}
 		/>
 	);

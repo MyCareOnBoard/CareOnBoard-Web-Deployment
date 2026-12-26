@@ -2,17 +2,25 @@ import { useMemo } from "react";
 import {
 	useGetBillingMonitorAgenciesQuery,
 	useGetBillingMonitorHistoryQuery,
+	useGetReferralQueueQuery,
 	type BillingMonitorAgency,
+	type ReferralQueueItem,
+	type ReferralConfig,
+	type ReferralSummary,
+	type Pagination,
 } from "@/pages/super-admin/agency-billing-monitor/api";
 import type { BillingStatusTab } from "@/pages/super-admin/agency-billing-monitor/types";
 
 type Params = {
-	view: "monitor" | "history";
+	view: "monitor" | "history" | "referrals";
 	statusTab: BillingStatusTab;
 	search: string;
+	referralSearch: string;
 	planFilter: string;
 	monitorPage: number;
 	historyPage: number;
+	referralPage: number;
+	referralStatusFilter: string;
 	limit: number;
 	sortBy: string;
 	sortOrder: "asc" | "desc";
@@ -22,23 +30,29 @@ export function useBillingMonitorData({
 	view,
 	statusTab,
 	search,
+	referralSearch,
 	planFilter,
 	monitorPage,
 	historyPage,
+	referralPage,
+	referralStatusFilter,
 	limit,
 	sortBy,
 	sortOrder,
 }: Params) {
+	const normalizedSearch = search.trim() ? search : undefined;
+	const normalizedReferralSearch = referralSearch.trim() ? referralSearch : undefined;
+
 	const baseAgencyParams = useMemo(
 		() => ({
 			page: monitorPage,
 			limit,
-			search: view === "monitor" ? search : undefined,
+			search: normalizedSearch,
 			plan: planFilter === "all" ? undefined : planFilter,
 			sortBy,
 			sortOrder,
 		}),
-		[limit, monitorPage, planFilter, search, sortBy, sortOrder, view]
+		[limit, monitorPage, planFilter, normalizedSearch, sortBy, sortOrder]
 	);
 
 	const agenciesQuery = useGetBillingMonitorAgenciesQuery(baseAgencyParams, {
@@ -68,7 +82,9 @@ export function useBillingMonitorData({
 	}, [agenciesQuery.data, statusTab]);
 
 	const refetchAgencies = () => {
-		agenciesQuery.refetch();
+		if (view === "monitor") {
+			agenciesQuery.refetch();
+		}
 	};
 
 	const {
@@ -76,22 +92,70 @@ export function useBillingMonitorData({
 		isLoading: historyLoading,
 		isFetching: historyFetching,
 		error: historyError,
-	} = useGetBillingMonitorHistoryQuery({
-		page: historyPage,
-		limit,
-		search: view === "history" ? search : undefined,
-		plan: planFilter === "all" ? undefined : planFilter,
-		sortBy,
-		sortOrder,
-	});
+	} = useGetBillingMonitorHistoryQuery(
+		{
+			page: historyPage,
+			limit,
+			search: normalizedSearch,
+			plan: planFilter === "all" ? undefined : planFilter,
+			sortBy,
+			sortOrder,
+		},
+		{ skip: view !== "history" },
+	);
+
+	const pilotAgenciesQuery = useGetBillingMonitorAgenciesQuery(
+		{ page: 1, limit: 100 },
+		{ skip: view !== "referrals" },
+	);
 
 	const agencies: BillingMonitorAgency[] = agenciesResponse?.data ?? [];
 	const agenciesPagination = agenciesResponse?.pagination;
 	const historyItems = historyResponse?.data ?? [];
 	const historyPagination = historyResponse?.pagination;
 
+	const referralQuery = useGetReferralQueueQuery(
+		{
+			status: referralStatusFilter === "all" ? undefined : referralStatusFilter,
+			search: normalizedReferralSearch,
+			page: referralPage,
+			limit,
+		},
+		{ skip: view !== "referrals" },
+	);
+
+	const referralItems: ReferralQueueItem[] = referralQuery.data?.data ?? [];
+	const referralConfig: ReferralConfig | undefined = referralQuery.data?.config;
+	const referralSummary: ReferralSummary | undefined = referralQuery.data?.summary;
+	const referralPagination: Pagination | undefined = referralQuery.data?.pagination;
+
+	const pilotAgencies = useMemo(() => {
+		const map = new Map<string, BillingMonitorAgency>();
+		for (const agency of pilotAgenciesQuery.data?.data ?? []) {
+			if (agency.agencyId) {
+				map.set(agency.agencyId, agency);
+			}
+		}
+		for (const item of referralItems) {
+			if (item.referringAgencyId && !map.has(item.referringAgencyId)) {
+				map.set(item.referringAgencyId, {
+					agencyId: item.referringAgencyId,
+					agencyName: item.referringAgencyName || item.referringAgencyId,
+				});
+			}
+			if (item.referredAgencyId && !map.has(item.referredAgencyId)) {
+				map.set(item.referredAgencyId, {
+					agencyId: item.referredAgencyId,
+					agencyName: item.referredAgencyName || item.referredAgencyId,
+				});
+			}
+		}
+		return Array.from(map.values());
+	}, [pilotAgenciesQuery.data?.data, referralItems]);
+
 	return {
 		agencies,
+		pilotAgencies,
 		agenciesResponse,
 		agenciesPagination,
 		agenciesLoading,
@@ -103,5 +167,13 @@ export function useBillingMonitorData({
 		historyLoading,
 		historyFetching,
 		historyError,
+		referralItems,
+		referralConfig,
+		referralSummary,
+		referralPagination,
+		referralLoading: referralQuery.isLoading,
+		referralFetching: referralQuery.isFetching,
+		referralError: referralQuery.error,
+		refetchReferrals: () => referralQuery.refetch(),
 	};
 }

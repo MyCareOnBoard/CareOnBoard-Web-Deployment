@@ -72,6 +72,7 @@ export interface BillingMonitorHistoryItem {
   after?: BillingPlanCode;
   activityDate?: string; // ISO
   createdAt?: string; // ISO
+  action?: string;
 }
 
 export interface BillingMonitorHistoryResponse {
@@ -86,9 +87,12 @@ export interface BillingMonitorStatsResponse {
 }
 
 export interface AgencyBillingInfo {
+  agencyId?: string;
+  agencyName?: string;
   plan?: BillingPlanCode;
   subscriptionStart?: string; // ISO
   subscriptionEnd?: string; // ISO
+  expiryDate?: string; // ISO
   status?: BillingSubscriptionStatus;
   sendNotification?: boolean;
 }
@@ -166,10 +170,111 @@ export interface ClientsListResponse {
   clients: unknown[];
 }
 
+export type ReferralProgramMode = "pilot" | "open";
+
+export interface ReferralConfig {
+  programMode: ReferralProgramMode;
+  defaultReferrerMonths: number;
+  defaultReferredMonths: number;
+  defaultHoldDays: number;
+  annualCapMonths: number;
+  ytdTaxThresholdCents: number;
+  defaultMonthValueCents: number;
+}
+
+export interface ReferralSummary {
+  total: number;
+  attributed: number;
+  pendingHold: number;
+  qualified: number;
+  rewarded: number;
+  voided: number;
+  flagged: number;
+}
+
+export type ReferralQueueStatus =
+  | "attributed"
+  | "pending_hold"
+  | "qualified"
+  | "rewarded"
+  | "voided"
+  | "flagged"
+  | (string & {});
+
+export interface ReferralQueueItem {
+  id: string;
+  referringAgencyId: string;
+  referringAgencyName: string;
+  referredAgencyId: string;
+  referredAgencyName: string;
+  code: string;
+  status: ReferralQueueStatus;
+  flagged?: boolean;
+  ytdTaxAlert?: boolean;
+  attributedAt?: string;
+  releaseAt?: string;
+  qualifiedAt?: string;
+  rewardedAt?: string;
+  voidedAt?: string;
+  voidReason?: string;
+}
+
+export interface ReferralQueueResponse {
+  success: boolean;
+  config: ReferralConfig;
+  summary: ReferralSummary;
+  data: ReferralQueueItem[];
+  pagination: Pagination;
+}
+
+export interface ReferralWallet {
+  agencyId: string;
+  pilotEnabled: boolean;
+  programMode: ReferralProgramMode;
+  enabled: boolean;
+  activeCode: string | null;
+  pendingMonths: number;
+  availableMonths: number;
+  appliedMonths: number;
+  lifetimeEarnedMonths: number;
+  ytdYear: number;
+  ytdEarnedMonths: number;
+  ytdCreditValueCents: number;
+  annualCapMonths: number;
+  ytdTaxThresholdCents: number;
+  ytdTaxAlert: boolean;
+  referralsCount: number;
+}
+
+export interface ReferralWalletResponse {
+  success: boolean;
+  data: ReferralWallet;
+}
+
+export interface ApplyReferralCreditResponse {
+  success: boolean;
+  message: string;
+  data: {
+    agencyId: string;
+    monthsApplied: number;
+    subscriptionStart?: string;
+    subscriptionEnd?: string;
+    availableMonthsRemaining: number;
+    billingHistoryId?: string;
+    ledgerEntryId?: string;
+  };
+}
+
+export interface UpdateReferralConfigRequest {
+  programMode?: ReferralProgramMode;
+  defaultHoldDays?: number;
+  annualCapMonths?: number;
+}
+
 export const billingMonitorApi = createApi({
   reducerPath: "billingMonitorApi",
   baseQuery: customBaseQuery,
-  tagTypes: ["BillingMonitorAgencies", "BillingMonitorHistory", "BillingMonitorStats"],
+  tagTypes: ["BillingMonitorAgencies", "BillingMonitorHistory", "BillingMonitorStats", "BillingMonitorReferrals"],
   keepUnusedDataFor: 300,
   endpoints: (builder) => ({
     getBillingMonitorAgencies: builder.query<
@@ -329,6 +434,110 @@ export const billingMonitorApi = createApi({
             : 0;
       },
     }),
+
+    getReferralQueue: builder.query<
+      ReferralQueueResponse,
+      { status?: string; search?: string; page?: number; limit?: number }
+    >({
+      query: (params) => ({
+        url: "/billingMonitor/referrals",
+        method: "GET",
+        params,
+        requiresAuth: true,
+      }),
+      providesTags: ["BillingMonitorReferrals"],
+    }),
+
+    getAgencyReferralWallet: builder.query<
+      ReferralWallet,
+      { agencyId: string }
+    >({
+      query: ({ agencyId }) => ({
+        url: `/billingMonitor/agencies/${agencyId}/referral-wallet`,
+        method: "GET",
+        requiresAuth: true,
+      }),
+      transformResponse: (response: ReferralWalletResponse) => response?.data ?? ({} as ReferralWallet),
+      providesTags: ["BillingMonitorReferrals"],
+    }),
+
+    qualifyReferral: builder.mutation<
+      { success: boolean },
+      { referredAgencyId: string; data: { paidAt?: string; estimatedValueCents?: number; fraudOverrideReason?: string; note?: string } }
+    >({
+      query: ({ referredAgencyId, data }) => ({
+        url: `/billingMonitor/referrals/${referredAgencyId}/qualify`,
+        method: "POST",
+        data,
+        requiresAuth: true,
+      }),
+      invalidatesTags: ["BillingMonitorReferrals"],
+    }),
+
+    releaseReferral: builder.mutation<
+      { success: boolean; released?: number; status?: string; referredAgencyId?: string },
+      { referredAgencyId: string; data: { force?: boolean; note?: string } }
+    >({
+      query: ({ referredAgencyId, data }) => ({
+        url: `/billingMonitor/referrals/${referredAgencyId}/release`,
+        method: "POST",
+        data,
+        requiresAuth: true,
+      }),
+      invalidatesTags: ["BillingMonitorReferrals"],
+    }),
+
+    voidReferral: builder.mutation<
+      { success: boolean },
+      { referredAgencyId: string; data: { reason: string } }
+    >({
+      query: ({ referredAgencyId, data }) => ({
+        url: `/billingMonitor/referrals/${referredAgencyId}/void`,
+        method: "POST",
+        data,
+        requiresAuth: true,
+      }),
+      invalidatesTags: ["BillingMonitorReferrals"],
+    }),
+
+    applyReferralCredit: builder.mutation<
+      ApplyReferralCreditResponse,
+      { agencyId: string; data: { months?: number; sendNotification?: boolean; note?: string; idempotencyKey?: string } }
+    >({
+      query: ({ agencyId, data }) => ({
+        url: `/billingMonitor/agencies/${agencyId}/apply-referral-credit`,
+        method: "POST",
+        data,
+        requiresAuth: true,
+      }),
+      invalidatesTags: ["BillingMonitorReferrals", "BillingMonitorAgencies", "BillingMonitorHistory", "BillingMonitorStats"],
+    }),
+
+    togglePilotAccess: builder.mutation<
+      { success: boolean },
+      { agencyId: string; data: { enabled: boolean } }
+    >({
+      query: ({ agencyId, data }) => ({
+        url: `/billingMonitor/referrals/pilot/${agencyId}`,
+        method: "POST",
+        data,
+        requiresAuth: true,
+      }),
+      invalidatesTags: ["BillingMonitorReferrals"],
+    }),
+
+    updateReferralConfig: builder.mutation<
+      { success: boolean },
+      UpdateReferralConfigRequest
+    >({
+      query: (data) => ({
+        url: "/billingMonitor/referrals/config",
+        method: "PATCH",
+        data,
+        requiresAuth: true,
+      }),
+      invalidatesTags: ["BillingMonitorReferrals"],
+    }),
   }),
 });
 
@@ -338,9 +547,18 @@ export const {
   useGetAgencyBillingMonitorHistoryQuery,
   useGetBillingMonitorStatsQuery,
   useGetAgencyBillingInfoQuery,
+  useLazyGetAgencyBillingInfoQuery,
   useUpsertAgencyBillingPlanMutation,
   useUpdateAgencyBillingStatusMutation,
   useCancelAgencySubscriptionMutation,
   useGetAgencyDspCountQuery,
   useGetAgencyClientCountQuery,
+  useGetReferralQueueQuery,
+  useGetAgencyReferralWalletQuery,
+  useQualifyReferralMutation,
+  useReleaseReferralMutation,
+  useVoidReferralMutation,
+  useApplyReferralCreditMutation,
+  useTogglePilotAccessMutation,
+  useUpdateReferralConfigMutation,
 } = billingMonitorApi;

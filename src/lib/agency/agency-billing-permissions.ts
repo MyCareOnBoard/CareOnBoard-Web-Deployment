@@ -59,3 +59,20 @@ export function canApprovePayroll(
     userType === UserType.AGENCY_STAFF && accessList.includes("Payroll Approval")
   );
 }
+
+export const AGENCY_REFERRAL_ACCESS_SCOPES = Object.freeze([
+  "Billing Overview",
+  "Claims Management",
+  "Payroll Management",
+  "Expenses Management",
+  "EVV Management",
+] as const);
+
+export function canAccessAgencyReferrals(
+  userType: UserType | undefined,
+  accessList: readonly string[] = [],
+): boolean {
+  if (userType === UserType.AGENCY) return true;
+  if (userType !== UserType.AGENCY_STAFF) return false;
+  return AGENCY_REFERRAL_ACCESS_SCOPES.some((scope) => accessList.includes(scope));
+}
