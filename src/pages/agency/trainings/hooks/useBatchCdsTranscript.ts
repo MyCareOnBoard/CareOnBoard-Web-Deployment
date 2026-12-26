@@ -42,7 +42,7 @@ export interface UseBatchCdsTranscriptParams {
     courses: TrainingData[];
     initialSource?: InitialBatchSource | null;
     onCompleted: (summary: {count: number; decision: 'accept' | 'link_only'; alreadyProcessed: boolean}) => void;
-    onReloadRequired: () => void;
+    onReloadRequired?: () => void;
 }
 
 export function useBatchCdsTranscript({
@@ -52,7 +52,6 @@ export function useBatchCdsTranscript({
     courses,
     initialSource,
     onCompleted,
-    onReloadRequired,
 }: UseBatchCdsTranscriptParams) {
     const eligibleCourses = useMemo(() => filterEligibleCdsTrainings(courses), [courses]);
     const anchorTrainingId = initialSource?.trainingId || eligibleCourses[0]?.id || courses.find(c => c.source === 'policy' && c.id)?.id;
@@ -73,6 +72,7 @@ export function useBatchCdsTranscript({
 
     const [error, setError] = useState('');
     const [staleTrainingIds, setStaleTrainingIds] = useState<string[]>([]);
+    const [staleReloadRequired, setStaleReloadRequired] = useState(false);
     const [selfUploadBlocked, setSelfUploadBlocked] = useState(false);
 
     const [fetchOptions] = useLazyGetEvidenceOptionsQuery();
@@ -80,10 +80,13 @@ export function useBatchCdsTranscript({
     const generationRef = useRef(0);
     const staleTrainingIdsRef = useRef<string[]>([]);
     staleTrainingIdsRef.current = staleTrainingIds;
+    const staleReloadRequiredRef = useRef(false);
+    staleReloadRequiredRef.current = staleReloadRequired;
     const prevCoursesRef = useRef(courses);
 
     const clearStaleState = useCallback(() => {
         setStaleTrainingIds([]);
+        setStaleReloadRequired(false);
         setError('');
     }, []);
 
@@ -138,6 +141,7 @@ export function useBatchCdsTranscript({
         setDecisionState('accept');
         setError('');
         setStaleTrainingIds([]);
+        setStaleReloadRequired(false);
         setSelfUploadBlocked(false);
         setRequestId(createRequestId('batch-cds'));
     }, [open, employeeId, initialSource?.id, initialSource?.kind, initialSource?.trainingId, initialSource?.certificateId]);
@@ -145,7 +149,7 @@ export function useBatchCdsTranscript({
     useEffect(() => {
         if (prevCoursesRef.current !== courses) {
             prevCoursesRef.current = courses;
-            if (staleTrainingIdsRef.current.length > 0) {
+            if (staleTrainingIdsRef.current.length > 0 || staleReloadRequiredRef.current) {
                 clearStaleState();
             }
         }
@@ -192,6 +196,7 @@ export function useBatchCdsTranscript({
         });
         setError('');
         setStaleTrainingIds([]);
+        setStaleReloadRequired(false);
         setRequestId(createRequestId('batch-cds'));
     };
 
@@ -200,6 +205,7 @@ export function useBatchCdsTranscript({
         setSelectedIds(prev => (prev.length === cap.length ? [] : cap));
         setError('');
         setStaleTrainingIds([]);
+        setStaleReloadRequired(false);
         setRequestId(createRequestId('batch-cds'));
     };
 
@@ -271,6 +277,7 @@ export function useBatchCdsTranscript({
         if (!sourceRef || !canSubmit) return;
         setError('');
         setStaleTrainingIds([]);
+        setStaleReloadRequired(false);
         setSelfUploadBlocked(false);
         try {
             const response = await batchCredit({
@@ -290,9 +297,9 @@ export function useBatchCdsTranscript({
             const parsed = parseTrainingApiError(cause);
             if (parsed.status === 409 && parsed.code === 'STALE_REVISIONS') {
                 setStaleTrainingIds(parsed.staleTrainingIds ?? []);
+                setStaleReloadRequired(true);
                 setError('One or more selected courses changed while you were reviewing. Reload courses and submit again.');
                 setRequestId(createRequestId('batch-cds'));
-                onReloadRequired();
                 return;
             }
             if (parsed.status === 409 && parsed.code === 'BATCH_REQUEST_CONFLICT') {
@@ -340,6 +347,7 @@ export function useBatchCdsTranscript({
         submitting,
         error,
         staleTrainingIds,
+        staleReloadRequired,
         clearStaleState,
         selfUploadBlocked,
         submit,

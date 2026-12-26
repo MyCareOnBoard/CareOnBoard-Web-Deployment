@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   AlertTriangle,
@@ -45,16 +45,26 @@ export function AgencyDiagnosticsDrawer({
   onClose,
 }: AgencyDiagnosticsDrawerProps) {
   const open = Boolean(agencyId);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [batchNumber, setBatchNumber] = useState(1);
+  const [pagination, setPagination] = useState<{
+    agencyId: string | null;
+    cursor: string | null;
+    batchNumber: number;
+  }>({ agencyId, cursor: null, batchNumber: 1 });
   const [reason, setReason] = useState("");
   const [confirmMode, setConfirmMode] = useState<"step" | "reset_inventory" | null>(null);
   const [lastReconcileResult, setLastReconcileResult] = useState<ReconcileAgencyData | null>(null);
   const [leaseNotice, setLeaseNotice] = useState<string | null>(null);
 
+  const activeAgencyIdRef = useRef<string | null>(agencyId);
+  const reconcileGenerationRef = useRef(0);
+  activeAgencyIdRef.current = agencyId;
+
+  const cursor = pagination.agencyId === agencyId ? pagination.cursor : null;
+  const batchNumber = pagination.agencyId === agencyId ? pagination.batchNumber : 1;
+
   useEffect(() => {
-    setCursor(null);
-    setBatchNumber(1);
+    reconcileGenerationRef.current += 1;
+    setPagination({ agencyId, cursor: null, batchNumber: 1 });
     setReason("");
     setConfirmMode(null);
     setLastReconcileResult(null);
@@ -62,8 +72,7 @@ export function AgencyDiagnosticsDrawer({
   }, [agencyId]);
 
   const {
-    data,
-    isLoading,
+    currentData,
     isFetching,
     isError,
     error,
@@ -76,21 +85,36 @@ export function AgencyDiagnosticsDrawer({
   const [triggerReconcile, { isLoading: isReconciling }] =
     useTriggerAgencyReconcileMutation();
 
-  const diagnostics = data?.data;
+  const diagnostics =
+    currentData?.data?.agencyId === agencyId ? currentData.data : undefined;
 
   const handleDryRun = async () => {
     if (!agencyId) return;
+    const requestAgencyId = agencyId;
+    const generation = reconcileGenerationRef.current;
     setLeaseNotice(null);
     try {
       const res = await triggerReconcile({
-        agencyId,
+        agencyId: requestAgencyId,
         mode: "step",
         dryRun: true,
         reason,
       }).unwrap();
+      if (
+        activeAgencyIdRef.current !== requestAgencyId ||
+        reconcileGenerationRef.current !== generation
+      ) {
+        return;
+      }
       setLastReconcileResult(res.data);
       toast.success("Dry-run diagnostics check completed");
     } catch (err) {
+      if (
+        activeAgencyIdRef.current !== requestAgencyId ||
+        reconcileGenerationRef.current !== generation
+      ) {
+        return;
+      }
       const parsed = parseTrainingPolicyApiError(err, "Dry-run check failed.");
       toast.error(parsed.message);
     }
@@ -98,15 +122,23 @@ export function AgencyDiagnosticsDrawer({
 
   const handleConfirmedReconcile = async () => {
     if (!agencyId || !confirmMode) return;
+    const requestAgencyId = agencyId;
+    const generation = reconcileGenerationRef.current;
     setLeaseNotice(null);
     const mode = confirmMode;
     try {
       const res = await triggerReconcile({
-        agencyId,
+        agencyId: requestAgencyId,
         mode,
         dryRun: false,
         reason,
       }).unwrap();
+      if (
+        activeAgencyIdRef.current !== requestAgencyId ||
+        reconcileGenerationRef.current !== generation
+      ) {
+        return;
+      }
       setLastReconcileResult(res.data);
       setConfirmMode(null);
       if (mode === "step") {
@@ -124,6 +156,12 @@ export function AgencyDiagnosticsDrawer({
         toast.success("Inventory cursor reset. A fresh bounded sweep will run automatically.");
       }
     } catch (err) {
+      if (
+        activeAgencyIdRef.current !== requestAgencyId ||
+        reconcileGenerationRef.current !== generation
+      ) {
+        return;
+      }
       const parsed = parseTrainingPolicyApiError(
         err,
         "Failed to trigger agency reconciliation.",
@@ -143,7 +181,14 @@ export function AgencyDiagnosticsDrawer({
 
   return (
     <>
-      <DialogPrimitive.Root open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
+      <DialogPrimitive.Root
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && !isReconciling) {
+            onClose();
+          }
+        }}
+      >
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
           <DialogPrimitive.Content
@@ -157,11 +202,11 @@ export function AgencyDiagnosticsDrawer({
                   Agency Automation Diagnostics
                 </p>
                 <DialogPrimitive.Title className="mt-0.5 truncate text-[20px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
-                  {diagnostics?.agency.name || agencyName || agencyId}
+                  {(!isError && diagnostics?.agency.name) || agencyName || agencyId}
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Description className="mt-0.5 font-mono text-[12px] text-[#5b636b] dark:text-[#9aa4a8]">
                   {agencyId}
-                  {diagnostics && (
+                  {!isError && diagnostics && (
                     <>
                       {" · "}
                       Policy v{diagnostics.automation.appliedCatalogVersion} / v
@@ -171,16 +216,19 @@ export function AgencyDiagnosticsDrawer({
                 </DialogPrimitive.Description>
               </div>
               <div className="flex items-center gap-2">
-                {diagnostics && (
+                {!isError && diagnostics && (
                   <AgencyPill tone={HEALTH_TONE[diagnostics.healthStatus].tone}>
                     {HEALTH_TONE[diagnostics.healthStatus].label}
                   </AgencyPill>
                 )}
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={() => {
+                    if (!isReconciling) onClose();
+                  }}
+                  disabled={isReconciling}
                   aria-label="Close diagnostics"
-                  className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full border border-[#e4e7ea] bg-[#f4f5f6] text-[#10141a] hover:bg-[#e4e7ea] dark:border-white/15 dark:bg-white/5 dark:text-[#f4f6f7] dark:hover:bg-white/10"
+                  className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full border border-[#e4e7ea] bg-[#f4f5f6] text-[#10141a] hover:bg-[#e4e7ea] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:text-[#f4f6f7] dark:hover:bg-white/10"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -189,7 +237,7 @@ export function AgencyDiagnosticsDrawer({
 
             {/* Body */}
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-              {isLoading && (
+              {isFetching && !diagnostics && (
                 <div className="space-y-3 py-4" data-testid="diagnostics-loading">
                   <div className="h-24 animate-pulse rounded-[12px] bg-[#eef0f2] dark:bg-white/10" />
                   <div className="h-32 animate-pulse rounded-[12px] bg-[#eef0f2] dark:bg-white/10" />
@@ -197,7 +245,7 @@ export function AgencyDiagnosticsDrawer({
                 </div>
               )}
 
-              {!isLoading && isError && (
+              {!isFetching && isError && (
                 <div
                   role="alert"
                   className="flex flex-col gap-3 rounded-[12px] border border-[#f5c2c0] bg-[#fdf2f1] p-4 text-[13px] text-[#b42318] dark:border-[#ff6b5e]/30 dark:bg-[#ff6b5e]/10 dark:text-[#f8a1a1]"
@@ -226,7 +274,7 @@ export function AgencyDiagnosticsDrawer({
                 </div>
               )}
 
-              {!isLoading && diagnostics && (
+              {!isError && diagnostics && (
                 <>
                   {(diagnostics.truncated || batchNumber > 1) && (
                     <div
@@ -250,8 +298,11 @@ export function AgencyDiagnosticsDrawer({
                             variant="outline"
                             disabled={isFetching}
                             onClick={() => {
-                              setCursor(null);
-                              setBatchNumber(1);
+                              setPagination({
+                                agencyId,
+                                cursor: null,
+                                batchNumber: 1,
+                              });
                             }}
                             className="h-8 rounded-[8px] text-[12px]"
                           >
@@ -264,8 +315,11 @@ export function AgencyDiagnosticsDrawer({
                             size="sm"
                             disabled={isFetching}
                             onClick={() => {
-                              setCursor(diagnostics.nextCursor);
-                              setBatchNumber((n) => n + 1);
+                              setPagination({
+                                agencyId,
+                                cursor: diagnostics.nextCursor,
+                                batchNumber: batchNumber + 1,
+                              });
                             }}
                             className="h-8 rounded-[8px] bg-[#003839] text-[12px] text-white hover:bg-[#0b4c4d] dark:bg-[#0f7e7d]"
                           >
@@ -663,7 +717,9 @@ export function AgencyDiagnosticsDrawer({
 
       <ConfirmDialog
         open={confirmMode !== null}
-        onOpenChange={(next) => !next && setConfirmMode(null)}
+        onOpenChange={(next) => {
+          if (!next && !isReconciling) setConfirmMode(null);
+        }}
       >
         <ConfirmDialogContent
           title={
@@ -673,8 +729,8 @@ export function AgencyDiagnosticsDrawer({
           }
           description={
             confirmMode === "reset_inventory"
-              ? `This clears the training automation inventory cursor for ${diagnostics?.agency.name || agencyId} so the background worker re-sweeps all eligible employees. Existing accepted trainings are preserved.`
-              : `Run one bounded worker page (max 184 reads / 184 writes) for ${diagnostics?.agency.name || agencyId}. Active worker leases are respected.`
+              ? `This clears the training automation inventory cursor for ${(!isError && diagnostics?.agency.name) || agencyName || agencyId} so the background worker re-sweeps all eligible employees. Existing accepted trainings are preserved.`
+              : `Run one bounded worker page (max 184 reads / 184 writes) for ${(!isError && diagnostics?.agency.name) || agencyName || agencyId}. Active worker leases are respected.`
           }
           confirmText={
             confirmMode === "reset_inventory" ? "Reset Inventory" : "Run Step"
@@ -684,7 +740,9 @@ export function AgencyDiagnosticsDrawer({
           }
           isLoading={isReconciling}
           loadingText="Running..."
-          onCancel={() => setConfirmMode(null)}
+          onCancel={() => {
+            if (!isReconciling) setConfirmMode(null);
+          }}
           onConfirm={() => void handleConfirmedReconcile()}
         />
       </ConfirmDialog>

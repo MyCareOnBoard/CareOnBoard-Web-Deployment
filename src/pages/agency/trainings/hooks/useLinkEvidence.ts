@@ -177,7 +177,10 @@ export function useLinkEvidence({training, onChanged, onLinked}: UseLinkEvidence
                         data: {
                             certificateId: activeLink.certificateId,
                             decision: 'accept',
-                            expectedReviewRevision: activeLink.reviewRevision,
+                            expectedReviewRevision: Math.max(
+                                activeLink.reviewRevision,
+                                training.reviewRevision ?? 0,
+                            ),
                         },
                     }).unwrap();
                     setLinkedResult(null);
@@ -196,6 +199,7 @@ export function useLinkEvidence({training, onChanged, onLinked}: UseLinkEvidence
                         return;
                     }
                     if (reviewErr.status === 409) {
+                        setLinkedResult(null);
                         setConflict(true);
                         setError('Evidence was linked, but the training changed before approval completed. Reload and approve from the refreshed review panel.');
                         return;

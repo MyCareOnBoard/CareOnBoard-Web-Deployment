@@ -21,6 +21,9 @@ import {
   getRequirementDraftStatus,
   normalizeModifiedDiffEntry,
 } from "../catalogDiffUtils";
+import { AgencyDiagnosticsDrawer } from "../AgencyDiagnosticsDrawer";
+import { PublishCatalogDialog } from "../PublishCatalogDialog";
+import { VersionHistoryTab } from "../VersionHistoryTab";
 import SuperAdminTrainingPoliciesPage from "../index";
 
 vi.mock("@/lib/api/superAdminTrainingPolicies", async () => {
@@ -350,7 +353,9 @@ describe("SuperAdminTrainingPoliciesPage", () => {
 
     vi.mocked(useGetCatalogVersionQuery).mockReturnValue({
       data: { success: true, data: defaultCatalog.active },
+      currentData: { success: true, data: defaultCatalog.active },
       isLoading: false,
+      isFetching: false,
       isError: false,
       error: undefined,
       refetch: vi.fn(),
@@ -367,6 +372,7 @@ describe("SuperAdminTrainingPoliciesPage", () => {
 
     vi.mocked(useGetAgencyDiagnosticsQuery).mockReturnValue({
       data: { success: true, data: SAMPLE_DIAGNOSTICS },
+      currentData: { success: true, data: SAMPLE_DIAGNOSTICS },
       isLoading: false,
       isFetching: false,
       isError: false,
@@ -707,15 +713,17 @@ describe("SuperAdminTrainingPoliciesPage", () => {
       const cursor =
         typeof arg === "object" && arg !== null ? arg.cursor : null;
       if (cursor === "cursor-batch-2") {
-        return {
+        const finalBatch = {
+          success: true,
           data: {
-            success: true,
-            data: {
-              ...SAMPLE_DIAGNOSTICS,
-              truncated: false,
-              nextCursor: null,
-            },
+            ...SAMPLE_DIAGNOSTICS,
+            truncated: false,
+            nextCursor: null,
           },
+        };
+        return {
+          data: finalBatch,
+          currentData: finalBatch,
           isLoading: false,
           isFetching: false,
           isError: false,
@@ -725,6 +733,7 @@ describe("SuperAdminTrainingPoliciesPage", () => {
       }
       return {
         data: { success: true, data: SAMPLE_DIAGNOSTICS },
+        currentData: { success: true, data: SAMPLE_DIAGNOSTICS },
         isLoading: false,
         isFetching: false,
         isError: false,
@@ -873,5 +882,291 @@ describe("SuperAdminTrainingPoliciesPage", () => {
     expect(
       screen.getByText("DDD Life Threatening Emergencies"),
     ).toBeInTheDocument();
+  });
+
+  it("blocks publish and triggers conflict alert when preview.draftRevision exceeds catalog.draft.revision", async () => {
+    const catalog = makeCatalog();
+    const onConflict = vi.fn();
+    const onReloadCatalog = vi.fn();
+    const onOpenChange = vi.fn();
+
+    previewDraft.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({
+          success: true,
+          data: {
+            ...SAMPLE_PREVIEW,
+            draftRevision: 5,
+          },
+        }),
+    });
+
+    render(
+      <PublishCatalogDialog
+        open
+        onOpenChange={onOpenChange}
+        catalog={catalog}
+        onConflict={onConflict}
+        onReloadCatalog={onReloadCatalog}
+        onPublished={vi.fn()}
+      />,
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("Catalog Diff Summary");
+
+    expect(onConflict).toHaveBeenCalledWith(5);
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      /updated in another session.*#5.*#2/i,
+    );
+    const publishBtn = within(dialog).getByRole("button", {
+      name: /Publish policy v2/i,
+    });
+    expect(publishBtn).toBeDisabled();
+    expect(publishCatalog).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /Reload latest draft \(#5\)/i }),
+    );
+    expect(onReloadCatalog).toHaveBeenCalledOnce();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("prevents cross-agency diagnostics bleed, dual error+data render, stale reconcile updates, and closing while reconciling", async () => {
+    const agencyADiag: AgencyDiagnosticsData = {
+      ...SAMPLE_DIAGNOSTICS,
+      agencyId: "agency-alpha",
+      agency: {
+        ...SAMPLE_DIAGNOSTICS.agency,
+        id: "agency-alpha",
+        name: "Horizon Community Care",
+      },
+      employees: {
+        ...SAMPLE_DIAGNOSTICS.employees,
+        missingHireDateSample: [
+          { id: "emp-a", fullName: "Agency A Staff", role: "dsp", program: "ddd" },
+        ],
+      },
+      truncated: true,
+      nextCursor: "cursor-agency-a-2",
+    };
+
+    let queryState: Record<string, unknown> = {
+      data: { success: true, data: agencyADiag },
+      currentData: { success: true, data: agencyADiag },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      error: undefined,
+      refetch: refetchDiagnostics,
+    };
+    vi.mocked(useGetAgencyDiagnosticsQuery).mockImplementation(
+      () => queryState as never,
+    );
+
+    let resolveDryRun!: (val: unknown) => void;
+    triggerReconcile.mockReturnValue({
+      unwrap: () =>
+        new Promise((resolve) => {
+          resolveDryRun = resolve;
+        }),
+    });
+
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <AgencyDiagnosticsDrawer
+        agencyId="agency-alpha"
+        agencyName="Horizon Community Care"
+        onClose={onClose}
+      />,
+    );
+
+    expect(await screen.findByText("Agency A Staff")).toBeInTheDocument();
+
+    // Advance Agency A to batch 2 and start an in-flight dry run for Agency A
+    fireEvent.click(screen.getByRole("button", { name: "Load next batch" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dry Run Check" }));
+    expect(triggerReconcile).toHaveBeenCalledWith(
+      expect.objectContaining({ agencyId: "agency-alpha", dryRun: true }),
+    );
+
+    // Switch to Agency B while Agency B is fetching (RTK Query keeps previous `data`, clears `currentData`)
+    queryState = {
+      data: { success: true, data: agencyADiag },
+      currentData: undefined,
+      isLoading: false,
+      isFetching: true,
+      isError: false,
+      error: undefined,
+      refetch: refetchDiagnostics,
+    };
+
+    rerender(
+      <AgencyDiagnosticsDrawer
+        agencyId="agency-beta"
+        agencyName="Shoreline Living Supports"
+        onClose={onClose}
+      />,
+    );
+
+    // Agency B query must immediately use cursor: null, never Agency A's cursor
+    expect(useGetAgencyDiagnosticsQuery).toHaveBeenLastCalledWith(
+      { agencyId: "agency-beta", cursor: null },
+      { skip: false },
+    );
+    expect(screen.getByTestId("diagnostics-loading")).toBeInTheDocument();
+    expect(screen.queryByText("Agency A Staff")).not.toBeInTheDocument();
+
+    // Now resolve the stale Agency A dry-run promise: must be ignored
+    resolveDryRun({
+      success: true,
+      data: {
+        agencyId: "agency-alpha",
+        mode: "step",
+        dryRun: true,
+        executed: false,
+        pendingWorkCount: 99,
+      },
+    });
+    await Promise.resolve();
+    expect(screen.queryByTestId("reconcile-result")).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+
+    // Agency B fails even with stale currentData present: error alert only, no dual data render
+    queryState = {
+      data: { success: true, data: SAMPLE_DIAGNOSTICS },
+      currentData: { success: true, data: SAMPLE_DIAGNOSTICS },
+      isLoading: false,
+      isFetching: false,
+      isError: true,
+      error: { status: 500, data: { error: "Diagnostics service unavailable" } },
+      refetch: refetchDiagnostics,
+    };
+    rerender(
+      <AgencyDiagnosticsDrawer
+        agencyId="agency-beta"
+        agencyName="Shoreline Living Supports"
+        onClose={onClose}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Diagnostics service unavailable",
+    );
+    expect(
+      screen.queryByText("Employees & Missing Hire Dates"),
+    ).not.toBeInTheDocument();
+
+    // While reconciling is active, close button is disabled and closing is blocked
+    queryState = {
+      data: { success: true, data: SAMPLE_DIAGNOSTICS },
+      currentData: { success: true, data: SAMPLE_DIAGNOSTICS },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      error: undefined,
+      refetch: refetchDiagnostics,
+    };
+    vi.mocked(useTriggerAgencyReconcileMutation).mockReturnValue([
+      triggerReconcile,
+      { isLoading: true },
+    ] as never);
+    rerender(
+      <AgencyDiagnosticsDrawer
+        agencyId="agency-beta"
+        agencyName="Shoreline Living Supports"
+        onClose={onClose}
+      />,
+    );
+
+    const closeBtn = screen.getByLabelText("Close diagnostics");
+    expect(closeBtn).toBeDisabled();
+    fireEvent.click(closeBtn);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("never renders stale version requirements while switching versions or when snapshot fetch fails", () => {
+    const catalog = makeCatalog({
+      versions: [
+        {
+          version: 2,
+          changeSummary: "Policy v2 update",
+          diffSummary: { added: [], modified: [], retired: [], recertificationRequired: [] },
+          checksum: "22222222222222",
+          programCounts: { ddd: 3, hha: 1 },
+          publishedAt: "2026-12-20T12:00:00.000Z",
+          publishedBy: "super-1",
+        },
+        {
+          version: 1,
+          changeSummary: "Initial v1 baseline",
+          diffSummary: { added: [], modified: [], retired: [], recertificationRequired: [] },
+          checksum: "11111111111111",
+          programCounts: { ddd: 3, hha: 1 },
+          publishedAt: "2026-08-01T12:00:00.000Z",
+          publishedBy: "system",
+        },
+      ],
+    });
+    const v1Snapshot: CatalogSnapshot = { ...catalog.active, version: 1 };
+
+    let v2State: "loading" | "error" = "loading";
+    vi.mocked(useGetCatalogVersionQuery).mockImplementation((version) => {
+      if (version === 1) {
+        return {
+          data: { success: true, data: v1Snapshot },
+          currentData: { success: true, data: v1Snapshot },
+          isLoading: false,
+          isFetching: false,
+          isError: false,
+          error: undefined,
+          refetch: vi.fn(),
+        } as never;
+      }
+      if (v2State === "loading") {
+        // Simulate RTK Query keeping stale `data` (v1) while `currentData` is undefined during v2 fetch
+        return {
+          data: { success: true, data: v1Snapshot },
+          currentData: undefined,
+          isLoading: false,
+          isFetching: true,
+          isError: false,
+          error: undefined,
+          refetch: vi.fn(),
+        } as never;
+      }
+      return {
+        data: { success: true, data: v1Snapshot },
+        currentData: { success: true, data: v1Snapshot },
+        isLoading: false,
+        isFetching: false,
+        isError: true,
+        error: { status: 500, data: { error: "Snapshot v2 failed to load." } },
+        refetch: vi.fn(),
+      } as never;
+    });
+
+    const { rerender } = render(<VersionHistoryTab catalog={catalog} />);
+    expect(
+      screen.getByText("DDD Life Threatening Emergencies"),
+    ).toBeInTheDocument();
+
+    // Switch to v2 while pending: must show loading skeleton and hide v1 requirements
+    fireEvent.click(screen.getByRole("button", { name: "Inspect snapshot" }));
+    expect(screen.getByText("Immutable Snapshot — Policy v2")).toBeInTheDocument();
+    expect(screen.getByTestId("snapshot-loading")).toBeInTheDocument();
+    expect(
+      screen.queryByText("DDD Life Threatening Emergencies"),
+    ).not.toBeInTheDocument();
+
+    // v2 fetch fails: must show error alert only and hide v1 requirements
+    v2State = "error";
+    rerender(<VersionHistoryTab catalog={catalog} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Snapshot v2 failed to load.",
+    );
+    expect(
+      screen.queryByText("DDD Life Threatening Emergencies"),
+    ).not.toBeInTheDocument();
   });
 });

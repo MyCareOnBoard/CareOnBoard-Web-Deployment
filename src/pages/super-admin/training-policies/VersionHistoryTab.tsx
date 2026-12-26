@@ -38,8 +38,8 @@ export function VersionHistoryTab({ catalog }: VersionHistoryTabProps) {
   );
 
   const {
-    data: snapshotResponse,
-    isLoading: isLoadingSnapshot,
+    currentData: snapshotResponse,
+    isFetching: isFetchingSnapshot,
     isError: isSnapshotError,
     error: snapshotError,
     refetch: refetchSnapshot,
@@ -47,7 +47,10 @@ export function VersionHistoryTab({ catalog }: VersionHistoryTabProps) {
     skip: !selectedVersion,
   });
 
-  const snapshot = snapshotResponse?.data;
+  const snapshot =
+    snapshotResponse?.data?.version === selectedVersion
+      ? snapshotResponse.data
+      : undefined;
 
   const snapshotRequirements = useMemo(() => {
     if (!snapshot) return [];
@@ -201,7 +204,7 @@ export function VersionHistoryTab({ catalog }: VersionHistoryTabProps) {
               <h3 className="text-[16px] font-semibold text-[#10141a] dark:text-[#f4f6f7]">
                 Immutable Snapshot — Policy v{selectedVersion}
               </h3>
-              {snapshot && (
+              {!isSnapshotError && snapshot && (
                 <p className="mt-0.5 text-[13px] text-[#5b636b] dark:text-[#9aa4a8]">
                   {snapshot.changeSummary || "No change summary recorded"}
                   {snapshot.publishedAt
@@ -239,7 +242,7 @@ export function VersionHistoryTab({ catalog }: VersionHistoryTabProps) {
           </div>
         </div>
 
-        {isLoadingSnapshot && (
+        {isFetchingSnapshot && !snapshot && (
           <div className="space-y-2 p-5" data-testid="snapshot-loading">
             <div className="h-9 animate-pulse rounded bg-[#eef0f2] dark:bg-white/10" />
             <div className="h-9 animate-pulse rounded bg-[#eef0f2] dark:bg-white/10" />
@@ -247,8 +250,8 @@ export function VersionHistoryTab({ catalog }: VersionHistoryTabProps) {
           </div>
         )}
 
-        {!isLoadingSnapshot && isSnapshotError && (
-          <div className="flex flex-col items-center gap-2.5 p-6 text-center">
+        {!isFetchingSnapshot && isSnapshotError && (
+          <div role="alert" className="flex flex-col items-center gap-2.5 p-6 text-center">
             <AlertTriangle aria-hidden="true" className="h-5 w-5 text-[#b42318]" />
             <p className="text-[14px] text-[#b42318] dark:text-[#f8a1a1]">
               {parseTrainingPolicyApiError(
@@ -267,7 +270,7 @@ export function VersionHistoryTab({ catalog }: VersionHistoryTabProps) {
           </div>
         )}
 
-        {!isLoadingSnapshot && snapshot && (
+        {!isSnapshotError && snapshot && (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] border-collapse">
               <thead>

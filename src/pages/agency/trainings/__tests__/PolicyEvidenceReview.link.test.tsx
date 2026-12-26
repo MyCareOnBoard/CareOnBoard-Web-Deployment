@@ -331,4 +331,80 @@ describe('PolicyEvidenceReview link-evidence integration', () => {
         });
         expect(mocks.toastSuccess).toHaveBeenCalledWith('Existing evidence linked and approved.');
     });
+
+    it('clears stale linkedResult on step-2 409 so reloading and retrying Link & approve sends the refreshed reviewRevision', async () => {
+        const onChanged = vi.fn();
+        mocks.fetchOptions.mockReturnValueOnce({
+            unwrap: async () => ({
+                items: [
+                    {
+                        id: 'cert-1',
+                        trainingId: 'training-other',
+                        fileName: 'conflict-cert.pdf',
+                        completedOnDate: '2026-10-01',
+                    },
+                ],
+                nextCursor: null,
+            }),
+        });
+
+        mocks.policyMutation
+            // First attempt: step-1 link-evidence succeeds at rev 4, step-2 review fails with 409
+            .mockReturnValueOnce({unwrap: async () => ({certificateId: 'e'.repeat(64), reviewRevision: 4})})
+            .mockReturnValueOnce({
+                unwrap: async () => {
+                    throw {status: 409, data: {error: 'Review revision conflict'}};
+                },
+            })
+            // Second attempt after reload (training.reviewRevision === 5): idempotent link-evidence replay returns rev 5, then review succeeds at rev 5
+            .mockReturnValueOnce({unwrap: async () => ({certificateId: 'e'.repeat(64), reviewRevision: 5})})
+            .mockReturnValueOnce({unwrap: async () => ({reviewRevision: 6})});
+
+        const {rerender} = render(<PolicyEvidenceReview training={baseTraining} onChanged={onChanged} />);
+
+        fireEvent.click(screen.getByRole('button', {name: /Link existing evidence/i}));
+        fireEvent.click(await screen.findByRole('radio', {name: /conflict-cert\.pdf/i}));
+        fireEvent.click(screen.getByRole('button', {name: 'Link & approve'}));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            /training changed before approval completed/i,
+        );
+        expect(screen.getByRole('button', {name: 'Reload training'})).toBeInTheDocument();
+        expect(onChanged).toHaveBeenCalledTimes(1);
+
+        const firstRequestId = mocks.policyMutation.mock.calls[0][0].data.requestId;
+
+        // Simulate reload delivering fresh reviewRevision: 5
+        rerender(
+            <PolicyEvidenceReview
+                training={{...baseTraining, reviewRevision: 5}}
+                onChanged={onChanged}
+            />,
+        );
+
+        fireEvent.click(screen.getByRole('button', {name: 'Link & approve'}));
+        await waitFor(() => expect(mocks.policyMutation).toHaveBeenCalledTimes(4));
+
+        // Step 1 re-runs idempotently with same requestId and refreshed expectedReviewRevision 5
+        expect(mocks.policyMutation.mock.calls[2][0]).toMatchObject({
+            trainingId: 'training-cpr',
+            action: 'link-evidence',
+            data: {
+                requestId: firstRequestId,
+                expectedReviewRevision: 5,
+            },
+        });
+        // Step 2 uses refreshed expectedReviewRevision 5 (never stale 4)
+        expect(mocks.policyMutation.mock.calls[3][0]).toEqual({
+            trainingId: 'training-cpr',
+            employeeId: 'emp-1',
+            action: 'review',
+            data: {
+                certificateId: 'e'.repeat(64),
+                decision: 'accept',
+                expectedReviewRevision: 5,
+            },
+        });
+        expect(mocks.toastSuccess).toHaveBeenCalledWith('Existing evidence linked and approved.');
+    });
 });

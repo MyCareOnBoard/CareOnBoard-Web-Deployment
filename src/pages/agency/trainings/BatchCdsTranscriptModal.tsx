@@ -435,7 +435,7 @@ export default function BatchCdsTranscriptModal({
                                         <span>{batch.error}</span>
                                     </p>
                                     <div className="flex flex-wrap gap-2">
-                                        {batch.staleTrainingIds.length > 0 && (
+                                        {(batch.staleReloadRequired || batch.staleTrainingIds.length > 0) && (
                                             <Button type="button" size="sm" variant="outline" onClick={handleReloadRequired}>
                                                 Reload courses
                                             </Button>

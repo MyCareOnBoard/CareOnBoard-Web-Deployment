@@ -62,9 +62,14 @@ export default function AgencyTrainingPoliciesSection({
 
     const [modalOpen, setModalOpen] = useState(false);
     const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
-    const [editingRule, setEditingRule] = useState<AgencyTrainingRule | null>(null);
+    const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
     const [archivingRule, setArchivingRule] = useState<AgencyTrainingRule | null>(null);
     const lastConsumedTriggerRef = useRef(0);
+
+    const editingRule = useMemo(
+        () => (editingRuleId ? rules.agencyRules.find(r => r.ruleId === editingRuleId) ?? null : null),
+        [editingRuleId, rules.agencyRules],
+    );
 
     const atLimit = rules.ruleCount >= rules.maxRules;
 
@@ -77,7 +82,7 @@ export default function AgencyTrainingPoliciesSection({
         lastConsumedTriggerRef.current = createTrigger;
         if (rules.canEdit && !atLimit) {
             setModalMode('create');
-            setEditingRule(null);
+            setEditingRuleId(null);
             setModalOpen(true);
         }
         onCreateTriggerConsumed?.();
@@ -98,13 +103,13 @@ export default function AgencyTrainingPoliciesSection({
 
     const openCreate = () => {
         setModalMode('create');
-        setEditingRule(null);
+        setEditingRuleId(null);
         setModalOpen(true);
     };
 
     const openEdit = (rule: AgencyTrainingRule) => {
         setModalMode('edit');
-        setEditingRule(rule);
+        setEditingRuleId(rule.ruleId);
         setModalOpen(true);
     };
 
@@ -473,7 +478,10 @@ export default function AgencyTrainingPoliciesSection({
 
             <AgencyTrainingRuleModal
                 open={modalOpen}
-                onOpenChange={setModalOpen}
+                onOpenChange={nextOpen => {
+                    setModalOpen(nextOpen);
+                    if (!nextOpen) setEditingRuleId(null);
+                }}
                 mode={modalMode}
                 rule={editingRule}
                 editableProgramScopes={rules.editableProgramScopes}

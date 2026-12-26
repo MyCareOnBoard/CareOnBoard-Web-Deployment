@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import BatchCdsTranscriptModal from '../BatchCdsTranscriptModal';
@@ -221,7 +222,7 @@ describe('BatchCdsTranscriptModal', () => {
         expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 
-    it('highlights staleTrainingIds and offers reload on 409 STALE_REVISIONS', async () => {
+    it('keeps stale banner and changed pills visible on 409 STALE_REVISIONS until user clicks Reload courses', async () => {
         const onCompleted = vi.fn();
         mocks.batchCredit.mockReturnValueOnce({
             unwrap: async () => {
@@ -236,23 +237,105 @@ describe('BatchCdsTranscriptModal', () => {
             },
         });
 
+        function StatefulExternalHarness() {
+            const [courses, setCourses] = useState<TrainingData[]>(mixedCourses);
+            return (
+                <BatchCdsTranscriptModal
+                    open
+                    onOpenChange={vi.fn()}
+                    agencyId="agency-1"
+                    employee={{id: 'emp-1', fullName: 'Maya Patel'}}
+                    courses={courses}
+                    onCompleted={() => {
+                        onCompleted();
+                        setCourses(prev => prev.map(c => (c.id === 'cds-2' ? {...c, reviewRevision: 3} : c)));
+                    }}
+                />
+            );
+        }
+
+        render(<StatefulExternalHarness />);
+
+        fireEvent.click(await screen.findByRole('radio', {name: /CDS_Transcript_Maya\.pdf/i}));
+        fireEvent.click(screen.getByRole('button', {name: /Approve 2 selected courses/i}));
+
+        expect(await screen.findByText('Changed — reload')).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveTextContent(/changed while you were reviewing/i);
+        expect(screen.getByRole('button', {name: 'Reload courses'})).toBeInTheDocument();
+        // Must NOT auto-reload on 409; user sees the stale pills and clicks Reload explicitly
+        expect(onCompleted).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', {name: 'Reload courses'}));
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(screen.queryByText('Changed — reload')).not.toBeInTheDocument());
+        expect(screen.queryByRole('button', {name: 'Reload courses'})).not.toBeInTheDocument();
+    });
+
+    it('keeps 409 STALE_REVISIONS banner visible in self-loaded mode until user clicks Reload courses', async () => {
+        mocks.loadTrainings
+            .mockReturnValueOnce({
+                unwrap: async () => ({items: [mixedCourses[0], mixedCourses[1]], nextCursor: null, summary: null, localDate: null}),
+            })
+            .mockReturnValueOnce({
+                unwrap: async () => ({
+                    items: [mixedCourses[0], {...mixedCourses[1], reviewRevision: 4}],
+                    nextCursor: null,
+                    summary: null,
+                    localDate: null,
+                }),
+            });
+        mocks.batchCredit
+            .mockReturnValueOnce({
+                unwrap: async () => {
+                    throw {
+                        status: 409,
+                        data: {code: 'STALE_REVISIONS', staleTrainingIds: ['cds-2']},
+                    };
+                },
+            })
+            .mockReturnValueOnce({
+                unwrap: async () => ({
+                    batchCreditId: '9'.repeat(64),
+                    results: [
+                        {trainingId: 'cds-1', certificateId: 'a'.repeat(64), reviewId: 'b'.repeat(64), reviewRevision: 2, decision: 'accept', status: 'Completed'},
+                        {trainingId: 'cds-2', certificateId: 'a'.repeat(64), reviewId: 'b'.repeat(64), reviewRevision: 5, decision: 'accept', status: 'Completed'},
+                    ],
+                    alreadyProcessed: false,
+                }),
+            });
+
         render(
             <BatchCdsTranscriptModal
                 open
                 onOpenChange={vi.fn()}
                 agencyId="agency-1"
                 employee={{id: 'emp-1', fullName: 'Maya Patel'}}
-                courses={mixedCourses}
-                onCompleted={onCompleted}
             />,
         );
+
+        expect(await screen.findByText('Shifting Expectations')).toBeInTheDocument();
+        expect(mocks.loadTrainings).toHaveBeenCalledTimes(1);
 
         fireEvent.click(await screen.findByRole('radio', {name: /CDS_Transcript_Maya\.pdf/i}));
         fireEvent.click(screen.getByRole('button', {name: /Approve 2 selected courses/i}));
 
         expect(await screen.findByText('Changed — reload')).toBeInTheDocument();
-        expect(screen.getByRole('button', {name: 'Reload courses'})).toBeInTheDocument();
-        expect(onCompleted).toHaveBeenCalled();
+        expect(screen.getByRole('alert')).toHaveTextContent(/changed while you were reviewing/i);
+        // Must NOT auto-call loadTrainings on 409
+        expect(mocks.loadTrainings).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(screen.getByRole('button', {name: 'Reload courses'}));
+        await waitFor(() => expect(mocks.loadTrainings).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.queryByText('Changed — reload')).not.toBeInTheDocument());
+
+        // Resubmitting uses the reloaded reviewRevision (4)
+        fireEvent.click(screen.getByRole('button', {name: /Approve 2 selected courses/i}));
+        await waitFor(() => expect(mocks.batchCredit).toHaveBeenCalledTimes(2));
+        expect(mocks.batchCredit.mock.calls[1][0].items).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({trainingId: 'cds-2', expectedReviewRevision: 4}),
+            ]),
+        );
     });
 
     it('allows switching to link_only when self-uploaded approval is rejected with 403', async () => {

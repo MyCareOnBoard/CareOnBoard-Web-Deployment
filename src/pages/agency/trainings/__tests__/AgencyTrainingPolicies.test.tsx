@@ -286,4 +286,55 @@ describe('AgencyTrainingPoliciesSection', () => {
         );
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+
+    it('refreshes editingRule revision after 409 AGENCY_RULE_CONFLICT so retrying Save sends the updated expectedRevision', async () => {
+        mocks.updateRule
+            .mockReturnValueOnce({
+                unwrap: async () => {
+                    throw {
+                        status: 409,
+                        data: {code: 'AGENCY_RULE_CONFLICT', error: 'Rule changed in another tab.'},
+                    };
+                },
+            })
+            .mockReturnValueOnce({
+                unwrap: async () => ({
+                    rule: {...samplePolicies.agencyRules[0], revision: 4, label: 'Agency Fleet Safety v4'},
+                    summaryRevision: 7,
+                    ruleCount: 2,
+                }),
+            });
+
+        const {rerender} = render(<AgencyTrainingPoliciesSection scopeKey="scope" agencyId="agency-1" />);
+
+        fireEvent.click(screen.getByRole('button', {name: /Edit/i}));
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText(/Course name/i), {target: {value: 'Agency Fleet Safety v3'}});
+        fireEvent.click(screen.getByRole('button', {name: 'Save changes'}));
+
+        await waitFor(() => expect(mocks.updateRule).toHaveBeenCalledTimes(1));
+        expect(mocks.updateRule).toHaveBeenCalledWith(
+            expect.objectContaining({ruleId: 'rule-fleet', expectedRevision: 2}),
+        );
+        expect(mocks.refetch).toHaveBeenCalled();
+
+        // Simulate refetched policies arriving with updated revision 3 for rule-fleet
+        const refreshed = structuredClone(samplePolicies);
+        refreshed.agencyRules[0].revision = 3;
+        mocks.policiesData = refreshed;
+        rerender(<AgencyTrainingPoliciesSection scopeKey="scope" agencyId="agency-1" />);
+
+        fireEvent.change(screen.getByLabelText(/Course name/i), {target: {value: 'Agency Fleet Safety v4'}});
+        fireEvent.click(screen.getByRole('button', {name: 'Save changes'}));
+
+        await waitFor(() => expect(mocks.updateRule).toHaveBeenCalledTimes(2));
+        expect(mocks.updateRule.mock.calls[1][0]).toEqual(
+            expect.objectContaining({
+                ruleId: 'rule-fleet',
+                expectedRevision: 3,
+                label: 'Agency Fleet Safety v4',
+            }),
+        );
+    });
 });

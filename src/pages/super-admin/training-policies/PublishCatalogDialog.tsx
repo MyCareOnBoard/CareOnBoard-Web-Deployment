@@ -59,6 +59,13 @@ export function PublishCatalogDialog({
       const response = await previewDraft().unwrap();
       if (previewRequestIdRef.current !== requestId) return;
       setPreview(response.data);
+      if (response.data.draftRevision !== catalog.draft.revision) {
+        setConflictRevision(response.data.draftRevision);
+        setPublishError(
+          `The training policy draft was updated in another session (revision #${response.data.draftRevision} vs loaded #${catalog.draft.revision}). Reload the latest draft before publishing.`,
+        );
+        onConflict(response.data.draftRevision);
+      }
     } catch (error) {
       if (previewRequestIdRef.current !== requestId) return;
       const parsed = parseTrainingPolicyApiError(
@@ -94,10 +101,24 @@ export function PublishCatalogDialog({
     );
   }, [preview, catalog.active, catalog.draft.requirements]);
 
+  const hasRevisionMismatch =
+    preview !== null && preview.draftRevision !== catalog.draft.revision;
+  const activeConflictRevision =
+    conflictRevision ?? (hasRevisionMismatch ? preview.draftRevision : null);
+
   const handlePublish = async () => {
     const trimmedSummary = changeSummary.trim();
     if (!trimmedSummary) {
       setPublishError("Enter a change summary before publishing.");
+      return;
+    }
+
+    if (hasRevisionMismatch && preview) {
+      setConflictRevision(preview.draftRevision);
+      setPublishError(
+        `The training policy draft was updated in another session (revision #${preview.draftRevision} vs loaded #${catalog.draft.revision}). Reload the latest draft before publishing.`,
+      );
+      onConflict(preview.draftRevision);
       return;
     }
 
@@ -106,7 +127,7 @@ export function PublishCatalogDialog({
 
     try {
       const res = await publishCatalog({
-        expectedRevision: preview?.draftRevision ?? catalog.draft.revision,
+        expectedRevision: catalog.draft.revision,
         changeSummary: trimmedSummary,
       }).unwrap();
       toast.success(`Published Training Policy Catalog v${res.data.version}`);
@@ -428,23 +449,26 @@ export function PublishCatalogDialog({
                   rows={3}
                   maxLength={500}
                   value={changeSummary}
-                  disabled={isPublishing || !hasChanges}
+                  disabled={isPublishing || !hasChanges || hasRevisionMismatch}
                   onChange={(e) => setChangeSummary(e.target.value)}
                   placeholder="Describe why this version is being published (e.g. Updated NJ DDD renewal window and added annual refresher)."
                   className="rounded-[10px] border border-[#dcdfe2] bg-white text-[14px] text-[#10141a] dark:border-white/15 dark:bg-[#151c22] dark:text-[#f4f6f7]"
                 />
               </div>
 
-              {publishError && (
+              {(publishError || hasRevisionMismatch) && (
                 <div
                   role="alert"
                   className="flex flex-col gap-2 rounded-[12px] border border-[#f5c2c0] bg-[#fdf2f1] px-3.5 py-2.5 text-[13px] text-[#b42318] dark:border-[#ff6b5e]/30 dark:bg-[#ff6b5e]/10 dark:text-[#f8a1a1]"
                 >
                   <div className="flex items-start gap-2">
                     <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{publishError}</span>
+                    <span>
+                      {publishError ||
+                        `The training policy draft was updated in another session (revision #${preview?.draftRevision} vs loaded #${catalog.draft.revision}). Reload the latest draft before publishing.`}
+                    </span>
                   </div>
-                  {conflictRevision !== null && (
+                  {activeConflictRevision !== null && (
                     <div>
                       <Button
                         type="button"
@@ -457,7 +481,7 @@ export function PublishCatalogDialog({
                         className="h-8 gap-1.5 rounded-[8px] border-[#b42318]/30 bg-white text-[12px] text-[#b42318] hover:bg-[#fdf2f1] dark:bg-[#1b232b] dark:text-[#f8a1a1]"
                       >
                         <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
-                        Reload latest draft (#{conflictRevision})
+                        Reload latest draft (#{activeConflictRevision})
                       </Button>
                     </div>
                   )}
@@ -490,6 +514,8 @@ export function PublishCatalogDialog({
                 isPublishing ||
                 !preview ||
                 !hasChanges ||
+                hasRevisionMismatch ||
+                conflictRevision !== null ||
                 !changeSummary.trim()
               }
               className="rounded-[10px] bg-[#003839] text-white hover:bg-[#0b4c4d] dark:bg-[#0f7e7d] dark:hover:bg-[#13908f]"
