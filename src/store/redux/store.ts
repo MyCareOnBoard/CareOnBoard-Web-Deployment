@@ -41,6 +41,7 @@ import { remindersApi } from "@/pages/agency/reminders/api";
 import { networkBillingApi } from "@/lib/api/network-billing";
 import { staffDirectoryApi } from "@/lib/api/staff-directory";
 import { checkPayrollApi } from "@/features/payroll/api/checkPayrollApi";
+import { superAdminTrainingPoliciesApi } from "@/lib/api/superAdminTrainingPolicies";
 import { agencyReferralsApi } from "@/lib/api/agency-referrals";
 import { clearPayrollOnboardSessions } from "@/features/payroll/onboard/payrollOnboardSession";
 import { payrollAuthorizationKey, payrollScopeChanged } from "@/features/payroll/api/payrollCacheLifecycle";
@@ -75,6 +76,7 @@ const appReducer = combineReducers({
     [networkBillingApi.reducerPath]: networkBillingApi.reducer,
     [staffDirectoryApi.reducerPath]: staffDirectoryApi.reducer,
     [checkPayrollApi.reducerPath]: checkPayrollApi.reducer,
+    [superAdminTrainingPoliciesApi.reducerPath]: superAdminTrainingPoliciesApi.reducer,
     [agencyReferralsApi.reducerPath]: agencyReferralsApi.reducer,
 });
 
@@ -91,6 +93,7 @@ export const networkBillingLogoutResetMiddleware: Middleware = ({ dispatch, getS
         clearPayrollOnboardSessions();
         dispatch(networkBillingApi.util.resetApiState());
         dispatch(checkPayrollApi.util.resetApiState());
+        dispatch(superAdminTrainingPoliciesApi.util.resetApiState());
         dispatch(agencyReferralsApi.util.resetApiState());
     }
     if ((action as { type?: unknown }).type === setUser.type) {
@@ -157,6 +160,7 @@ export const store = configureStore({
             .concat(networkBillingApi.middleware)
             .concat(staffDirectoryApi.middleware)
             .concat(checkPayrollApi.middleware)
+            .concat(superAdminTrainingPoliciesApi.middleware)
             .concat(agencyReferralsApi.middleware),
     // Pentest #20: never in a built bundle, whatever VITE_ENVIRONMENT says.
     devTools: import.meta.env.DEV,
